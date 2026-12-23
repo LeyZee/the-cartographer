@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 74" width="64" height="74">
+<clipPath id="c"><path d="M4 4H60V36C60 54 48 65 32 71 16 65 4 54 4 36Z"/></clipPath>
+<g clip-path="url(#c)"><path d="M0 0H32V74H0Z" fill="#dcaa3e" /><path d="M32 0H64V74H32Z" fill="#2f4f8f" /><g transform="translate(32 35) scale(1.05)"><path d="M-13-16H13C13-4 8 2 3 3V11L9 16V19H-9V16L-3 11V3C-8 2-13-4-13-16Z" fill="#f1e9d6" stroke="#2b1a10" stroke-width="1.6" stroke-linejoin="round"/><path d="M-9-12H9C8-9 7-8 6-7H-6C-7-8-8-9-9-12Z" fill="#a3281f" /></g><path d="M4 4H22C14 24 14 46 24 68L4 60Z" fill="#fff" fill-opacity=".1"/></g>
+<path d="M4 4H60V36C60 54 48 65 32 71 16 65 4 54 4 36Z" fill="none" stroke="#2b1a10" stroke-width="5" stroke-linejoin="round"/>
+<path d="M4 4H60V36C60 54 48 65 32 71 16 65 4 54 4 36Z" fill="none" stroke="#dcaa3e" stroke-width="2.2" stroke-linejoin="round"/>
+</svg>

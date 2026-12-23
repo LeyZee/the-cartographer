@@ -1,0 +1,7 @@
+# your maps, and models read from your own game: never share them
+maps/
+# the folders of your own computer
+settings.json
+node_modules/
+__pycache__/
+*.log

@@ -1,0 +1,5 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>The hidden eye</title><body><canvas id="c" width="64" height="64"></canvas><script type="module">
+// a window nobody sees : it draws the pictures the AI asks for when the real window is closed
+import { Rendu } from "./rendu.js"; import { Table, chargeBase, poste } from "./table.js"; import { Carte } from "./noyau.js"; import { repond, vueDemandee } from "./images.js";
+const nom = new URLSearchParams(location.search).get("carte"), b = await chargeBase(nom), R = new Rendu(document.getElementById("c")); R.charge(b.sc, b); const T = new Table(nom, b); T.id = "oeil" + T.id; T.quand.reload = () => location.reload(); let V, A; const avant = () => A ||= R.vue(new Carte(b.sc, b)); T.quand.image = m => repond(T, m, d => vueDemandee(R, T, V, avant, d)); await T.rejoint(); V = R.vue(T.carte); await poste(nom, "voit", { client: T.id });
+</script></body></html>

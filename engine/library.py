@@ -1,0 +1,282 @@
+"""The campaign objects of the game that are not on a map yet. It only reads the game.
+
+    python engine/library.py list <folder>                  writes <folder>/objects.json: [path, family]
+    python engine/library.py pictures <folder> <model>...   writes one small picture per model (empty when it cannot be read)
+    python engine/library.py add <map> <model>...           adds models to a map: neither its land nor its gestures move
+
+The server calls it. Pictures and models come from your own game: keep them on your computer, never share them."""
+
+import hashlib
+import json
+import os
+import re
+import sys
+
+import numpy as np
+from PIL import Image
+
+import game
+from models import WATER, Library
+
+ROOT, TEXTURE = "rigidmodels/campaign/", 512
+VERTEX = np.dtype([("p", "<f4", 3), ("uv", "<f2", 2), ("n", "i1", 3), ("m", "u1")])
+MOST_MATERIALS = 236  # the number of a material holds in one byte, and the window adds a few of its own
+FOLDERS = {
+    "Bretonnia": "bretonnia",
+    "Empire": "empire marienburg",
+    "Dwarfs": "dwarfs",
+    "Wood Elves": "woodelves wood_elves wood_elf_props",
+    "High Elves": "highelves",
+    "Dark Elves": "dark_elves",
+    "Vampires": "vampire_counts vampire_coast vampire_banners_and_graves",
+    "Undead": "nagash nag",
+    "Tomb Kings": "tombkings",
+    "Greenskins": "greenskins",
+    "Skaven": "skaven",
+    "Norsca": "norsca",
+    "Beastmen": "beastmen",
+    "Chaos": "chaos chaos_props khorne nurgle slaanesh tzeentch",
+    "Chaos Dwarfs": "chaos_dwarfs",
+    "Kislev": "kislev",
+    "Cathay": "cathay monkeyking",
+    "Lizardmen": "lizardmen",
+    "Ogres": "ogrekingdom",
+    "Mountains": "mountains",
+    "Rocks and cliffs": "gen_cliffs gen_cliffs_tall gen_cliffs_floating gen_rocks gen_rockfall rocks mudbanks",
+    "Ruins and graves": "ruins cairns gen_bones skull_mounds skull_rocks burial_ground_grudsnik",
+    "Camps and works": "encampments mines lumberyard scaffold shacks barrels_crates fences_spikes torches resources weapons bridges",
+    "Plants": "shrubs shrubs_single gen_roots",
+    "Ice": "ice gen_icicle ice_maze",
+}
+FAMILIES = {folder: family for family, folders in FOLDERS.items() for folder in folders.split()}
+LEFT_OUT = (  # flat, moving or made for another screen: nothing to place on a map
+    *("decals/", "moons/", "height_patch/", "water_fall/", "quest_battles/", "rifts/"),
+    *("vegetation/grass", "vegetation/trees", "vegetation/shrubs_and_grass"),
+    *("generic_props/" + n for n in ("ui", "prebattle_screens", "matte_planes", "lava", "gen_cracks", "glacial_lake", "oil")),
+)
+MODEL_FILES = (".wsmodel", ".rigid_model_v2")
+MOVING = re.compile(r"_anim\b|_anim_|_lod\d|collision|_destroyed_anim")
+
+
+def family(path):
+    folders = path[len(ROOT) :].split("/")
+    for folder in (folders[1] if len(folders) > 1 else "", folders[0]):
+        if folder in FAMILIES:
+            return FAMILIES[folder]
+    return "Other"
+
+
+def objects(packs):
+    """A dressed model (.wsmodel) goes before its bare shape."""
+    found = [k for k in packs.where if k.startswith(ROOT) and k.endswith(MODEL_FILES)]
+    found = [k for k in found if not k[len(ROOT) :].startswith(LEFT_OUT) and not MOVING.search(k)]
+    dressed = {k[: -len(".wsmodel")] for k in found if k.endswith(".wsmodel")}
+    kept = [k for k in found if k.endswith(".wsmodel") or k[: -len(".rigid_model_v2")] not in dressed]
+    return sorted(([k, family(k)] for k in kept), key=lambda q: (q[1], os.path.basename(q[0])))
+
+
+def solid(library, name):
+    """The parts of a model that can be drawn, without its water."""
+    parts = library.model(name) if name.startswith(ROOT) and name in library.packs.where else None
+    return [p for p in parts or [] if len(p[2]) and p[3] != WATER]
+
+
+def tint_of(material):
+    if material.shades:  # one colour for the painted view, which does not mix them
+        return [round(sum(shade[k] for shade in material.shades) / 3, 4) for k in range(3)]
+    return [2 * c * material.brightness for c in material.tint] if material.tinted else [1, 1, 1]
+
+
+def cloud(library, parts, amount=150000):
+    """Points spread over the model, with their colours: enough to know an object, without a graphics card."""
+    chance, points, colours = np.random.default_rng(1), [], []
+    corners = [p[0][p[2]] for p in parts]
+    normals = [np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]) for t in corners]
+    areas = [np.linalg.norm(n, axis=1) for n in normals]
+    total = sum(a.sum() for a in areas)
+    if not total > 0:
+        return None
+    for (_, uv, triangles, material, *_), corner, normal, area in zip(parts, corners, normals, areas):
+        count = int(amount * area.sum() / total)
+        if not count:
+            continue
+        face = chance.choice(len(area), count, p=area / area.sum())
+        a, b = np.sqrt(chance.random(count)), chance.random(count)
+        weights = np.stack([1 - a, a * (1 - b), a * b], 1)[..., None]
+        place, at = (corner[face] * weights).sum(1), np.nan_to_num((uv[triangles[face]] * weights).sum(1))
+        colour, kept, path = np.full((count, 3), 137.0), np.ones(count, bool), library.texture(material.texture)
+        if path:
+            image = np.asarray(Image.open(path).convert("RGBA").resize((256, 256)))
+            texel = image[(at[:, 1] * 256).astype(int) % 256, (at[:, 0] * 256).astype(int) % 256].astype(float)
+            colour = texel[:, :3]
+            if material.cut_out:
+                kept = texel[:, 3] > 110
+        if material.tinted or material.shades:
+            grey = colour.mean(1, keepdims=True)
+            colour = (grey + (colour - grey) * material.saturation) * np.array(tint_of(material))
+        facing = normal[face] / np.maximum(area[face], 1e-12)[:, None]
+        light = 0.62 + 0.75 * np.abs(facing @ np.array([0.45, 0.8, -0.4]))
+        points.append(place[kept])
+        colours.append((colour * light[:, None])[kept])
+    if not sum(map(len, points)):
+        return None
+    return np.concatenate(points), np.concatenate(colours)
+
+
+def picture(library, parts, size=128):
+    """The model seen from three quarters, as in the game."""
+    made = cloud(library, parts)
+    if made is None:
+        return None
+    points, colours = made
+    turn, tilt, side = np.radians(32), np.radians(28), size * 2
+    x = points[:, 0] * np.cos(turn) - points[:, 2] * np.sin(turn)
+    away = points[:, 0] * np.sin(turn) + points[:, 2] * np.cos(turn)
+    y = points[:, 1] * np.cos(tilt) + away * np.sin(tilt)
+    depth = away * np.cos(tilt) - points[:, 1] * np.sin(tilt)
+    scale = 0.88 / max(np.ptp(x), np.ptp(y), 1e-6)
+    column = np.clip(((x - (x.min() + x.max()) / 2) * scale + 0.5) * side, 0, side - 1).astype(int)
+    row = np.clip((0.5 - (y - (y.min() + y.max()) / 2) * scale) * side, 0, side - 1).astype(int)
+    paper = np.tile(np.array([231, 216, 181]) / 1.15, (side * side, 1))
+    nearest, order = np.full(side * side, np.inf), np.argsort(-depth, kind="stable")
+    for right, down in ((1, 1), (0, 1), (1, 0), (0, 0)):  # each point covers four pixels: no holes
+        pixel = np.minimum(row + down, side - 1) * side + np.minimum(column + right, side - 1)
+        front, shown = np.full(side * side, np.inf), np.zeros((side * side, 3))
+        front[pixel[order]], shown[pixel[order]] = depth[order], colours[order]
+        closer = front < nearest
+        nearest[closer], paper[closer] = front[closer], shown[closer]
+    image = np.clip(paper * 1.15, 0, 255).astype(np.uint8).reshape(side, side, 3)
+    return Image.fromarray(image).resize((size, size), Image.LANCZOS)
+
+
+class Base:
+    """The files of a map, opened to add models at their end. scene.json comes last: stopped before, the map is as it was."""
+
+    def __init__(self, library, folder):
+        self.library, self.folder = library, folder
+        with open(self.file("scene.json"), encoding="utf-8") as file:
+            self.scene = json.load(file)
+        self.vertices = os.path.getsize(self.file("sommets.bin")) // VERTEX.itemsize
+        self.indices = os.path.getsize(self.file("indices.bin")) // 4
+        self.layers = os.path.getsize(self.file("textures.bin")) // (TEXTURE * TEXTURE * 4)
+        self.shaded = os.path.exists(self.file("teintes.bin"))
+        self.stacked, self.added, self.refused = {}, {}, []
+
+    def file(self, name):
+        return os.path.join(self.folder, name)
+
+    def append(self, name, array):
+        with open(self.file(name), "ab") as file:
+            file.write(array.tobytes())
+
+    def layer(self, path):
+        if path not in self.stacked:
+            if path:
+                image = np.array(Image.open(path).convert("RGBA").resize((TEXTURE, TEXTURE), Image.LANCZOS))
+            else:
+                image = np.full((TEXTURE, TEXTURE, 4), (137, 131, 124, 255), np.uint8)
+            self.append("textures.bin", image)
+            self.stacked[path] = self.layers
+            self.layers += 1
+        return self.stacked[path]
+
+    def material(self, material, mountain):
+        path = self.library.texture(material.texture)
+        described = {
+            "tex": self.layer(path),
+            "alpha": int(material.cut_out),
+            "teinte": tint_of(material),
+            "sat": material.saturation if material.tinted else 1,
+            "feuille": int(material.cut_out and "vegetation" in path.lower()),
+            "sous": int("gen_grass" in path.lower()),
+            "mont": int(mountain),
+            "gain": [1, 1, 1] if mountain else list(material.gain),
+            **({"trois": [list(shade) for shade in material.shades]} if material.shades else {}),
+        }
+        if described not in self.scene["matieres"]:
+            self.scene["matieres"].append(described)
+        return self.scene["matieres"].index(described)
+
+    def add(self, name):
+        name = name.replace("\\", "/").lower()
+        if name in self.scene["modeles"] or name in self.added:
+            return
+        parts, mountain = solid(self.library, name), "/mountains/" in name
+        if not parts:
+            self.refused.append([name, "cannot be read"])
+            return
+        if len(self.scene["matieres"]) + len(parts) > MOST_MATERIALS:
+            self.refused.append([name, "this map already holds as many kinds of objects as it can"])
+            return
+        first, low, high = self.indices, np.full(3, np.inf), np.full(3, -np.inf)
+        for points, uv, triangles, material, *shares in parts:
+            points = np.asarray(points, np.float32)
+            a, b, c = (points[triangles[:, k]] for k in range(3))
+            faces, normals = np.cross(b - a, c - a), np.zeros_like(points)
+            for k in range(3):
+                np.add.at(normals, triangles[:, k], faces)
+            normals /= np.maximum(np.linalg.norm(normals, axis=1), 1e-9)[:, None]
+            vertices = np.zeros(len(points), VERTEX)
+            vertices["p"], vertices["uv"], vertices["n"] = points, uv, np.round(normals * 127)
+            vertices["m"] = self.material(material, mountain)
+            self.append("sommets.bin", vertices)
+            if self.shaded:
+                shades = np.tile(np.array([255, 0, 0, 0], np.uint8), (len(points), 1))
+                if shares and shares[0] is not None:  # then the height in the plant, as extract.py does
+                    shades[:, :3] = shares[0]
+                    shades[:, 3] = 255 * (points[:, 1] - points[:, 1].min()) / max(np.ptp(points[:, 1]), 1e-6)
+                self.append("teintes.bin", shades)
+            self.append("indices.bin", (triangles + self.vertices).astype("<u4"))
+            self.vertices += len(points)
+            self.indices += triangles.size
+            low, high = np.minimum(low, points.min(0)), np.maximum(high, points.max(0))
+        box = {"lo": low.round(3).tolist(), "hi": high.round(3).tolist()}
+        kind = {"sorte": "mont" if mountain else "objet", "plus": 1}
+        self.added[name] = {"d": first, "n": self.indices - first, **box, **kind}
+
+    def close(self):
+        if self.added:
+            self.scene["modeles"].update(self.added)
+            self.scene["couches"] = self.layers
+            text = json.dumps(self.scene, ensure_ascii=False).encode("utf-8")
+            write_bytes(self.file("scene.json"), text)
+
+
+def write_bytes(path, data):
+    def write(part):
+        with open(part, "wb") as file:
+            file.write(data)
+
+    game.write_whole(path, write)
+
+
+def main():
+    if len(sys.argv) < 3 or sys.argv[1] not in ("list", "pictures", "add"):
+        sys.exit(__doc__)
+    what, where, *names = sys.argv[1:]
+    library = Library(game.Packs())
+    if what == "list":
+        os.makedirs(where, exist_ok=True)
+        found = objects(library.packs)
+        write_bytes(os.path.join(where, "objects.json"), json.dumps(found).encode())
+        print(len(found), "objects")
+    elif what == "pictures":
+        for name in names:
+            path = os.path.join(where, hashlib.sha1(name.encode()).hexdigest()[:20] + ".jpg")
+            parts = solid(library, name)
+            image = picture(library, parts) if parts else None
+            if image:
+                image.save(path, quality=86)
+            else:
+                write_bytes(path, b"")  # so that nobody asks for it again
+    else:
+        maps = os.environ.get("CARTOGRAPHE_CARTES") or os.path.join(os.path.dirname(game.HERE), "maps")
+        base = Base(library, os.path.join(maps, where, "base"))
+        for name in names:
+            base.add(name)
+        base.close()
+        print(json.dumps({"models": base.added, "refused": base.refused}))
+
+
+if __name__ == "__main__":
+    game.run(main)

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Cartographer</title>
+<link rel="icon" href="logo/cartographer.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="logo/cartographer-32.svg"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="tete">
+  <button id="titre" aria-label="Choose a map"><img id="blason" alt="" src="logo/cartographer-32.svg"><span><b>The Cartographer</b><i><span id="nomcarte">&nbsp;</span><span id="etat"></span></i></span></button>
+  <nav id="menus" role="menubar" aria-label="Menus"></nav>
+  <nav id="gestes" aria-label="Undo and redo"></nav>
+  <nav id="vues" aria-label="Camera"></nav>
+  <nav id="calques" aria-label="Layers"></nav>
+  <nav id="actions" aria-label="Actions"></nav>
+</header>
+<nav id="outils" aria-label="Tools"></nav>
+<main id="cadre">
+  <div id="vue">
+    <canvas id="toile" tabindex="0" aria-label="Three-dimensional view of the map"></canvas>
+    <div id="etiquettes"></div>
+    <div id="glissoir" hidden><span class="avant">Before</span><button aria-label="Drag to compare"></button><span class="apres">Now</span></div>
+    <div id="fiche" hidden></div>
+    <div id="dit" role="status" aria-live="polite"></div>
+    <div id="guide" hidden></div>
+    <div id="petite"><canvas id="mini"></canvas><canvas id="miniv"></canvas><button id="grand" aria-label="Unfold the parchment map"></button></div>
+  </div>
+  <i class="coin c1"></i><i class="coin c2"></i><i class="coin c3"></i><i class="coin c4"></i>
+</main>
+<aside id="panneau">
+  <section id="reglages"></section>
+  <div id="onglets" role="tablist"></div>
+  <section id="page"></section>
+</aside>
+<footer id="pied"><span id="lieu"></span><span id="astuce"></span></footer>
+<div id="parchemin" hidden><div class="rouleau"><i class="bois haut"></i><div class="feuille"><canvas id="grande"></canvas><canvas id="grandev"></canvas></div><i class="bois bas"></i><button class="ferme" aria-label="Roll up the map"></button></div></div>
+<dialog id="boite"></dialog>
+<div id="accueil"><img class="sceau" alt="" src="logo/cartographer-512.svg"><p>Unrolling the map</p><div class="jauge"><i></i></div></div>
+<script type="module" src="interface.js"></script>
+</body>
+</html>
