@@ -1,0 +1,105 @@
+// export.test.mjs - a map with roads, regions and holders goes out by the menu's own way, and the files say what the window said. Needs Python.     node tests/export.test.mjs
+import { spawn, spawnSync } from "node:child_process";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ICI, charge, exemple } from "../charger.mjs";
+import { Carte } from "../app/noyau.js";
+import { jeuDuKit, programme } from "../reglages.mjs";
+import { attend, debout } from "./navigateur.mjs";
+
+const D = await mkdtemp(join(tmpdir(), "cartographe-copie-"));
+const PORT = 4549;
+const U = `http://127.0.0.1:${PORT}`;
+const env = { ...process.env, CARTOGRAPHE_CARTES: D, PYTHONIOENCODING: "utf-8" };
+await mkdir(join(D, "example"));
+await cp(await exemple(), join(D, "example", "base"), { recursive: true });
+let failed = 0;
+const ok = (name, good, detail = "") => {
+  if (!good) failed++;
+  console.log(good ? "  ok  " : "FAILED", name, detail);
+};
+const server = spawn(process.execPath, [join(ICI, "serveur.mjs"), "--port", String(PORT)], { env, stdio: "inherit" });
+const post = (what, body) =>
+  fetch(`${U}/api/carte/example/${what}`, {
+    method: "POST",
+    headers: { "x-cartographe": "1", "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }).then((r) => r.json());
+
+try {
+  await debout(U);
+  const { sc, b } = await charge("example", D);
+  const map = new Carte(sc, b);
+  const gesture = async (op) => {
+    const full = { id: "t" + Math.random().toString(36).slice(2), by: "you", ...op };
+    const r = await post("op", { op: full, by: "you" });
+    if (r.error) throw Error(`${op.op}: ${r.error}`);
+    map.applique(structuredClone(full));
+  };
+  await gesture({ op: "regions" });
+  const [first, second] = map.regions;
+  await gesture({ op: "province", regions: [first.id], province: "Test March" });
+
+  const r = await post("exporter", {});
+  ok("the export answers", !r.error && r.folder, r.error || r.log);
+  const out = r.folder;
+  const files = await readdir(out);
+  for (const f of [
+    "map.json",
+    "heights_8px_per_hex.png",
+    "ground_8px_per_hex.png",
+    "terrain_4px_per_hex.png",
+    "roads_2px_per_hex.png",
+    "objects.layer",
+  ])
+    ok("written: " + f, files.includes(f) && (await stat(join(out, f))).size > 200);
+
+  const said = JSON.parse(await readFile(join(out, "map.json"), "utf8"));
+  ok("as many towns as in the window", said.towns.length === map.villes.length, said.towns.length);
+  ok("as many rivers", said.rivers.length === map.eau.length, said.rivers.length);
+  ok("the trees are there", said.trees.length > 0, said.trees.length);
+  ok("as many regions", said.regions.length === map.regions.filter((q) => !q.void).length, said.regions.length);
+  ok("the province goes out", said.regions.find((q) => q.id === first.id)?.province === "Test March");
+  ok("so does the name of the others", said.regions.find((q) => q.id === second.id)?.name === second.name, second.name);
+  const owners = said.region_hexes.flatMap(([owner, n]) => Array(n).fill(owner));
+  const mine = map.C.P.a;
+  ok("every hex keeps its owner", owners.length === mine.length && owners.every((v, i) => v === mine[i]), owners.length);
+
+  // an export is also what one modder gives another : read back, it is the same land
+  const kit = jeuDuKit();
+  if (kit && existsSync(join(kit, "..", "data"))) {
+    const e = spawnSync(programme("python"), [join(ICI, "engine", "extract.py"), "again", out], {
+      env,
+      cwd: ICI,
+      encoding: "utf8",
+    });
+    const last = (e.stderr || e.stdout || "").trim().split("\n").at(-1).slice(0, 200);
+    if (/Python module/.test(last)) console.log("NOT CHECKED: the export was not opened again.", last);
+    else ok("the export opens as a new map", !e.status, last);
+    if (!e.status) {
+      const again = await charge("again", D);
+      const copy = new Carte(again.sc, again.b);
+      ok("with the same towns", copy.villes.length === map.villes.length, copy.villes.length);
+      let worst = 0;
+      for (let i = 1; i < 40; i++)
+        for (let j = 1; j < 30; j++) {
+          const x = (map.LX * i) / 40;
+          const z = (map.LZ * j) / 30;
+          worst = Math.max(worst, Math.abs(copy.haut(x, z) - map.haut(x, z)));
+        }
+      ok("and the same relief", worst < 0.05, worst.toFixed(3));
+      ok("and the same regions", copy.regions.length === map.regions.length, copy.regions.length);
+    }
+  } else console.log("       ", "the game is not here: the export was not opened again");
+} catch (e) {
+  failed++;
+  console.log("FAILED", e.stack);
+} finally {
+  server.kill();
+  await attend(400);
+  await rm(D, { recursive: true, force: true }).catch(() => {});
+}
+console.log(failed ? failed + " FAILED" : "all good");
+process.exit(failed ? 1 : 0);

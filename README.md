@@ -366,6 +366,7 @@ Checked in WARHAMMER III on **one test map, on one computer**, with preparation 
 ### 🔨 Not there yet
 
 - **From your map to the game, by yourself.** You still need CAIME and its Map Data export first, then BOB. The last steps only work for our test map.
+- **One library for every tree, ground and object of the game.** Today you can only search its campaign objects by name, with the game installed.
 - Fires, smoke, sounds, lighting by region, painted snow.
 - Ports and landing beaches.
 - Tilting an object, or copying a group of them.
@@ -379,7 +380,7 @@ These are directions, not promises, and the order is open to discussion.
 
 1. **Any region to the game.** Regions, owners, first armies and borders sent from your map, with Terry and CAIME no longer needed for that road. The
    compilers of Creative Assembly stay.
-2. **The full palette.** Every tree, ground and object of the game, with pictures, search and favourites, and the colour of the water, river by river.
+2. **The full palette.** One library for every tree, ground and object of the game, with favourites, and the colour of the water, river by river.
 3. **An AI that can write a small program**, in a closed sandbox, to shape a whole land and look at the result without the window.
 4. **Other worlds.** The rules of WARHAMMER III move to a file of their own, so that another game, or no game at all, can have its own.
 5. **A land from nothing.** A random map with believable coasts, rivers and climates, which you then make yours.
