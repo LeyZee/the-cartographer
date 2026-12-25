@@ -1,0 +1,8 @@
+# The Cartographer
+
+> Free, open source 3D campaign map editor for modding Total War: WARHAMMER III, on Windows. Early version: it draws, checks and exports a map. With the public version alone, a map cannot be taken all the way into the game; CAIME and a compiler (BOB or AtlasWH3) are still needed. It supports WARHAMMER III only and does not make battle maps.
+
+- [Overview](https://leyzee.github.io/the-cartographer/): what it does and what it does not do yet
+- [Campaign map tools compared](https://leyzee.github.io/the-cartographer/campaign-map-tools.html): Terry, CAIME, BOB, AtlasWH3, RPFM and where each one fits
+- [MCP server](https://leyzee.github.io/the-cartographer/ai-mcp.html): connect an AI assistant
+- [Source code and full manual](https://github.com/LeyZee/the-cartographer)

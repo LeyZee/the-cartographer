@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCP server for Total War: Warhammer 3 campaign maps</title>
+<meta name="description" content="Let Claude or another AI assistant draw a Total War: WARHAMMER III campaign map with you. The Cartographer includes a local MCP server with about seventy actions.">
+<link rel="canonical" href="https://leyzee.github.io/the-cartographer/ai-mcp.html">
+<link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+<meta property="og:type" content="website"><meta property="og:site_name" content="The Cartographer">
+<meta property="og:title" content="MCP server for Total War: Warhammer 3 campaign maps"><meta property="og:description" content="Let Claude or another AI assistant draw a Total War: WARHAMMER III campaign map with you. The Cartographer includes a local MCP server with about seventy actions.">
+<meta property="og:url" content="https://leyzee.github.io/the-cartographer/ai-mcp.html"><meta property="og:image" content="https://leyzee.github.io/the-cartographer/images/ai-before-and-now.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Edit a Warhammer 3 campaign map with an AI, through MCP", "dateModified": "2026-12-25", "author": {"@type": "Person", "name": "LeyZee", "url": "https://github.com/LeyZee"}, "url": "https://leyzee.github.io/the-cartographer/ai-mcp.html"}</script>
+</head>
+<body>
+<header><div class="in"><nav aria-label="Main"><a class="b" href="./"><img src="images/logo.svg" alt="The Cartographer" width="560" height="120"></a><a href="campaign-map-tools.html">Campaign map tools</a><a href="ai-mcp.html">Use it with an AI</a><a href="https://github.com/LeyZee/the-cartographer">GitHub</a><a href="https://discord.gg/hPtRa49T3">Discord</a></nav></div></header>
+<main><section class=""><div class="in"><h1>Edit a Warhammer 3 campaign map with an AI, through MCP</h1>
+<p class="lead txt">The Cartographer includes an MCP server. An assistant such as Claude can draw on the same map as you: you describe a place, it draws, it looks at the result, and you correct it with your mouse. It is optional.</p>
+<figure><img src="images/ai-before-and-now.jpg" width="1800" height="573" alt="Before: bare land by the sea. After: a mountain range with a pass, a stream, four towns, forests and fields"><figcaption>Drawn through the MCP server alone, from bare land, in 43 gestures.</figcaption></figure></div></section><section class="d"><div class="in"><div class="two"><div><h2>What the assistant can do</h2><ul><li>Raise mountains, carve passes, draw rivers, lakes, coasts and roads</li><li>Found towns, share regions, name provinces, place armies</li><li>Look at a picture of the map, read the warnings, measure marches</li><li>Undo its own gestures and leave yours in place</li></ul><p>There are about seventy actions. None of them starts the game or publishes a mod.</p></div>
+<div><h2>What to expect</h2><p>It makes mistakes of taste: straight rivers, even forests, empty corners. It can invent lore. Treat it as a second pair of hands, and check before you share.</p><p>We have used it with Claude Code. Other assistants that start local MCP servers should work, but we have not tried them. Your map stays on your computer, but what the assistant reads goes to the company behind it.</p></div></div></div></section><section class=""><div class="in"><h2>Connect it</h2><div><p>Install <a href="https://nodejs.org">Node.js</a> 22 or later and <a href="https://github.com/LeyZee/the-cartographer#install">The Cartographer</a>. Then, for Claude Code, with your own folder:</p><pre>claude mcp add --scope user cartographer -- node "C:/path/to/the-cartographer/mcp.mjs"</pre><p>For an assistant with a JSON settings file:</p><pre>{
+  "mcpServers": {
+    "cartographer": { "command": "node", "args": ["C:/path/to/the-cartographer/mcp.mjs"] }
+  }
+}</pre><p>To check, ask: <i>“Give me an overview of the example map in The Cartographer.”</i> The <a href="https://github.com/LeyZee/the-cartographer#working-with-an-ai">full guide</a> lists every action.</p></div></div></section></main>
+<footer><div class="in"><p>The Cartographer is free software under the GPL-3.0 licence, made by LeyZee. Its code is written with the help of an AI assistant. Page updated on 25 December 2026.</p><p>Unofficial fan project, not affiliated with or endorsed by Games Workshop, Creative Assembly or SEGA. Warhammer is a trademark of Games Workshop, and Total War is a trademark of Creative Assembly.</p></div></footer>
+</body>
+</html>
