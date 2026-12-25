@@ -3,7 +3,7 @@
 // A hole {} takes a number or a name; {1} {2} change their order. What fills a hole is translated too. What the author typed is never touched: data-as-typed on it or above it.
 const ATTR = ["title", "aria-label", "placeholder", "alt", "data-label"],
   JAMAIS = "script,style,textarea,svg,[data-as-typed]";
-const PHRASE = /[^.!?]+[.!?]+(?=\s|$)\s*|[^.!?]+$/g,
+const PHRASE = /[^]+?[.!?]+(?=\s|$)\s*|[^]+$/g,
   avant = new WeakMap(),
   echappe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

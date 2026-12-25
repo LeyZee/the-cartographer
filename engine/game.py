@@ -1,6 +1,7 @@
 """Reads WARHAMMER III from your own installation: its packs, and the tables of the Assembly Kit. READ ONLY.
 
-The folder comes from settings.json (line "game") ; without it, the usual Steam folders are tried."""
+The folder comes from settings.json (line "game") ; without it, from the window, which asks Steam where the game is ; and
+at last from the usual Steam folders."""
 
 import json
 import lzma
@@ -10,6 +11,7 @@ import re
 import struct
 import sys
 import tempfile
+import time
 
 import lz4_frame
 
@@ -36,6 +38,9 @@ def folder():
     chosen = settings().get("game")
     if chosen:
         return chosen if os.path.isdir(os.path.join(chosen, "data")) else None
+    given = os.environ.get("CARTOGRAPHE_GAME")
+    if given and os.path.isdir(os.path.join(given, "data")):
+        return given
     for name in ("ProgramFiles(x86)", "ProgramFiles"):
         path = os.path.join(os.environ.get(name, ""), STEAM)
         if os.path.isdir(os.path.join(path, "data")):
@@ -57,7 +62,15 @@ def write_whole(path, write):
     """Two programs may share the cache: a file appears there complete, or not at all."""
     part = f"{path}.{os.getpid()}.part"
     write(part)
-    os.replace(part, path)
+    for again in range(40):  # Windows refuses while another program reads the file: a moment later it is free
+        try:
+            os.replace(part, path)
+            return
+        except PermissionError:
+            time.sleep(0.05)
+    os.remove(part)
+    if not os.path.exists(path):
+        raise Missing(f"{path} cannot be written: another program keeps it")
 
 
 # ---- packs
@@ -106,7 +119,7 @@ class Packs:
         data = os.path.join(needed(), "data")
         os.makedirs(CACHE, exist_ok=True)
         packs = [os.path.join(data, name) for name in self._own(data)]
-        state = [(path, os.path.getsize(path), os.path.getmtime(path)) for path in packs]
+        state = [(os.path.normcase(path), os.path.getsize(path), os.path.getmtime(path)) for path in packs]
         kept = os.path.join(CACHE, "index.pkl")
         try:
             with open(kept, "rb") as file:

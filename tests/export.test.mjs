@@ -21,8 +21,8 @@ const ok = (name, good, detail = "") => {
   console.log(good ? "  ok  " : "FAILED", name, detail);
 };
 const server = spawn(process.execPath, [join(ICI, "serveur.mjs"), "--port", String(PORT)], { env, stdio: "inherit" });
-const post = (what, body) =>
-  fetch(`${U}/api/carte/example/${what}`, {
+const post = (what, body, name = "example") =>
+  fetch(`${U}/api/carte/${name}/${what}`, {
     method: "POST",
     headers: { "x-cartographe": "1", "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -82,15 +82,28 @@ try {
       const again = await charge("again", D);
       const copy = new Carte(again.sc, again.b);
       ok("with the same towns", copy.villes.length === map.villes.length, copy.villes.length);
-      let worst = 0;
-      for (let i = 1; i < 40; i++)
-        for (let j = 1; j < 30; j++) {
-          const x = (map.LX * i) / 40;
-          const z = (map.LZ * j) / 30;
-          worst = Math.max(worst, Math.abs(copy.haut(x, z) - map.haut(x, z)));
-        }
-      ok("and the same relief", worst < 0.05, worst.toFixed(3));
+      // every point of the relief, not a few : the brink of a cliff is where a copy of a copy wears away
+      const gap = (one, other) => one.C.H.a.reduce((most, v, i) => Math.max(most, Math.abs(v - other.C.H.a[i])), 0);
+      ok("and the same relief", gap(map, copy) < 0.001, gap(map, copy).toFixed(5));
       ok("and the same regions", copy.regions.length === map.regions.length, copy.regions.length);
+      const kept = copy.regions.find((q) => q.id === first.id);
+      ok("with their names and provinces", kept?.name === first.name && kept?.province === "Test March", kept?.province);
+      ok("and every hex in its own", copy.C.P.a.every((v, i) => v === mine[i]));
+
+      const open = (name, folder) => {
+        const run = spawnSync(programme("python"), [join(ICI, "engine", "extract.py"), name, folder], { env, cwd: ICI, encoding: "utf8" });
+        if (run.status) throw Error((run.stderr || run.stdout).slice(-300));
+        return charge(name, D).then((q) => new Carte(q.sc, q.b));
+      };
+      const next = await post("exporter", {}, "again");
+      const third = await open("third", next.folder);
+      ok("a copy of the copy has not moved at all", gap(copy, third) === 0, gap(copy, third).toFixed(5));
+      // a painter retouches the picture of the heights : their hand wins over the exact one
+      const brush = join(ICI, "tests", "raise_picture.py");
+      const painted = spawnSync(programme("python"), [brush, join(next.folder, "heights_8px_per_hex.png")], { env, encoding: "utf8" });
+      const fourth = await open("fourth", next.folder);
+      const rise = fourth.haut(map.LX / 2, map.LZ / 2) - copy.haut(map.LX / 2, map.LZ / 2);
+      ok("a retouched picture of the heights is obeyed", !painted.status && Math.abs(rise - 0.5) < 0.02, rise.toFixed(3));
     }
   } else console.log("       ", "the game is not here: the export was not opened again");
 } catch (e) {

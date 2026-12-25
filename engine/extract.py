@@ -271,6 +271,10 @@ def build(name, source, folder):
     }
     with open(os.path.join(folder, "scene.json"), "w", encoding="utf-8") as file:
         json.dump(description, file, ensure_ascii=False)
+    if data.get("regions"):  # the lands, and whose hex is whose, as they went out
+        lands = {"regions": data["regions"], "without": [], "runs": [v for run in data["region_hexes"] for v in run]}
+        with open(os.path.join(folder, "regions.json"), "w", encoding="utf-8") as file:
+            json.dump(lands, file, ensure_ascii=False)
     return scene, len(forest)
 
 

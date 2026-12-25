@@ -28,7 +28,12 @@ const etat = () => fetch(`${U}/api/carte/example/etat`).then((r) => r.json()),
       method: "POST",
       headers: { "x-cartographe": "1" },
       body: JSON.stringify({ op: o, by: "AI" }),
-    }).then((r) => r.json());
+    })
+      .then((r) => r.json())
+      .then((r) => {
+        if (r.error) throw Error(`${o.op} was refused: ${r.error}`);
+        return r;
+      });
 const MESURE = `(()=>{const b=document.querySelector("#boite"),r=b.getBoundingClientRect(),B=[];for(const e of b.querySelectorAll("h2,h3,input,button,img,label")){const q=e.getBoundingClientRect();if(q.width&&(q.right>r.right+1||q.left<r.left-1))B.push(e.className||e.textContent.slice(0,30)||e.tagName)}for(const q of [".gauche",".droite"]){const e=b.querySelector(q);if(e.scrollWidth>e.clientWidth+1)B.push(q+" too wide")}if(b.querySelector(".barre").getBoundingClientRect().bottom>r.bottom+1)B.push("footer cut");return B})()`;
 try {
   await debout(U);
@@ -106,7 +111,7 @@ try {
   ok("strokes brought back lie over the drawing", n !== e && a?.how === "over", JSON.stringify(a));
   await P("art-4-touches");
   e = n;
-  await op({ op: "forest", points: [[30, 20]], radius: 8 });
+  await op({ op: "forest", mode: "plant", points: [[30, 20]], radius: 8 });
   const t0 = Date.now();
   do {
     await attend(150);

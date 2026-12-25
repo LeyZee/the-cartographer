@@ -82,7 +82,7 @@ export function faits(w, h) {
   L.push(["Weight", `about ${poids(35 + 541 * m)}, before the towns and the forests`]);
   if (J.niveau)
     L.push(
-      ["Graphics memory", `about ${J.lignes[2][1]}, on nearly bare land`],
+      ["Graphics memory", `about ${J.lignes.find((q) => q[0] === "Graphics memory in game")[1]}, on nearly bare land`],
       ["Between two turns", "it follows the number of factions, hardly the size"],
     );
   return L;

@@ -47,9 +47,10 @@ class Export:
 
     def pictures(self):
         w, h = self.w, self.h
-        heights = Image.fromarray(self.layer("H", np.float32, *self.scene["relief"]))
-        heights = np.array(heights.resize((w * 8, h * 8), Image.BILINEAR))
-        self.save((heights * F.HEIGHT_STEPS).clip(0, 65535).astype(np.uint16), F.HEIGHTS)
+        heights = self.layer("H", np.float32, *self.scene["relief"])
+        exact = np.rint(heights * F.HEIGHT_STEPS).astype(int).clip(-F.LOWEST, 65535 - F.LOWEST)
+        self.save((exact + F.LOWEST).astype(np.uint16), F.EXACT)
+        self.save(F.heights_per_hex(exact, w, h), F.HEIGHTS)
 
         numbers = np.zeros(256, np.uint8)
         for name, value in self.scene["noms_sols"].items():

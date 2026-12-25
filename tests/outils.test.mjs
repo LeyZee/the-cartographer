@@ -201,6 +201,11 @@ try {
     ok("fix_bridge", !r.isError || /bridge/i.test(r.content[0].text), r.content[0].text.split("\n")[0].slice(0, 110));
   }
   await va("parchment");
+  const layers = await va("minimap_layers", { use: "minimap" }, (t) => /all-in-one/.test(t));
+  const folder = /, in (.+)$/m.exec(layers)?.[1],
+    drawing = layers.split("\n").find((l) => /all-in-one/.test(l))?.trim();
+  await va("set_minimap", { path: join(folder || "", drawing || ""), how: "whole", ...S });
+  await va("set_minimap", { automatic: true, ...S });
   await va("export_map");
   await va("new_map", { name: "isle", width: 60, height: 50, start: "sea", look: "example", ...S });
   await va("shape_land", { points: [[30, 25]], radius: 16, level: 0.8, flat: 1, ...S });

@@ -2,6 +2,9 @@
 
 map.json                       size, towns, landmarks, rivers, lakes, armies, trees, snow, terrain classes
 heights_8px_per_hex.png        16 bits, 2000 per unit of height
+heights_exact.png              the same, on the points of the window and counted from one unit lower, for the river beds under
+                               zero: opening the map again takes nothing off the cliffs. It is set aside as soon as the
+                               picture above has been retouched
 ground_8px_per_hex.png         numbers of the ground textures, as in Terry's blend
 terrain_4px_per_hex.png        terrain classes, named in map.json
 roads_2px_per_hex.png          roads in the brown of the tile map
@@ -28,6 +31,7 @@ UZ = UX * 2 / math.sqrt(3)
 HEIGHT_STEPS = 2000
 ROAD, NO_ROAD = (93, 66, 24), (223, 180, 145)
 MAP, HEIGHTS, GROUND = "map.json", "heights_8px_per_hex.png", "ground_8px_per_hex.png"
+EXACT, LOWEST = "heights_exact.png", 2000  # steps : no ground of the window goes deeper
 TERRAIN, ROADS, LAYER = "terrain_4px_per_hex.png", "roads_2px_per_hex.png", "objects.layer"
 
 # first number of each family in Terry's blend ; read on maps of the game, one family at a time
@@ -51,6 +55,12 @@ FAMILIES = {
     "wasteland_chaos": 140,
 }
 GROUNDS = {f"{n}{i}": first + i for n, first in FAMILIES.items() for i in range(2 if "underlay" in n else 4)}
+
+
+def heights_per_hex(exact, columns, rows):
+    """The relief of the window, in steps, brought to 8 points per hex."""
+    heights = Image.fromarray(exact.astype(np.float32)).resize((columns * 8, rows * 8), Image.BILINEAR)
+    return np.rint(np.array(heights)).clip(0, 65535).astype(np.uint16)
 
 
 def to_game(state, drawn):
@@ -198,8 +208,18 @@ class MapFolder:
         """One layer, brought to the size asked for."""
         image = np.array(Image.open(os.path.join(self.path, name)))
         if name == HEIGHTS:
-            image = image.astype(np.float32) / HEIGHT_STEPS
+            image = self.untouched(image).astype(np.float32) / HEIGHT_STEPS
         return cv2.resize(image, (width, height), interpolation=cv2.INTER_NEAREST if nearest else cv2.INTER_LINEAR)
+
+    def untouched(self, heights):
+        """The exact relief, as long as the picture beside it still says the same ; else that picture, which somebody retouched."""
+        path = os.path.join(self.path, EXACT)
+        if not os.path.exists(path):
+            return heights
+        exact = np.array(Image.open(path)).astype(int) - LOWEST
+        said = heights_per_hex(exact, self.columns, self.rows)
+        same = heights.shape == said.shape and np.abs(heights.astype(int) - said).max() <= 2
+        return exact if same else heights
 
     def objects(self):
         """(model, matrix, place, mountain) for each object of the layer."""

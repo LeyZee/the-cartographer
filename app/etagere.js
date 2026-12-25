@@ -547,11 +547,7 @@ export function etagere(o) {
         remplis();
         if (erreur && !o.kingdom)
           fil.after(
-            html(
-              "p",
-              { class: "manque" },
-              "The game's own library is out of reach, so only the objects of this map are here. " + erreur,
-            ),
+            html("p", { class: "manque" }, "Here are the objects of this map: all of them can be placed. " + erreur),
           );
       });
     }

@@ -54,11 +54,13 @@ ok(
     faits(1600, 1200).length === 6 &&
     /22 to 33/.test(faits(320, 240)[1][1]) &&
     /16 turns/.test(faits(320, 240)[0][1]) &&
-    /1\.1 GB/.test(faits(1600, 1200)[3][1]),
+    /1\.1 GB/.test(faits(1600, 1200)[3][1]) &&
+    /\d GB, on nearly bare land/.test(faits(1600, 1200)[4][1]),
   JSON.stringify(faits(1600, 1200)),
 );
 ok("beyond, a strong warning but no refusal", jauge(COTE, HAUT).niveau === 2 && !refus(COTE, HAUT));
-const mesure = (w, h, i) => jauge(w, h).lignes[i];
+const RANGS = { 1: "Weight of the pack", 2: "Graphics memory in game" },
+  mesure = (w, h, i) => jauge(w, h).lignes.find((q) => q[0] === RANGS[i]);
 ok(
   "what was measured comes out as it was measured",
   mesure(1600, 2040, 1)[1] === "1.8 GB" &&

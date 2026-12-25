@@ -865,7 +865,11 @@ const lance = (quoi, a, cwd, max = 6000) =>
   new Promise((bon, non) => {
     const cmd = quoi === "node" ? process.execPath : programme(quoi);
     if (!cmd) return non(erreur(manque(quoi), 503));
-    const p = spawn(cmd, a, { cwd, windowsHide: true });
+    const p = spawn(cmd, a, {
+      cwd,
+      windowsHide: true,
+      env: { ...process.env, CARTOGRAPHE_GAME: machine().game.path || "" },
+    });
     let s = "";
     const l = (d) => {
       s = (s + d).slice(-max);
@@ -873,8 +877,27 @@ const lance = (quoi, a, cwd, max = 6000) =>
     p.stdout.on("data", l);
     p.stderr.on("data", l);
     p.on("error", (e) => non(erreur(e.code === "ENOENT" ? manque(quoi) : e.message, 503)));
-    p.on("close", (c) => (c ? non(erreur(s.slice(-900) || "failed", 500)) : bon(s)));
+    p.on("close", (c) => (c ? non(sansPython(quoi, s) || erreur(enClair(s) || "failed", 500)) : bon(s)));
   });
+/** A program that fell says it in one line : its whole journal, with the folders of this computer, stays in the terminal */
+const enClair = (s) => {
+  if (!/^Traceback \(most recent call last\)/m.test(s)) return s.slice(-900);
+  console.error(s);
+  const dernier = s.trim().split(/\r?\n/).at(-1).slice(0, 300);
+  return dernier.replace(/['"]?[A-Za-z]:[\\/][^'"\n]*[\\/]([^\\/'"\n]+)['"]?/g, "$1");
+};
+/** Python says in its own way that it is not there (the shortcut of Windows to its store), or that a piece is missing : said here in plain words */
+const sansPython = (quoi, s) => {
+  if (quoi !== "python") return null;
+  if (/^Python was not found/m.test(s)) return erreur(manque(quoi), 503);
+  const m = /ModuleNotFoundError: No module named '([\w.]+)'/.exec(s);
+  return m && !existsSync(join(ENGINE, m[1] + ".py"))
+    ? erreur(
+        `Python is here, but it lacks some of its modules (${m[1]}). Open a terminal in the folder of The Cartographer and type: python -m pip install -r requirements.txt`,
+        503,
+      )
+    : null;
+};
 const TOUT = 1 << 24; // an answer to read whole : a log is cut to its end, a list never
 let file = Promise.resolve();
 async function exporte(k) {
@@ -1018,13 +1041,16 @@ const BIB = join(CARTES, ".library"),
 let catalogue_ = null,
   vues = Promise.resolve(),
   aVoir = new Set();
-const catalogue = () =>
-  (catalogue_ ||= lance("python", [join(ENGINE, "library.py"), "list", BIB], ICI)
+const catalogue = async () => {
+  if (machine().game.state === "missing")
+    throw erreur("Total War: WARHAMMER III was not found on this computer. The game's own objects need it.", 503);
+  return (catalogue_ ||= lance("python", [join(ENGINE, "library.py"), "list", BIB], ICI)
     .then(async () => JSON.parse(await readFile(join(BIB, "objects.json"), "utf8")))
     .catch((e) => {
       catalogue_ = null;
       throw e;
     }));
+};
 const duJeu = async (m) =>
   m.startsWith("ville:") && estPort(m)
     ? !!jeuDuKit() && VILLES_DU_JEU.some((v) => "ville:" + modeleDePort(v) === m)

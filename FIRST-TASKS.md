@@ -16,7 +16,7 @@ Small, useful things to begin with. Open an issue to say that you take one.
 | Task | Where to look | Done when |
 |---|---|---|
 | Find other browsers with WebGL2, such as Brave or Firefox | `reglages.mjs`, `tests/navigateur.mjs` | The window opens with one of them |
-| Find the game in another Steam library | `engine/game.py` | `extract.py` runs with an empty `game` line |
+| Find the game in another Steam library | `engine/game.py` | `extract.py` runs with an empty `game` line, when it is run by hand, without the window |
 | Copy the hex under the pointer with one key | `app/interface.js` | The key is in the help page |
 
 ## More ambitious

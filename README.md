@@ -355,8 +355,8 @@ Nothing here is needed for a first map. Come back when you are curious.
 | Paint the *Fine render* picture | Python and Blender |
 
 The Assembly Kit is free, in the *Tools* of your Steam library. The Cartographer looks for the game and its kit by itself, and the home page tells you whether it
-found them. If your game is not in the usual Steam folder on `C:`, open the line of the game there, press **Choose the folder by hand** and give its folder, even if the
-page says that it is ready: the export tools do not search the other disks yet.
+found them, on any disk that Steam knows. If it did not, open the line of the game there, press **Choose the folder by hand** and give its folder. Do the same before you
+type the `extract.py` line [below](#game-models), if your game is not in the usual Steam folder on `C:`: run by hand, that tool does not search the other disks yet.
 
 **Install Python once:**
 
@@ -379,6 +379,7 @@ Press the red **Export** button. When it is done, the window shows you a folder.
 | File | What it holds |
 |---|---|
 | `heights_8px_per_hex.png` | The height of the land, in 16 bits, 8 points for each hex |
+| `heights_exact.png` | The same heights, on the exact points of the window, so that a map opened again keeps its cliffs. If you edit the file above, your edit is the one that counts |
 | `ground_8px_per_hex.png` | The ground at each point, by its number in Terry |
 | `terrain_4px_per_hex.png` | What each place is: open land, forest, water, closed rock |
 | `roads_2px_per_hex.png` | The roads |
@@ -402,8 +403,7 @@ Out of the box, houses, trees and mountains are simple shapes of our own. With t
    python engine/extract.py my-map "PASTE YOUR FOLDER HERE"
    ```
 
-3. When it has finished, press `Ctrl+O` in the window, and open `my-map`. It begins as finished land: its regions and its list of gestures do not come with it, so press
-   **Share the land** again.
+3. When it has finished, press `Ctrl+O` in the window, and open `my-map`. It begins as finished land, with its regions. Its list of gestures does not come with it.
 
 This only reads the game. **No game file comes with this repository**: they belong to Creative Assembly, so they are read from your own installation. The
 new map holds some of them, so keep that one to yourself.
@@ -597,9 +597,8 @@ and why you and an AI can draw on one map without writing over each other.
 - **It stays on your computer.** The server answers on your own computer only, at `http://127.0.0.1:4530`, or at the next free number if that one is taken. It refuses calls from elsewhere. The Cartographer sends nothing out.
 - **Its rules come from the game**: the size of a town, the width of a pass, the price of each kind of ground. What we could not measure is a guess,
   and the code says so: the length of a turn, for one, has never been timed in the game.
-- **It has over sixty test files.** `npm test` runs them in a few minutes, without the game, but with Edge or Chrome. Today, three of them still report small faults that we
-  know: a word left in English in the French window, two AI tools that no test calls, and an export that does not reopen exactly as it was. On a busy or slow computer, the
-  tests that measure time can fail too.
+- **It has over sixty test files.** `npm test` runs them in a few minutes, without the game, but with Edge or Chrome. On a busy or slow computer, the
+  tests that measure time can fail.
 
 Where each file is, and the few house rules, are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
