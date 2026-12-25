@@ -77,7 +77,7 @@ One file installs everything. You need **Windows 10 or 11**, and no administrato
 that something bad was found, and it does not prove that the file is safe either: take it from this page only. The code is all here, and you can [run it from the source](#from-the-source) instead.
 
 > [!WARNING]
-> **This is a trial version.** We have tried this setup on our own computer only, never on a fresh Windows. If it stops, it says why, and your computer stays as it was.
+> **This is a trial version.** We have tried this setup on our own computer, and on a new Windows machine of GitHub. It has not yet run on many different computers. If it stops, it says why, and your computer stays as it was.
 > [Tell us](https://github.com/LeyZee/the-cartographer/issues/new/choose) what it said: a beginner's question is a good question.
 
 | What you have | What you can do |
@@ -211,7 +211,7 @@ were small maps drawn from nothing in the tool, islands most of all, and one pie
 - Without the game and its Assembly Kit, the window offers only the towns of Bretonnia. An AI can name another people, but the town still wears Bretonnian walls.
 - **From this repository, a map stops at the export.** To play it, you still need CAIME, then BOB, and work by hand. There is no guide for those steps
   here yet.
-- **Nobody but us has tried it yet.** It has only run on our own computer, and so have its setup and the way to the game. If it fails on yours, that is worth telling us.
+- **Nobody but us has tried it yet.** The setup and the start of the program also passed on a new Windows machine of GitHub. The way to the game has only run on our own computer. If it fails on yours, that is worth telling us.
 - The tool does not choose the battlefields of your map. Battles and sieges on a map drawn here are not proven.
 - A river marked for ships is only closed to armies. Ships do not sail on it.
 - The turns of a march are an estimate. Only the price of a ford has been measured in the game.
@@ -617,7 +617,7 @@ and why you and an AI can draw on one map without writing over each other.
 - **Its rules come from the game**: the size of a town, the width of a pass, the price of each kind of ground. What we could not measure is a guess,
   and the code says so: the length of a turn, for one, has never been timed in the game.
 - **One file installs it.** `setup/` makes `The-Cartographer-Setup.exe` with the compiler that Windows already has: `node setup/build.mjs <new folder>`. It carries Node.js, Python and the three
-  modules above, each with its licence, and no file of the game. A GitHub workflow does the same, and has not run there yet.
+  modules above, each with its licence, and no file of the game. A GitHub workflow does the same on a new Windows machine: it installs, starts, updates, goes back and removes the program, then clicks through its windows.
 - **It has over seventy test files.** `npm test` runs them in a few minutes, without the game, but with Edge or Chrome. On a busy or slow computer, the
   tests that measure time can fail.
 

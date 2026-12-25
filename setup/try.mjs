@@ -209,7 +209,15 @@ ok(kept === 0 && r.code === 0 && (await alive()), "installed again with another 
 await sleep();
 
 // ---- cut between two versions
-renameSync(join(DIR, "app"), join(DIR, "app.old"));
+for (let i = 1; ; i++)
+  try {
+    renameSync(join(DIR, "app"), join(DIR, "app.old"));
+    break;
+  } catch (e) {
+    note("   " + e.message); // the table has said goodbye, and Windows still holds its folder for a moment
+    if (i > 50) throw e;
+    await wait(200);
+  }
 r = await start();
 ok(r.code === 0 && (await alive()), "a power cut between two versions mends itself", r.out + r.err + inside());
 

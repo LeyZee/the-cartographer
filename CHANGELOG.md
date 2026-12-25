@@ -8,8 +8,8 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 
 **New**
 
-- **One file to install**: `The-Cartographer-Setup.exe`, for Windows 10 and 11. No Node.js or Python to install first, and no administrator. It is not signed yet, so Windows shows a warning, and we have
-  tried it on our own computer only.
+- **One file to install**: `The-Cartographer-Setup.exe`, for Windows 10 and 11. No Node.js or Python to install first, and no administrator. It is not signed yet, so Windows shows a warning. We have
+  tried it on our own computer, and on a new Windows machine of GitHub, not yet on many different computers.
 - **Updates that come by themselves.** The program asks github.com once a day, and you can turn it off. A version that does not start gives its place back to the former one.
 - **Linked sets.** Link the pieces of a farm, place copies of it, change one: all the others follow (*not seen in the game yet*).
 - **Tint**, a tool of the *Nature* family (key `.`): wide soft patches, lighter or darker, over any ground. They break the repetition of a large meadow.

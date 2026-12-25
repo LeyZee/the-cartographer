@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sys
+from dataclasses import replace
 
 import numpy as np
 from PIL import Image
@@ -51,13 +52,20 @@ FOLDERS = {
     "Ice": "ice gen_icicle ice_maze",
 }
 FAMILIES = {folder: family for family, folders in FOLDERS.items() for folder in folders.split()}
-LEFT_OUT = (  # flat, moving or made for another screen: nothing to place on a map
-    *("decals/", "moons/", "height_patch/", "water_fall/", "quest_battles/", "rifts/"),
+LEFT_OUT = (  # flat, or made for another screen: nothing to place on a map
+    *("decals/", "height_patch/", "water_fall/", "rifts/"),
     *("vegetation/grass", "vegetation/trees", "vegetation/shrubs_and_grass"),
-    *("generic_props/" + n for n in ("ui", "prebattle_screens", "matte_planes", "lava", "gen_cracks", "glacial_lake", "oil")),
+    *("generic_props/" + n for n in ("ui", "prebattle_screens", "matte_planes")),
 )
 MODEL_FILES = (".wsmodel", ".rigid_model_v2")
-MOVING = re.compile(r"_anim\b|_anim_|_lod\d|collision|_destroyed_anim")
+NOT_WHOLE, MOVING = re.compile(r"_lod\d|collision|_destroyed_anim"), re.compile(r"_anim(?=\.|_|$)")
+PLAIN = (  # what the game draws with a shader has no picture: a plain colour, close to it
+    (re.compile(r"/lava/ws_"), (0.42, 0.95, 0.22)),
+    (re.compile(r"/lava/tze_"), (0.25, 0.55, 1)),
+    (re.compile(r"lava"), (0.95, 0.36, 0.07)),
+    (re.compile(r"/oil/"), (0.05, 0.045, 0.04)),
+    (re.compile(r"ice_|frozen_moon"), (0.68, 0.84, 0.93)),
+)
 
 
 def family(path):
@@ -69,9 +77,11 @@ def family(path):
 
 
 def objects(packs):
-    """A dressed model (.wsmodel) goes before its bare shape."""
+    """A dressed model (.wsmodel) goes before its bare shape. What moves in the game stands still here: it is offered only without a still twin."""
     found = [k for k in packs.where if k.startswith(ROOT) and k.endswith(MODEL_FILES)]
-    found = [k for k in found if not k[len(ROOT) :].startswith(LEFT_OUT) and not MOVING.search(k)]
+    found = [k for k in found if not k[len(ROOT) :].startswith(LEFT_OUT) and not NOT_WHOLE.search(k)]
+    still = {k.rsplit(".", 1)[0] for k in found}
+    found = [k for k in found if not MOVING.search(k) or MOVING.sub("", k.rsplit(".", 1)[0], count=1) not in still]
     dressed = {k[: -len(".wsmodel")] for k in found if k.endswith(".wsmodel")}
     kept = [k for k in found if k.endswith(".wsmodel") or k[: -len(".rigid_model_v2")] not in dressed]
     return sorted(([k, family(k)] for k in kept), key=lambda q: (q[1], os.path.basename(q[0])))
@@ -117,7 +127,12 @@ def solid(library, name):
         parts = grove(library, name[len("bois:") :])
     else:
         parts = library.model(name) if name.startswith(ROOT) and name in library.packs.where else None
-    return [p for p in parts or [] if len(p[2]) and p[3] != WATER]
+    parts = [p for p in parts or [] if len(p[2]) and p[3] != WATER]
+    colour = next((c for words, c in PLAIN if words.search(name)), None) if name.startswith(ROOT) else None
+    if not colour:
+        return parts
+    plain = dict(tint=colour, saturation=1, brightness=1, tinted=True)
+    return [p if library.texture(p[3].texture) else (*p[:3], replace(p[3], **plain), *p[4:]) for p in parts]
 
 
 def tint_of(material):
