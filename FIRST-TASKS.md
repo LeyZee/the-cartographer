@@ -24,5 +24,5 @@ Small, useful things to begin with. Open an issue to say that you take one.
 | Task | Where to look | Done when |
 |---|---|---|
 | Add the factions of installed mods to the list of owners | `factions.mjs` | A faction that comes with a mod can own a region, and the list says which mod it needs |
-| Run on Linux | `serveur.mjs`, `lancer.cmd` | The tests pass there |
+| Run on Linux | `serveur.mjs`, `The Cartographer.cmd` | The tests pass there |
 | Export only what changed since the last time | `engine/export.py` | The result is identical to a full export |

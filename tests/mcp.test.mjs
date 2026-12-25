@@ -1,5 +1,6 @@
 // mcp.test.mjs - the AI's side, over real stdio, on a throwaway copy of the example map.     node tests/mcp.test.mjs [folder for the pictures]
 import { spawn } from "node:child_process";
+import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,7 +9,12 @@ import { ICI, exemple } from "../charger.mjs";
 import { balaie } from "../fermer.mjs";
 const IM = process.argv[2],
   D = await mkdtemp(join(tmpdir(), "cartographe-copie-")),
-  PORT = 4534;
+  PORT = await new Promise((r) => {
+    const s = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = s.address();
+      s.close(() => r(port));
+    });
+  });
 await mkdir(join(D, "example"));
 await cp(await exemple(), join(D, "example", "base"), { recursive: true });
 const env = { ...process.env, CARTOGRAPHE_CARTES: D, CARTOGRAPHE_PORT: String(PORT) },
@@ -58,7 +64,13 @@ try {
   ).result;
   ok("initialize", i.serverInfo.name === "cartographer" && i.instructions.length > 500);
   const l = (await rpc("tools/list")).result.tools;
-  ok("tools", l.length === 52, l.length);
+  ok(
+    "tools",
+    l.length === 71 &&
+      JSON.stringify(l).length < 84e3 &&
+      l.every((t) => t.description.length > 20 && t.inputSchema.type === "object"),
+    l.length,
+  );
   let r = await outil("map_overview", {}, "m-overview");
   ok("overview, server started by itself", r.im && /Aubercourt at/.test(r.t), r.ms + " ms");
   console.log(r.t.slice(0, 1500));
@@ -220,7 +232,20 @@ try {
   r = await outil("set_holding", { town: "Testburg", holds_a_region: true, picture: false });
   r = await outil("set_province", { regions: ["Testburg"], province: "Test March", picture: false });
   r = await outil("list_regions");
-  ok("the regions, province by province", /Test March\n  \S+: \d+ hexes/.test(r.t), r.t.slice(0, 160));
+  ok("the regions, province by province", /Test March\n  \S+ \(capital\): \d+ hexes/.test(r.t), r.t.slice(0, 160));
+  r = await outil("set_province", { regions: ["Aubercourt"], province: "Test March", capital: true, picture: false });
+  r = await outil("list_regions");
+  ok("another town leads the province", /Aubercourt \(capital\)/.test(r.t) && !/Testburg \(capital\)/.test(r.t));
+  r = await outil("shape_coast", { picture: false });
+  ok(
+    "the banks of a river ships sail are a coast too, and the answer says what was decided",
+    !r.ko && /% of the coast is beach|coast is closed/.test(r.t),
+    r.t.split("\n")[0],
+  );
+  r = await outil("set_harbour", { town: "Testburg", picture: false });
+  ok("no shore, no harbour, and it says why", r.ko && /No quay fits/.test(r.t), r.t);
+  r = await outil("share_land", { seas: true, picture: false });
+  ok("no sea to share is said plainly", r.ko && /no open sea/.test(r.t), r.t);
   r = await outil("look", { at: "Aubercourt", view: "whole", regions: true }, "m-provinces");
   ok("seen in colour", r.im);
   {

@@ -198,7 +198,7 @@ def prefab_objects(data):
     """(model, 3 x 3 matrix, place) of each object. Each record ends with a mark ; it grew with the versions of the game."""
     names = _names(data)
     for mark in re.finditer(rb"BHM_", data) if names else ():
-        for back, first, last in ((87, 23, 31), (85, 20, 22)):
+        for back, first, last in ((87, 23, 31), (85, 18, 23), (86, 15, 16)):  # 15 to 22: the towns made first
             at = mark.start() - back
             if at <= 0 or not first <= struct.unpack_from("<H", data, at)[0] < last:
                 continue

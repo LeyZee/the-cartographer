@@ -12,6 +12,7 @@ import {
   regionEn,
   regionsDe,
   teintes,
+  partageSeul,
 } from "../app/regions.js";
 await exemple();
 let rates = 0;
@@ -217,6 +218,19 @@ ok("and done again", empreinte(c) === e1);
     m = q.message;
   }
   ok("  an unknown town is refused", /Nowhere/.test(m), m);
+}
+{
+  // nobody has shared the land : what goes to the game is shared as the button would
+  const d = neuve(),
+    av = d.C.P.a.slice(),
+    q = partageSeul(d),
+    k = neuve();
+  k.applique({ id: "a", op: "regions", all: true });
+  ok(
+    "the game gets the borders of the button",
+    q.regions.length === k.regions.length && q.a.every((v, i) => v === k.C.P.a[i]),
+  );
+  ok("  and the map itself has not moved", !d.regions.length && d.C.P.a.every((v, i) => v === av[i]));
 }
 {
   // a town founded later

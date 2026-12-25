@@ -213,6 +213,21 @@ try {
   await ouvre();
   J = await parId();
   ok("settled for good", !Object.values(J).some((o) => o.alert));
+  await clos();
+  await passe((sc, H) => {
+    for (const o of Object.values(J)) if (o.points) H(...o.points[0], 6, 1.7);
+  });
+  await ouvre();
+  J = await parId();
+  const la = Object.values(J).filter((o) => o.alert).length,
+    no = await poste("regler", { id: "all", how: "aside" }),
+    tt = await poste("regler", { id: "all", how: "keep" });
+  J = await parId();
+  ok(
+    "all kept at once",
+    la > 0 && /only be kept/.test(no.error) && tt.kept === la && !Object.values(J).some((o) => o.alert),
+    la,
+  );
   const n = Object.keys(J).length;
   await clos();
   await passe(() => {}, true);

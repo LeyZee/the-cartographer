@@ -1,21 +1,35 @@
 // mcp.mjs - the same gestures as the window, for an AI. Standard MCP over stdio, no library ; starts the map server when it is not running.
+// With words after it, the same tools on the command line, for a script : node mcp.mjs guide, tools, help <tool>, <tool> '{...}', run <file>, stop
+import { ouverture } from "./app/ouverture.js";
+import { campagne } from "./app/campagne.js";
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { ICI } from "./charger.mjs";
-import { HEX_U } from "./app/noyau.js";
-import { CLIMATS } from "./app/regions.js";
+import { marqueDe, tableOuverte } from "./reglages.mjs";
+import { HEX_U, borne, hexDe as hexVrai } from "./app/noyau.js";
+import { SIGNES } from "./app/lecture.js";
+import { GUIDE, REMEDES } from "./guide.mjs";
+import { CLIMATS } from "./app/climats.js";
+import { BOIS } from "./app/bois.js";
+import { PEUPLES, VILLES_DU_JEU as VILLES, peupleDuModele, rangDuModele } from "./app/peuples.js";
+import { GENRES, cherche, feux, fiche, nu } from "./app/objets.js";
+import { COMPTES, vie } from "./app/vie.js";
+import { readFile } from "node:fs/promises";
 
-const PORT = +(process.env.CARTOGRAPHE_PORT || 4520),
-  QUI = (process.env.CARTOGRAPHE_NAME || "AI").slice(0, 24),
+let PORT = +(process.env.CARTOGRAPHE_PORT || 4530),
   U = `http://127.0.0.1:${PORT}`;
+const QUI = (process.env.CARTOGRAPHE_NAME || "AI").slice(0, 24),
+  CARTES = process.env.CARTOGRAPHE_CARTES || join(ICI, "maps"),
+  SERVEUR = join(ICI, "serveur.mjs");
 // ---- the server
 const brut = (chemin, corps) =>
   new Promise((bon, non) => {
     const q = http.request(
       U + chemin,
       {
+        agent: false /* a line of its own : one kept open may be closed by the server at the very moment it is used again, and the gesture would be lost */,
         method: corps ? "POST" : "GET",
         headers: corps ? { "x-cartographe": "1", "content-type": "application/json" } : {},
       },
@@ -42,25 +56,44 @@ const brut = (chemin, corps) =>
 let depart = null;
 const debout = () =>
   brut("/api/ping").then((r) => {
-    if (r.app !== "cartographe") throw Error("Port " + PORT + " is used by another program");
+    if (r.app !== "cartographe" || (r.maps && r.maps !== marqueDe(CARTES)))
+      throw Error("Port " + PORT + " is used by other maps, or by another program");
   });
+const rejoint = async () => {
+  const o = await tableOuverte(CARTES);
+  if (o && o.port !== PORT) {
+    PORT = o.port;
+    U = `http://127.0.0.1:${PORT}`;
+  }
+  return debout();
+};
 async function veille() {
   try {
-    return await debout();
-  } catch (e) {
-    if (e.code !== "ECONNREFUSED") throw e;
-  }
+    return await rejoint();
+  } catch {} // nobody there, or not our maps : the server started here finds a free place by itself
+  // the very first start of a fresh copy draws the example map before it answers : up to a minute on a slow computer
   depart ||= (async () => {
-    spawn(process.execPath, [join(ICI, "serveur.mjs"), "--port", String(PORT), "--repos"], {
+    let parti = false,
+      apres = 0;
+    const s = spawn(process.execPath, [SERVEUR, "--port", String(PORT), "--repos"], {
+      env: { ...process.env, CARTOGRAPHE_CARTES: CARTES },
       detached: true,
       stdio: "ignore",
       windowsHide: true,
-    }).unref();
-    for (let i = 0; i < 60; i++) {
+    });
+    s.on("exit", () => {
+      parti = true;
+    });
+    s.on("error", () => {
+      parti = true;
+    });
+    s.unref();
+    for (let i = 0; i < 600; i++) {
       await new Promise((r) => setTimeout(r, 150));
       try {
-        return await debout();
+        return await rejoint();
       } catch {}
+      if (parti && ++apres > 40) break;
     }
     throw Error("The map server did not start");
   })().finally(() => {
@@ -77,9 +110,21 @@ const api = async (c, b) => {
 let courante = process.env.CARTOGRAPHE_MAP || null;
 const etats = new Map(),
   connus = new Map();
+/** on the command line every call is a program of its own : nothing is remembered from one to the next */
+const LIGNE = process.argv.length > 2,
+  enUsage = (n) =>
+    LIGNE ? `Give "map": "${n}" in every call from here, or --map ${n} after it.` : "It is now the map in use.";
 async function carte(a) {
-  const n = a.map || courante || (await api("/api/cartes"))[0]?.name;
-  if (!n) throw Error("There is no map yet: node exemple.mjs draws the example");
+  let n = a.map || courante;
+  if (!n) {
+    const l = (await api("/api/cartes")).map((m) => m.name);
+    if (!l.length) throw Error("There is no map yet: node exemple.mjs draws the example");
+    if (l.length > 1)
+      throw Error(
+        `Which map? Give "map", one of: ${l.join(", ")}.${LIGNE ? " On the command line each call stands alone, so give it every time." : ""}`,
+      );
+    n = l[0];
+  }
   const e = await api(`/api/carte/${n}/etat`);
   courante = n;
   const k = { n, e, UX: e.u[0] / e.hex[0], UZ: e.u[1] / e.hex[1], H: e.hex[1], W: e.hex[0] };
@@ -103,10 +148,16 @@ const vers = (k, p, quoi = "position") => {
       throw Error(`Hex ${p.join(", ")} is off the map, which is ${k.W} columns by ${k.H} rows`);
     return [
       +(Math.min(k.W - 0.01, p[0] + 0.5) * k.UX).toFixed(3),
-      +(Math.max(0.01, k.H - p[1] - 0.5) * k.UZ).toFixed(3),
-    ];
+      +(
+        Math.max(0.01, k.H - p[1] - (Number.isInteger(p[0]) && p[0] & 1 ? 0 : 0.5)) * k.UZ -
+        (p[1] === 0 && p[0] & 1 ? 0.01 : 0)
+      ).toFixed(3),
+    ]; // every odd column sits half a hex higher
   },
-  hexDe = (k, x, z) => [Math.floor(x / k.UX), Math.floor(k.H - z / k.UZ)],
+  hexDe = (k, x, z) => {
+    const [q, l] = hexVrai(k, x, z);
+    return [q, borne(l, 0, k.H - 1)];
+  },
   u = (h) => (h == null ? undefined : +(h * HEX_U).toFixed(3)),
   ligne = (k, P) => {
     if (!Array.isArray(P) || !P.length) throw Error("points is a list of [column, row] hexes");
@@ -134,6 +185,7 @@ const CLASSES = {
 const paysDe = (k, n) => {
   const s = String(n).toLowerCase(),
     r = k.e.regions.find((r) => r.name?.toLowerCase() === s || r.town?.toLowerCase() === s);
+  if (!r && k.blanc) return { id: String(n) };
   if (!r)
     throw Error(
       k.e.regions.length
@@ -150,8 +202,7 @@ const POINTS = {
     type: "array",
     minItems: 1,
     maxItems: 400,
-    description:
-      "Line of points, each [column, row] in hexes (column grows to the east, row grows to the SOUTH) or the name of a town or landmark. A smooth curve passes through them.",
+    description: "[column, row], row 0 is north, or names. A smooth curve passes through them",
     items: { anyOf: [{ type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 }, { type: "string" }] },
   },
   LIEU = {
@@ -162,35 +213,88 @@ const POINTS = {
   S = (d, e) => net({ type: "string", description: d, enum: e }),
   B = (d) => ({ type: "boolean", description: d });
 const SOLS = [
-    "grass_dry",
-    "grass_flowers",
-    "grass_tundra",
-    "grass_wet",
-    "marsh",
-    "mud_dry",
-    "mud_wet",
-    "sand_rocky",
-    "sand_tropical",
-    "scree_flowers",
-    "scree_mountain",
-    "scree_sandy",
-    "snow",
-    "underlay_forest",
-    "underlay_forest_flowers",
-    "wasteland_badlands",
-    "wasteland_chaos",
-  ],
-  VILLES = [
-    "bretonnia_major_level_3",
-    "bretonnia_minor_level_2",
-    "empire_town_2",
-    "empire_mountain_fort",
-    "dwarf_major_2",
-    "dwarf_minor_2",
-  ];
+  "grass_dry",
+  "grass_flowers",
+  "grass_tundra",
+  "grass_wet",
+  "marsh",
+  "mud_dry",
+  "mud_wet",
+  "sand_rocky",
+  "sand_tropical",
+  "scree_flowers",
+  "scree_mountain",
+  "scree_sandy",
+  "snow",
+  "underlay_forest",
+  "underlay_forest_flowers",
+  "wasteland_badlands",
+  "wasteland_chaos",
+];
+/** how an object is held : the same words for placing and for moving */
+/** the sheet of a model by its path or its file name ; one of the game that this map does not have yet is brought */
+const modeleDe = async (k, nom, apporte = true) => {
+  if (apporte && /^rigidmodels\/campaign\//.test(nom) && !k.e.models.some((m) => m.model === nom)) {
+    await api(`/api/carte/${k.n}/objets`, { model: nom });
+    k.e.models = (await api(`/api/carte/${k.n}/etat`)).models;
+  }
+  const l = k.e.models,
+    m =
+      l.find((m) => m.model === nom) ||
+      l.find((m) => [m.model.split("/").pop(), m.model.split("/").pop().split(".")[0]].includes(nom)) ||
+      l.find((m) => m.model === "life:" + nom);
+  if (!m) {
+    const p = nom
+        .toLowerCase()
+        .split(/[^a-z]+/)
+        .filter((q) => q.length > 3),
+      v = [...new Set(l.map((m) => m.model.split("/").pop()))]
+        .filter((n) => p.some((q) => n.toLowerCase().includes(q)))
+        .slice(0, 8);
+    throw Error(
+      `Unknown model "${nom}". ${v.length ? "Near it on this map: " + v.join(", ") + ". " : ""}list_library has them all, by family, people or word`,
+    );
+  }
+  return m;
+};
+const TENUE = {
+  pitch: N("Tip it forward or back, in degrees", -180, 180),
+  roll: N("Tip it to one side, in degrees", -180, 180),
+  stretch: {
+    type: "array",
+    items: { type: "number", minimum: 0.01, maximum: 40 },
+    minItems: 3,
+    maxItems: 3,
+    description: "Width, tallness and depth one by one, 1 is the size of the model. Instead of scale",
+  },
+  height: N(
+    "Over what holds it: 0 stands on it, 1 floats a little over a hex higher, -0.3 is sunk in. With hold fixed, the height itself, as inspect gives it",
+    -30,
+    40,
+  ),
+  hold: S(
+    "ground: it follows the land when it changes. fixed: it stays at its height whatever the land does. on: it stands on another object and goes where that one goes",
+    ["ground", "fixed", "on"],
+  ),
+  on: S("With hold on: the id of the object it stands on"),
+  lit: B("A torch, a brazier, a candle or a chimney burns. True by default when it is placed"),
+  slope: N(
+    "How much it leans with the slope: 0 upright like a house, 1 laid on the hill like a field or a fence",
+    0,
+    1,
+  ),
+};
+const tenu = (a) => ({
+  ...(a.stretch ? { size: a.stretch } : a.scale != null ? { size: a.scale } : {}),
+  ...(a.height != null ? { lift: a.height } : {}),
+  ...(a.hold || a.on ? { hold: a.hold || "on" } : {}),
+  ...(a.on ? { on: a.on } : {}),
+  ...(a.lit != null ? { fire: a.lit } : {}),
+  ...(a.slope != null ? { lean: a.slope } : {}),
+});
 const G = {
   shape_land: [
-    "Raise, hollow or level the land along a line or at a point, with a soft edge. For whole ranges prefer raise_mountains. A river under it answers by itself: it digs its bed again, goes round what is too high or stops there, and falls where the ground leaves a step.",
+    "Raise, hollow or level the land along a line or at a point, with a soft edge. It needs amount or level. For whole ranges prefer raise_mountains. A river under it answers by itself: it digs its bed again, goes round what is too high or stops there, and falls where the ground leaves a step.",
     {
       points: POINTS,
       rivers: S(
@@ -219,9 +323,15 @@ const G = {
     {
       start_again: B("Forget every border and draw them all anew"),
       tidy: B("Only give the pieces cut off from their region to the neighbour around them"),
+      seas: B(
+        "Share the open sea instead: each part gets a name, no town and no owner, and touches five regions at most. The lands come first",
+      ),
     },
     [],
-    (k, a) => ({ op: "regions", ...(a.tidy ? { tidy: true } : a.start_again ? { all: true } : {}) }),
+    (k, a) =>
+      a.seas
+        ? { op: "seas", ...(a.start_again ? { all: true } : {}) }
+        : { op: "regions", ...(a.tidy ? { tidy: true } : a.start_again ? { all: true } : {}) },
   ],
   claim_land: [
     "Give the land along a line, or at a point, to a region: this is how a border is pushed onto a stream, a crest or a wood. The 19 hexes of another town never change hands.",
@@ -249,11 +359,17 @@ const G = {
         description: "Names of regions, or of their towns",
       },
       province: S("Name of the province; empty takes them out of theirs"),
-      name: S("Another name, for one region"),
+      name: S("Another name, for one region or one sea"),
+      capital: B("true: this one region leads its province. Choose the one whose town is a city"),
       owner: S(
-        "Who holds them: a name, or the name or key of a faction of the game (list_factions). Empty leaves a ruin",
+        'Who holds them: a name, or the name or key of a faction of the game (list_factions). Empty leaves it to nobody, and a test gives it a free faction of the same people; "Ruins" asks for a ruin',
       ),
       climate: S("What the game takes the land for; without it the ground decides", Object.keys(CLIMATS)),
+      secret: B("true: a hideout, never shown on the minimap nor on the pictures made for the game"),
+      playable: S(
+        "Whether its land wears its colour on the minimap. auto, the default: yes where an army can stand and reach its town, by land or by sea; the rest is scenery, bare parchment. always: for a land reached by a portal or a script. never: scenery",
+        ["auto", "always", "never"],
+      ),
     },
     ["regions"],
     async (k, a) => {
@@ -276,36 +392,10 @@ const G = {
         owner: f ? f.name : a.owner,
         faction: f?.key,
         climate: a.climate,
+        capital: a.capital,
+        secret: a.secret,
+        play: a.playable && { auto: "", always: "yes", never: "no" }[a.playable],
       };
-    },
-  ],
-  list_factions: [
-    "The factions of the game, read from the Assembly Kit on this computer: name, people and key. Those marked ready have a lord in the Immortal Empires, which a new campaign can start from.",
-    { search: S("Part of a name, a people or a key"), ready: B("Only those ready to start (default true)") },
-    [],
-    async (k, a) => {
-      const n = (a.search || "").toLowerCase(),
-        tout = await api("/api/factions"),
-        l = tout.filter(
-          (f) => (a.ready === false || f.start) && `${f.name} ${f.people} ${f.key}`.toLowerCase().includes(n),
-        );
-      if (!tout.length)
-        return [texte("No Assembly Kit was found on this computer: factions can only be written by name.")];
-      return [
-        texte(
-          l.length
-            ? `${l.length} factions\n` +
-                l
-                  .slice(0, 150)
-                  .map(
-                    (f) =>
-                      `${f.name} (${f.people}${f.playable ? ", playable" : ""}${f.start ? "" : ", not ready"}): ${f.key}`,
-                  )
-                  .join("\n") +
-                (l.length > 150 ? "\nThe list is longer: narrow the search" : "")
-            : "No faction matches",
-        ),
-      ];
     },
   ],
   smooth_land: [
@@ -352,7 +442,11 @@ const G = {
     "Carve a pass that armies can walk, from one valley to another. Keep it at least 3 hexes wide.",
     {
       points: POINTS,
-      width: N("Width of the floor, in hexes", 1.5, 15),
+      width: N(
+        "Width of the floor, in hexes. The passage check measures comes out a little narrower: 4.3 for 5",
+        1.5,
+        15,
+      ),
       rise: N("How much it climbs in its middle", 0, 5),
       cliffs: B("Cliffs on both sides (default true)"),
       road: B("A road along the floor"),
@@ -420,7 +514,7 @@ const G = {
     }),
   ],
   bend_river: [
-    "Give a river that is already on the map another course. The first and the last point lie on the river, the others say where it goes between them: only that stretch changes, its old bed is filled. To move its source or its mouth, put one end of the line on the river and the other where it should start or end. Bridges of drawn roads follow; a road that was painted on the first map may need a bridge or a ford: run check.",
+    "Give a river that is already on the map another course. The first and the last point lie on the river, the others say where it goes between them: only that stretch changes, its old bed is filled. To move its source or its mouth, put one end of the line on the river and the other where it should start or end. A new source is a narrow spring that widens downstream. Bridges of drawn roads follow; a road that was painted on the first map may need a bridge or a ford: run check.",
     {
       points: POINTS,
       river: S("Name of the river, when two run close to each other"),
@@ -465,15 +559,14 @@ const G = {
     },
   ],
   draw_road: [
-    "Draw a road. It evens the ground, clears trees and builds bridges over water: the road straightens to the way of its hexes one hex before the bridge and one after, and the deck lies on that line. Over a river ships sail, the bridge is a block of at least 6 water hexes, laid by itself: the answer gives its size and says if it misses a bank. That rule was read on the Immortal Empires, not yet tried in game with a map from here.",
+    "Draw a road. Cross a river straight and where it is narrow, 1.2 hexes or less: the game lays its bridge over one hex of water, so put a point of the road just before and one just after. It evens the ground, clears trees and builds bridges over water: the road straightens to the way of its hexes one hex before the bridge and one after, and the deck lies on that line. Over a river ships sail, the bridge is a block of at least 6 water hexes, laid by itself: the answer gives its size and says if it misses a bank. That rule was read on the Immortal Empires, not yet tried in game with a map from here.",
     {
       points: POINTS,
-      kind: S("A great road is wide and beaten, a path is a trace in the grass (default road)", [
-        "great",
-        "road",
-        "path",
-      ]),
-      width: N("In hexes; by default the kind decides", 0.5, 2),
+      kind: S(
+        "A great road is wide and beaten, a path is a trace in the grass, a foot path is only drawn: it changes no hex and no march, builds no bridge, and leads from a road to a gate, a farm, a chapel or a quay (default road)",
+        ["great", "road", "path", "foot"],
+      ),
+      width: N("In hexes; by default the kind decides", 0.16, 2),
       name: S("Name of the road"),
       attach: B(
         "Tie the ends to the town, road end, crossroads or road within 1.5 hexes: a real crossroads (default true)",
@@ -488,7 +581,7 @@ const G = {
       ...(a.width ? { width: u(a.width) } : {}),
       kind: a.kind || "road",
       tidy: true,
-      square: true,
+      square: 2,
       name: a.name,
       guide: a.find_the_way || undefined,
     }),
@@ -522,7 +615,7 @@ const G = {
         old,
         points: [r.P[i], ...P.slice(1, -1), r.P[j]].map((p) => p.map((v) => +v.toFixed(3))),
         width: +(r.demi * 2).toFixed(3),
-        square: true,
+        square: 2,
         free: a.straight || undefined,
       };
     },
@@ -544,7 +637,7 @@ const G = {
         width: +(q.road.demi * 2).toFixed(3),
         free: true,
         clean: true,
-        square: true,
+        square: 2,
       };
     },
   ],
@@ -565,8 +658,31 @@ const G = {
       };
     },
   ],
+  bulldoze: [
+    "Take away everything under a brush, along a line or at a point: objects, trees, mountains, roads with their bridges, rivers, lakes and seas. A river is cut from bank to bank, its bed closes level with the banks, and both ends thin out. One undo brings all of it back. A town or an army stays unless it is named: the answer lists those left under the brush. The relief itself does not move.",
+    {
+      points: POINTS,
+      radius: N("In hexes", 0.5, 24),
+      kinds: {
+        type: "array",
+        items: { type: "string", enum: ["objects", "trees", "mountains", "roads", "water"] },
+        description: "Only these families (default all)",
+      },
+      towns: { type: "array", items: { type: "string" }, description: "Towns to raze, by name" },
+      armies: { type: "array", items: { type: "string" }, description: "Armies to remove, by id" },
+    },
+    ["points", "radius"],
+    (k, a) => ({
+      op: "bulldoze",
+      points: ligne(k, a.points),
+      radius: u(a.radius),
+      ...(a.kinds ? { kinds: a.kinds } : {}),
+      ...(a.towns?.length ? { towns: a.towns } : {}),
+      ...(a.armies?.length ? { armies: a.armies } : {}),
+    }),
+  ],
   dress: [
-    "Fields (wheat, crops, vines, in parcels along the nearest road), rocks (boulders in heaps) or flowers and bushes, along a line or at a point. They keep off roads, water and towns. Clear removes them and leaves the trees. On the map of a region only.",
+    "Fields (wheat, crops, vines, in parcels along the nearest road), rocks (boulders in heaps) or flowers and bushes, along a line or at a point. They keep off roads, water and towns. Clear removes them and leaves the trees. A whole kingdom is too large for them: open a region of it first.",
     {
       points: POINTS,
       radius: N("In hexes", 0.5, 30),
@@ -577,19 +693,17 @@ const G = {
     (k, a) => ({ op: "dress", points: ligne(k, a.points), radius: u(a.radius), mode: a.mode, density: a.density ?? 1 }),
   ],
   forest: [
-    "Plant or clear trees along a line or at a point.",
+    "Plant or clear trees along a line or at a point, or change the kind of those that stand there: same places, other trees.",
     {
       points: POINTS,
       radius: N("In hexes", 0.5, 30),
-      mode: S("Default plant", ["plant", "clear"]),
-      species: S("Default auto: broad trees below, conifers above, snowy ones on the tops", [
-        "auto",
-        "lowland",
-        "mountain",
-        "snow",
-        "shrubs",
-      ]),
+      mode: S("Default plant", ["plant", "change", "clear"]),
+      species: S(
+        "Default auto: broad trees below, conifers above, snowy ones on the tops. The others are the woods of the other lands of the game, each planted as the game plants it: paint the ground to match (paint_ground)",
+        ["auto", "lowland", "mountain", "snow", "shrubs", ...Object.keys(BOIS)],
+      ),
       density: N("1 is the game's own density", 0.2, 3),
+      even: B("true: the same width all along. By default the edge has bays, tongues and gaps, as a wood has"),
     },
     ["points", "radius"],
     (k, a) => ({
@@ -599,6 +713,8 @@ const G = {
       mode: a.mode || "plant",
       species: a.species || "auto",
       natural: true,
+      ...(!a.even && (a.mode || "plant") === "plant" ? { loose: true } : {}),
+      snow: "seen",
       density: a.density ?? 1,
     }),
   ],
@@ -683,60 +799,238 @@ const G = {
     ["points", "radius", "open"],
     (k, a) => ({ op: "terrain", points: ligne(k, a.points), radius: u(a.radius), mode: a.open ? "open" : "block" }),
   ],
+  set_town_model: [
+    "Give a town another model: one of the game, or one made by hand for this place, with its own rock, walls and bridge. The town keeps its place, its land and its owner. An unknown name lists which ones there are.",
+    {
+      town: S("The town"),
+      model: S("A game model such as bretonnia_major_level_3, or the key of a town made by hand"),
+    },
+    ["town", "model"],
+    async (k, a) => {
+      const L = await api("/api/towns"),
+        f = L.find((q) => q.key === a.model.toLowerCase());
+      if (f) return { op: "model", town: a.town, model: (await api(`/api/carte/${k.n}/towns`, { key: f.key })).model };
+      if (!VILLES.includes(a.model) && !k.e.models.some((m) => m.model === "ville:" + a.model))
+        throw Error(
+          `Unknown town model. Made by hand: ${L.map((q) => q.key).join(", ") || "none"}. Of the game: ${VILLES.join(", ")}`,
+        );
+      return { op: "model", town: a.town, model: "ville:" + a.model };
+    },
+  ],
   place_town: [
     "Found a town. The ground is levelled and cleared for its 19 hexes. Keep it 4 hexes or more away from a river bed, which the levelling would cover; leave at least 6 hexes of open approach, and link it with draw_road.",
     {
       name: S("Name shown on the map"),
       at: LIEU,
-      model: S("Game model, by default a small Bretonnian town", VILLES),
-      dukedom: S("Bretonnian dukedom, or the land it belongs to"),
+      people: S(
+        "Whose town it is. Without it: the people of its owner, else of the town nearest by",
+        Object.values(PEUPLES).map((p) => p.people),
+      ),
+      size: S("town by default", ["city", "town"]),
+      model: S(
+        "One precise model of the game, such as empire_town_3, instead of people and size. A wrong name answers with those that exist",
+      ),
+      owner: S(
+        "Who holds it: any faction of the game by its name or key (list_factions), or a name of your own. Without one, a neighbour of its people takes it in the game",
+      ),
       facing: N("Degrees", -360, 360),
+      harbour: B("true: it goes to the nearest shore where a quay fits, and looks at the water"),
     },
     ["name", "at"],
-    (k, a) => {
+    async (k, a) => {
+      if (a.model && !VILLES.includes(a.model)) {
+        const d = a.model.split("_")[0].slice(0, 4).toLowerCase(),
+          L = VILLES.filter((v) => v.startsWith(d));
+        throw Error(
+          `Unknown town model "${a.model}". ${L.length ? "Of this people: " + L.join(", ") : "Of the game: " + VILLES.join(", ")}`,
+        );
+      }
       const [x, z] = vers(k, a.at),
-        m = a.model || "bretonnia_minor_level_2";
+        simple = (n) =>
+          String(n || "")
+            .trim()
+            .toLowerCase()
+            .replace(/^the /, ""),
+        cle = (n) =>
+          Object.keys(PEUPLES).find((p) => n && (p === simple(n) || simple(PEUPLES[p].people) === simple(n)));
+      if (a.people && !cle(a.people))
+        throw Error(
+          `Unknown people "${a.people}". The game has: ${Object.values(PEUPLES)
+            .map((p) => p.people)
+            .join(", ")}`,
+        );
+      let p = a.people ? cle(a.people) : a.model ? peupleDuModele(a.model) : null;
+      if (!p && a.owner) {
+        const n = a.owner.trim().toLowerCase();
+        p = cle((await api("/api/factions")).find((f) => f.key === n || f.name.toLowerCase() === n)?.people);
+      }
+      if (!p) {
+        const v = [...k.e.towns].sort((q, r) => Math.hypot(q.x - x, q.z - z) - Math.hypot(r.x - x, r.z - z))[0];
+        p = (v && (v.peuple_choisi || peupleDuModele(v.prefab))) || "brt";
+      }
+      const m = a.model || PEUPLES[p][a.size === "city" ? "city" : "town"][0];
       return {
         op: "town",
         name: a.name,
         x,
         z,
         prefab: m,
-        dukedom: a.dukedom,
+        people: p,
+        dukedom: a.owner,
         yaw: a.facing ?? 0,
-        rank: /major|town|fort/.test(m) ? "majeure" : "mineure",
+        rank: rangDuModele(m),
+        ...(a.harbour ? { harbour: true } : {}),
       };
     },
   ],
+  shape_coast: [
+    "Where a fleet can land. An army goes from the sea to the land by a beach or a harbour, and nowhere else; a cliff is closed. Paint a stretch of the shore along the points, or leave the points out to decide the whole coast from its shape: low open ground becomes a beach here and there, never at the gates of a town, the rest is a cliff. The ground follows: sand that rises gently, or rock above the water. The game's own great map has 25% of beach.",
+    {
+      points: POINTS,
+      kind: {
+        type: "string",
+        enum: ["beach", "cliff"],
+        description: "With points: what this shore becomes. Beach by default",
+      },
+      radius: N("In hexes, 3 by default", 0.5, 20),
+      start_again: B("Without points: forget what was decided before"),
+    },
+    [],
+    (k, a) =>
+      a.points
+        ? { op: "coast", mode: a.kind || "beach", points: ligne(k, a.points), radius: u(a.radius ?? 3) }
+        : { op: "coasts", ...(a.start_again ? { all: true } : {}), shape: true },
+  ],
+  set_harbour: [
+    "Make a town a harbour, or take it back from the shore. A harbour is 16 hexes of dry land and 3 of quay side by side: two in the water, one on the beach. The town goes to the nearest place where they fit, 8 hexes away at most, on the open sea or on a river ships sail; its roads follow, and it wears the harbour of its people.",
+    { town: S("The town"), harbour: B("true by default; false takes it back inland") },
+    ["town"],
+    (k, a) => ({ op: "harbour", town: a.town, ...(a.harbour === false ? { on: false } : {}) }),
+  ],
   place_object: [
-    "Place one object or one mountain of the game. See list_library for the models.",
+    "Place one object or one mountain of the game, standing, tipped over, raised or on another object. See list_library for the models.",
     {
       model: S("Model path from list_library, or its file name"),
       at: LIEU,
       facing: N("Degrees", -360, 360),
-      scale: N("1 is the size of the model", 0.05, 4),
+      scale: N("1 is the size of the model", 0.05, 40),
+      ...TENUE,
     },
     ["model", "at"],
     async (k, a) => {
-      if (/^rigidmodels\/campaign\//.test(a.model) && !k.e.models.some((m) => m.model === a.model)) {
-        await api(`/api/carte/${k.n}/objets`, { model: a.model });
-        k.e.models = (await api(`/api/carte/${k.n}/etat`)).models;
-      }
-      const [x, z] = vers(k, a.at),
-        l = k.e.models,
-        m = l.find((m) => m.model === a.model) || l.find((m) => m.model.split("/").pop().split(".")[0] === a.model);
-      if (!m) throw Error(`Unknown model "${a.model}": use list_library`);
-      return { op: "place", model: m.model, x, z, yaw: a.facing ?? 0, scale: a.scale ?? 1 };
+      const m = await modeleDe(k, a.model),
+        [x, z] = vers(k, a.at);
+      return {
+        op: "place",
+        model: m.model,
+        x,
+        z,
+        hold: "ground",
+        rot: [a.pitch || 0, a.facing || 0, a.roll || 0],
+        ...tenu({
+          scale: vie(m.model)?.size || 1,
+          ...(vie(m.model)?.k === "lamp" ? { height: 0.3 } : {}),
+          ...a,
+          lit: a.lit !== false && !!feux(m.model),
+        }),
+      };
     },
   ],
   move_object: [
-    "Move, turn or resize an object or a town. Ids come from inspect.",
-    { id: S("Id of the object"), to: LIEU, turn: N("Degrees to add", -360, 360), grow: N("Factor", 0.2, 5) },
-    ["id"],
-    (k, a) => {
-      const [x, z] = a.to ? vers(k, a.to) : [];
-      return { op: "move", follow: true, target: a.id, x, z, turn: a.turn, grow: a.grow };
+    "Move, turn, tip over, resize, raise, lock or group objects, or move a town. Ids come from inspect. With ids, several go as one, round their middle.",
+    {
+      id: S("Id of the object"),
+      ids: {
+        type: "array",
+        items: { type: "string" },
+        minItems: 1,
+        maxItems: 400,
+        description: "Several objects, instead of id",
+      },
+      to: LIEU,
+      by: {
+        type: "array",
+        items: { type: "number" },
+        minItems: 2,
+        maxItems: 2,
+        description: "Instead of to: columns east, rows south",
+      },
+      turn: N("Degrees to add", -360, 360),
+      grow: N("Factor", 0.05, 20),
+      facing: N("Degrees, absolute", -360, 360),
+      ...TENUE,
+      scale: N("1 is the size of the model", 0.05, 40),
+      raise: N("Added to its height", -30, 30),
+      lock: B("Locked against mistakes"),
+      group: S("A name: the person takes the whole group together. Empty to leave it"),
     },
+    [],
+    async (k, a) => {
+      if (!a.id === !a.ids) throw Error("Give id, or ids");
+      const c = { turn: a.turn, grow: a.grow, lock: a.lock, group: a.group === "" ? null : a.group },
+        by = a.by && [+(a.by[0] * k.UX).toFixed(3), +(-a.by[1] * k.UZ).toFixed(3)];
+      if (a.ids) {
+        if (a.to || a.facing != null || a.pitch != null || a.roll != null || Object.keys(tenu(a)).length)
+          throw Error(
+            "Several objects take by, turn, grow, raise, lock and group. Anything else goes one object at a time",
+          );
+        return { op: "move", targets: a.ids, ...(by ? { dx: by[0], dz: by[1] } : {}), ...c, raise: a.raise };
+      }
+      const o =
+          by || a.raise != null || a.facing != null || a.pitch != null || a.roll != null
+            ? await api(`/api/carte/${k.n}/objet?id=${encodeURIComponent(a.id)}`)
+            : null,
+        [x, z] = a.to ? vers(k, a.to) : by ? [o.x + by[0], o.z + by[1]] : [],
+        r = o?.rot;
+      return {
+        op: "move",
+        follow: true,
+        target: a.id,
+        x,
+        z,
+        ...c,
+        ...(a.facing != null || a.pitch != null || a.roll != null
+          ? { rot: [a.pitch ?? r[0], a.facing ?? r[1], a.roll ?? r[2]] }
+          : {}),
+        ...tenu(a),
+        ...(a.raise != null ? { lift: o.lift + a.raise } : {}),
+      };
+    },
+  ],
+  replace_objects: [
+    "Another object in the place of these ones: each keeps its place, its facing, how it is held, and the room it took on the ground. Give ids, or like: the model of every object to replace on the whole map. A mountain only takes the place of a mountain.",
+    {
+      ids: { type: "array", items: { type: "string" }, maxItems: 2000 },
+      like: S("Or a model: every object of this kind on the map"),
+      model: S("The new object, from list_library"),
+    },
+    ["model"],
+    async (k, a) => {
+      if (!a.ids?.length && !a.like) throw Error("Say which objects, with ids or like");
+      const m = (await modeleDe(k, a.model)).model;
+      return {
+        op: "swap",
+        ...(a.ids?.length ? { ids: a.ids } : {}),
+        ...(a.like ? { like: (await modeleDe(k, a.like, false)).model } : {}),
+        model: m,
+        ...(feux(m) ? { fire: true } : {}),
+      };
+    },
+  ],
+  copy_objects: [
+    "The same objects again, a little further, each turned, sized and held as the first ones are. A good way to repeat a farm, a camp or a row of graves: then turn the copy, so that no two look alike.",
+    {
+      ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 400 },
+      by: {
+        type: "array",
+        items: { type: "number" },
+        minItems: 2,
+        maxItems: 2,
+        description: "How many columns east and rows south",
+      },
+    },
+    ["ids", "by"],
+    (k, a) => ({ op: "copy", ids: a.ids, dx: +(a.by[0] * k.UX).toFixed(3), dz: +(-a.by[1] * k.UZ).toFixed(3) }),
   ],
   remove_objects: [
     "Remove objects by id (from inspect).",
@@ -760,6 +1054,82 @@ const G = {
         x,
         z,
       });
+    },
+  ],
+  set_minimap: [
+    "The minimap, or the map seen from very far (zoomed). Both follow the map by themselves. path brings the author's picture: over keeps only their strokes, whole takes it as it is. woods, mountains, borders: strength of our drawing. colours: on the drawing only, the game keeps its own. See it with parchment.",
+    {
+      use: S("Which picture", ["minimap", "zoomed"]),
+      path: S("PNG on this computer, same proportions"),
+      how: S("Default over", ["over", "whole"]),
+      automatic: B("Back to our drawing"),
+      woods: N("1 as drawn", 0, 2),
+      mountains: N("As woods", 0, 2),
+      borders: N("As woods", 0, 2),
+      colours: { type: "object", description: "Faction or owner: #rrggbb, or null", additionalProperties: true },
+    },
+    [],
+    async (k, a) => {
+      const art = {},
+        u = a.use || "minimap";
+      for (const q of ["woods", "mountains", "borders"]) if (a[q] != null) art[q] = a[q];
+      if (a.path && a.automatic) throw Error("Bring a picture or go back to the drawing, not both");
+      if (a.automatic) art[u] = null;
+      if (a.path) {
+        const p = await api(`/api/carte/${k.n}/art`, { use: u, how: a.how || "over", path: a.path });
+        art[u] = { image: p.image, how: p.how };
+      }
+      if (a.colours) art.colours = a.colours;
+      if (!Object.keys(art).length)
+        throw Error("Nothing to change: give a path, automatic, colours, woods, mountains or borders");
+      return { op: "campaign", art };
+    },
+  ],
+  edit_campaign: [
+    "Change the campaign sheet: only the fields you give. An empty text, or 0 for a victory, gives the field back to the map, which fills it by itself. Read it first with campaign_sheet. Nothing is drawn on the map.",
+    {
+      name: S("Name of the campaign, 60 letters at most"),
+      description: S("Two or three sentences for the menu, about 200 letters"),
+      short_victory: {
+        type: "integer",
+        minimum: 0,
+        maximum: 2000,
+        description: "Regions to hold for the short victory",
+      },
+      long_victory: { type: "integer", minimum: 0, maximum: 2000, description: "Regions to hold for the long victory" },
+      show: {
+        type: "array",
+        items: { type: "string" },
+        description: "Lords or factions to offer in the menu, by name or key",
+      },
+      hide: { type: "array", items: { type: "string" }, description: "Lords or factions to keep out of the menu" },
+    },
+    [],
+    async (k, a) => {
+      const o = { op: "campaign" };
+      if (a.name != null) o.name = a.name || null;
+      if (a.description != null) o.text = a.description || null;
+      if (a.short_victory != null) o.short = a.short_victory || null;
+      if (a.long_victory != null) o.long = a.long_victory || null;
+      if (a.show?.length || a.hide?.length) {
+        const L = (await laCampagne(k)).lords;
+        o.lords = {};
+        for (const [l, v] of [
+          [a.show || [], true],
+          [a.hide || [], false],
+        ])
+          for (const n of l) {
+            const q = n.trim().toLowerCase(),
+              f = L.find((f) => [f.key, f.faction, f.name].some((t) => t?.toLowerCase() === q));
+            if (!f)
+              throw Error(
+                `No lord and no faction called "${n}" here. There are: ${L.map((f) => f.name || f.faction).join(", ") || "none yet"}`,
+              );
+            if (v && !f.can) throw Error(`${f.name || f.faction} cannot be offered: ${f.why}`);
+            o.lords[f.key] = v;
+          }
+      }
+      return o;
     },
   ],
   write_sheet: [
@@ -802,12 +1172,24 @@ const G = {
 };
 /** what can be said of any gesture */
 const DIRE = {
-  title: S("A short name for this gesture, as a person would write it in the history"),
-  why: S("Why it is made: the source, the rule or the reason"),
-  proposed: B("Not decided yet by the person (default true)"),
+  title: S("Name in the history"),
+  why: S("Source or reason"),
+  proposed: B("Undecided by the person, default true"),
 };
 const cle = (w) => `${w.type}|${Math.round(w.x / 2)}|${Math.round(w.z / 2)}`,
-  dit = (w) => `${w.level > 1 ? "!" : "-"} ${w.text} (hex ${w.hex.join(", ")})`;
+  remede = (w) => (w.fix ? `fix_warnings with type ${w.type}` : REMEDES[w.type]),
+  dit = (w) => `${w.level > 1 ? "!" : "-"} [${w.type}] ${w.text} (hex ${w.hex.join(", ")})`;
+/** warnings kind by kind, each kind with what to do about it */
+const parGenre = (L) => {
+  const G = new Map();
+  for (const w of L) {
+    const q = remede(w) || "",
+      c = w.type + "|" + q;
+    G.has(c) || G.set(c, [q, []]);
+    G.get(c)[1].push(w);
+  }
+  return [...G.values()].map(([q, l]) => l.map(dit).join("\n") + (q ? `\n  -> ${q}` : "")).join("\n");
+};
 async function controle(k) {
   const r = await api(`/api/carte/${k.n}/controles`);
   connus.set(k.n, r);
@@ -834,30 +1216,120 @@ const photo = async (k, d) => ({
     mimeType: "image/png",
   }),
   texte = (t) => ({ type: "text", text: t });
-async function gestes(k, liste, voir) {
+/** the gesture an AI asked for, in the words of the core */
+async function opDe(k, nom, a) {
+  const g = G[nom];
+  if (!g) throw Error(`Unknown gesture "${nom}". Known: ${Object.keys(G).join(", ")}`);
+  a ||= {};
+  if (nom === "place_town" && a.dukedom != null) {
+    a.owner ??= a.dukedom;
+    delete a.dukedom;
+  }
+  for (const q of g[2]) if (a[q] == null) throw Error(`${nom} needs "${q}"`);
+  for (const q in a)
+    if (!g[1][q] && !["map", "picture", "dry_run", ...Object.keys(DIRE)].includes(q))
+      throw Error(`${nom} does not know "${q}". It takes: ${Object.keys(g[1]).join(", ")}`);
+  if (nom === "shape_land" && (a.amount == null) === (a.level == null))
+    throw Error('shape_land needs either "amount" or "level"');
+  return net({
+    ...(await g[3](k, a)),
+    ...(a.title || a.why ? { note: { title: a.title, why: a.why, proposed: a.proposed ?? true } } : {}),
+  });
+}
+/** nothing is kept : what these gestures would do, and what they would bring */
+async function repete(k, liste) {
+  const L = [],
+    D = liste.map(([nom]) => ({ nom }));
+  k.blanc = true;
+  k.e = { ...k.e, towns: [...k.e.towns], landmarks: [...k.e.landmarks] };
+  for (const [i, [nom, a]] of liste.entries())
+    try {
+      const op = await opDe(k, nom, a);
+      L.push([i, op]);
+      if (op.op === "town") k.e.towns.push({ nom: op.name, en: op.name, x: op.x, z: op.z, prefab: op.prefab });
+      if (op.op === "landmark") k.e.landmarks.push({ nom: op.name, x: op.x, z: op.z });
+    } catch (e) {
+      D[i].why = e.message;
+    }
+  const r = L.length
+    ? await api(`/api/carte/${k.n}/repete`, { ops: L.map((q) => q[1]), by: QUI })
+    : { results: [], none: true };
+  r.results.forEach((w, j) => {
+    if (w) D[L[j][0]].why = w;
+  });
+  const non = D.filter((d) => d.why).length;
+  const T = [
+    "REHEARSAL: nothing was kept.",
+    ...D.map((d, i) => `${i + 1}. ${d.nom} would be ${d.why ? "REFUSED: " + d.why : "accepted"}`),
+    ...(non && D.length > 1
+      ? [
+          `${non} of ${D.length} would be refused. One that leans on another refused gesture may pass once the first is corrected.`,
+        ]
+      : []),
+  ];
+  if (non === D.length) throw Error(T.join("\n"));
+  if (!r.warnings) T.push("The warnings of a whole kingdom are not rehearsed: run check afterwards.");
+  else {
+    const avant = await controle(k),
+      va = new Set(avant.warnings.map(cle)),
+      vb = new Set(r.warnings.map(cle)),
+      n = r.warnings.filter((w) => !va.has(cle(w))),
+      s = avant.warnings.filter((w) => !vb.has(cle(w)));
+    T.push(n.length ? "IT WOULD BRING:\n" + parGenre(n) : "It would bring no new warning.");
+    if (s.length) T.push("It would solve:\n" + s.map(dit).join("\n"));
+  }
+  return [texte(T.join("\n"))];
+}
+const laCampagne = async (k) => {
+  const [l, F] = await Promise.all([api(`/api/carte/${k.n}/regions`), api("/api/factions").catch(() => [])]);
+  return campagne({
+    written: k.e.campaign,
+    title: k.e.title,
+    land: k.e.land,
+    stale: k.e.stale,
+    regions: l,
+    towns: k.e.towns,
+    armies: k.e.armies,
+    factions: F,
+  });
+};
+/** gestures after which a name, a place or a river may have changed */
+const NOMMENT = new Set([
+  "place_town",
+  "name_landmark",
+  "share_land",
+  "set_province",
+  "set_harbour",
+  "set_holding",
+  "move_object",
+  "remove_objects",
+  "bulldoze",
+  "draw_river",
+  "bend_river",
+]);
+async function gestes(k, liste, voir, blanc) {
+  if (blanc) return repete(k, liste);
   const avant = connus.get(k.n) && connus.get(k.n).seq === k.e.seq ? connus.get(k.n) : await controle(k),
     faits = [],
-    P = [];
-  let rate = null;
-  for (const [nom, a] of liste)
+    P = [],
+    cours = [];
+  let rate = null,
+    vieux = false;
+  for (const [i, [nom, a]] of liste.entries())
     try {
-      const g = G[nom];
-      if (!g) throw Error(`Unknown gesture "${nom}". Known: ${Object.keys(G).join(", ")}`);
-      for (const q of g[2]) if (a?.[q] == null) throw Error(`${nom} needs "${q}"`);
-      for (const q in a)
-        if (!g[1][q] && !["map", "picture", ...Object.keys(DIRE)].includes(q))
-          throw Error(`${nom} does not know "${q}". It takes: ${Object.keys(g[1]).join(", ")}`);
-      if (nom === "shape_land" && (a.amount == null) === (a.level == null))
-        throw Error('shape_land needs either "amount" or "level"');
-      const op = net({
-          ...(await g[3](k, a)),
-          ...(a.title || a.why ? { note: { title: a.title, why: a.why, proposed: a.proposed ?? true } } : {}),
-        }),
+      if (vieux) {
+        k.e = await api(`/api/carte/${k.n}/etat`);
+        vieux = false;
+      }
+      const op = await opDe(k, nom, a),
         r = await api(`/api/carte/${k.n}/op`, { op, by: QUI });
       faits.push(
         `${nom} done, gesture ${r.id}` +
           (r.touches ? `. CAREFUL: it changes ${r.touches}` : "") +
-          (r.crossing ? `. ${r.crossing}` : "") +
+          (r.gone ? `. Gone: ${r.gone.join(", ") || "nothing"}` : "") +
+          (r.towns_left ? `. Still standing: ${r.towns_left.join(", ")}; name them in "towns" to raze them` : "") +
+          (r.armies_left ? `. Armies left: ${r.armies_left.join(", ")}` : "") +
+          (r.crossing && (nom !== "draw_river" || liste.length < 2) ? `. ${r.crossing}` : "") +
           (r.water ? `. ${r.water}` : "") +
           (r.bridges_over_ships || [])
             .map((b) =>
@@ -870,27 +1342,36 @@ async function gestes(k, liste, voir) {
       );
       if (op.points) P.push(...op.points);
       else if (op.x != null) P.push([op.x, op.z]);
-      if (["place_town", "name_landmark"].includes(nom)) k.e = await api(`/api/carte/${k.n}/etat`);
+      if (nom === "draw_river" && r.crossing && liste.length > 1) cours.push([faits.length - 1, r.id, r.crossing]);
+      vieux = NOMMENT.has(nom);
     } catch (e) {
-      rate = `${nom} was refused: ${e.message}`;
+      const q = liste.slice(i + 1).map(([n]) => n);
+      rate =
+        `${nom} was refused: ${e.message}` +
+        (faits.length ? "\nThe gestures before it stand; undo takes them back." : "") +
+        (q.length
+          ? `\nNOT DONE, because of it: ${q.join(", ")}. Correct ${nom}, then send it again with ${q.length > 1 ? "these " + q.length : "this one"} only.`
+          : "");
       break;
     }
   if (!faits.length) throw Error(rate);
-  const ap = await controle(k);
-  ap.seq = (await api(`/api/carte/${k.n}/etat`)).seq;
+  const ap = await controle(k),
+    fin = await api(`/api/carte/${k.n}/etat`);
+  ap.seq = fin.seq;
+  for (const [i, id, t] of cours) faits[i] += ". " + (fin.rivers.find((q) => q.id === id)?.crossing || t); // who crosses is said at the end, once the roads have laid their bridges
   const va = new Set(avant.warnings.map(cle)),
     vb = new Set(ap.warnings.map(cle)),
     neufs = ap.warnings.filter((w) => !va.has(cle(w))),
     regles = avant.warnings.filter((w) => !vb.has(cle(w)));
   const T = [
       ...faits,
-      ...(rate ? [rate + " The gestures before it stand; undo takes them back."] : []),
-      neufs.length ? "NEW WARNINGS:\n" + neufs.map(dit).join("\n") : "No new warning.",
+      ...(rate ? [rate] : []),
+      neufs.length ? "NEW WARNINGS:\n" + parGenre(neufs) : "No new warning.",
       ...(regles.length ? ["Solved:\n" + regles.map(dit).join("\n")] : []),
       compte(ap),
     ],
     C = [texte(T.join("\n"))];
-  if (voir !== false)
+  if (voir !== false && liste.some(([n]) => n !== "edit_campaign" && n !== "write_sheet"))
     try {
       C.push(await photo(k, cadre(k, P.length ? P : [[k.e.u[0] / 2, k.e.u[1] / 2]])));
     } catch (e) {
@@ -898,6 +1379,71 @@ async function gestes(k, liste, voir) {
     }
   return C;
 }
+/** the exact repairs, round after round : a map only shows the first of its warnings, and one repair may uncover another */
+async function repare(k, a) {
+  const avant = await controle(k),
+    faits = new Map(),
+    rates = new Map(),
+    vus = new Set(),
+    P = [];
+  let ap = avant,
+    reste = a.limit || 40;
+  for (let t = 0; t < 12 && reste > 0; t++) {
+    let n = 0;
+    for (const w of ap.warnings) {
+      if (!w.fix || (a.type && w.type !== a.type) || reste < 1) continue;
+      const q = JSON.stringify(w.fix);
+      if (vus.has(q)) continue;
+      vus.add(q);
+      try {
+        const r = await api(`/api/carte/${k.n}/op`, { op: w.fix, by: QUI });
+        faits.set(w.type, [...(faits.get(w.type) || []), r.id]);
+        P.push([w.x, w.z]);
+        n++;
+        reste--;
+      } catch (e) {
+        rates.set(w.type, `${e.message} (hex ${w.hex.join(", ")})`);
+      }
+    }
+    if (!n) break;
+    ap = await controle(k);
+  }
+  if (!faits.size && !rates.size)
+    return [
+      texte(
+        a.type ? `No warning of the kind "${a.type}" has an exact repair now.` : "No warning has an exact repair now.",
+      ),
+    ];
+  const va = new Set(avant.warnings.map(cle)),
+    neufs = ap.warnings.filter((w) => !va.has(cle(w)) && !(w.fix && !vus.has(JSON.stringify(w.fix)))),
+    encore = ap.warnings.filter(
+      (w) => w.fix && (!a.type || w.type === a.type) && !vus.has(JSON.stringify(w.fix)),
+    ).length;
+  const T = [
+      ...[...faits].map(([t, l]) => `${t}: ${l.length} mended, gestures ${l.join(" ")}`),
+      ...[...rates].map(([t, m]) => `${t}: one could not be mended: ${m}`),
+      neufs.length ? "NEW WARNINGS:\n" + parGenre(neufs) : "No new warning.",
+      ...(encore ? [`${encore} more can be mended the same way: call it again`] : []),
+      compte(ap),
+    ],
+    C = [texte(T.join("\n"))];
+  if (a.picture !== false && P.length)
+    try {
+      C.push(await photo(k, cadre(k, P)));
+    } catch (e) {
+      C.push(texte("The picture could not be drawn: " + e.message));
+    }
+  return C;
+}
+/** the picture of a map just opened. It is only a picture : without it the map is there all the same */
+const vueDe = async (k, a, d) => {
+  if (a.picture === false) return [];
+  try {
+    return [await photo(k, d)];
+  } catch (e) {
+    return [texte("The picture could not be drawn: " + e.message)];
+  }
+};
 const tours = (r) => (r.turns == null ? "closed, no army can go" : `${(+r.turns).toFixed(1)} turns`),
   large = (r) =>
     r.narrowest_hex == null
@@ -905,7 +1451,166 @@ const tours = (r) => (r.turns == null ? "closed, no army can go" : `${(+r.turns)
       : r.narrowest_hex >= 99
         ? ", open country"
         : `, narrowest ${r.narrowest_hex} hexes` + (r.narrowest_hex < 3 ? " (TOO NARROW)" : "");
+const CADRE = {
+    type: "array",
+    items: { type: "number" },
+    minItems: 4,
+    maxItems: 4,
+    description: "Column and row of the north-west corner, width, height, in hexes",
+  },
+  donnees = (t, data) => Object.assign([texte(t)], { data });
 const OUT = {
+  guide: [
+    "How to work here, for an AI that has never seen this map table: everything in one page, with the whole recipe of a small region. Read it once, first.",
+    { subject: S("Only one subject, to read again. Left out, the whole page", Object.keys(GUIDE)) },
+    [],
+    async (k, a) => {
+      if (a.subject && !GUIDE[a.subject]) throw Error("Subjects: " + Object.keys(GUIDE).join(", "));
+      return [texte(a.subject ? GUIDE[a.subject] : page())];
+    },
+    true,
+  ],
+  read_area: [
+    "A frame of the map without a picture, one value a hex: terrain as letters, or height, slope or region as numbers. The first number of a line is its row, and the line above gives the first column. 4,800 values at most in one answer: every takes one hex out of n for a larger land.",
+    {
+      frame: CADRE,
+      layer: S("terrain by default", ["terrain", "height", "slope", "region"]),
+      every: N("One hex out of n each way, 1 by default", 1, 50),
+    },
+    ["frame"],
+    async (k, a) => {
+      const r = await api(
+          `/api/carte/${k.n}/cases?frame=${a.frame}&layer=${a.layer || "terrain"}&every=${a.every || 1}`,
+        ),
+        lu = new Set(r.rows.join("")),
+        [q, l, w, h] = r.frame,
+        n = r.every;
+      return donnees(
+        [
+          `Columns ${q} to ${q + w - 1}, rows ${l} (north) to ${l + h - 1}${n > 1 ? `, one hex out of ${n}` : ""}. ${r.layer}${{ height: ", in units", slope: ", in degrees: 17 is steep for an army at rest, over 40 a cliff" }[r.layer] || ""}. The first value of each line is column ${q}.`,
+          ...r.rows.map((v, i) => `${String(l + i * n).padStart(4)} ${typeof v === "string" ? v : v.join(" ")}`),
+          ...(r.layer === "terrain"
+            ? [
+                "Letters: " +
+                  [
+                    ...(lu.has("O") ? ["O town"] : []),
+                    ...(lu.has("+") ? ["+ road"] : []),
+                    ...(lu.has("B") ? ["B a road over a river, by its bridge or its ford: armies pass"] : []),
+                    ...Object.entries(SIGNES)
+                      .filter(([, s]) => lu.has(s))
+                      .map(([t, s]) => `${s} ${CLASSES[t] || t}`),
+                  ].join("; "),
+              ]
+            : []),
+          ...(r.regions
+            ? [
+                "Regions: " +
+                  (Object.entries(r.regions)
+                    .map(([i, t]) => `${i} ${t}`)
+                    .join(", ") || "none drawn") +
+                  ". 0 belongs to nobody.",
+              ]
+            : []),
+          ...(r.towns.length ? ["Towns: " + r.towns.map((t) => `${t.name} at ${t.hex.join(", ")}`).join("; ")] : []),
+        ].join("\n"),
+        r,
+      );
+    },
+  ],
+  read_line: [
+    "From a place to another, or along points: every hex a line crosses, in order: height, slope, terrain, road, town, region, and whether an army passes. Use it before a road, a pass or a river, to see what the ground does.",
+    {
+      points: {
+        ...POINTS,
+        minItems: 2,
+        description: "Corners of the line, joined by straight stretches: [column, row], or names of towns or landmarks",
+      },
+      from: LIEU,
+      to: LIEU,
+    },
+    [],
+    async (k, a) => {
+      if (!a.points && (a.from == null || a.to == null)) throw Error('read_line needs "points", or "from" and "to"');
+      const r = await api(`/api/carte/${k.n}/ligne`, { points: ligne(k, a.points || [a.from, a.to]) }),
+        t = (v) => v.toFixed(1),
+        H = r.map((q) => q.height),
+        ferme = r.filter((q) => q.armies === "closed").length;
+      return donnees(
+        [
+          `${r.length} hexes, height ${t(Math.min(...H))} to ${t(Math.max(...H))}, steepest ${Math.max(...r.map((q) => q.slope))} degrees, ${ferme ? ferme + " closed to armies" : "open to armies from end to end"}`,
+          "hex: height, slope, terrain",
+          ...r.map(
+            (q) =>
+              `${q.hex.join(",")}: ${t(q.height)}, ${q.slope}, ${(CLASSES[q.terrain] || q.terrain).split(/,| \(| armies/)[0]}${q.road ? ", road" : ""}${q.town ? ", town " + q.town : ""}${q.region ? ", in " + q.region : ""}${q.armies === "closed" ? ", CLOSED" : q.armies === "wade" ? ", waded" : ""}`,
+          ),
+        ].join("\n"),
+        r,
+      );
+    },
+  ],
+  find_places: [
+    "Where a town fits in a frame, the best first: 19 dry, open and nearly level hexes, no river bed within 4 hexes, armies able to come there from the towns that exist. Then place_town on the hex you choose.",
+    {
+      frame: CADRE,
+      apart: N("Hexes to keep from other towns and between the answers, 12 by default", 6, 100),
+      limit: N("8 by default", 1, 40),
+    },
+    ["frame"],
+    async (k, a) => {
+      const r = await api(`/api/carte/${k.n}/places?frame=${a.frame}&apart=${a.apart || 12}&limit=${a.limit || 8}`);
+      return donnees(
+        r.length
+          ? r
+              .map(
+                (p) =>
+                  `${p.hex.join(", ")}: height ${p.height}, uneven by ${p.uneven}, ${Math.round(p.open_sides * 100)}% of its sides open, ${p.road_hexes == null ? "no road within 12 hexes" : p.road_hexes ? `a road ${p.road_hexes} hexes away` : "on a road"}${p.nearest_town ? `, ${p.town_hexes} hexes from ${p.nearest_town}` : ""}`,
+              )
+              .join("\n")
+          : "Nothing fits in this frame: the ground is closed, broken, wet or too near another town. Try a larger frame, a smaller apart, or level the land with shape_land.",
+        r,
+      );
+    },
+  ],
+  fix_warnings: [
+    "Mend the warnings that have an exact repair: bridges and banks, borders between grounds, twin peaks, stray pieces of regions, quays, seas and coasts without a decision. check says which ones. It goes on until none is left or the limit is reached; each repair is a gesture that undo takes back.",
+    {
+      type: S("Only this kind, the word in brackets in check. Without it, every kind"),
+      limit: N("Repairs at most, 40 by default", 1, 200),
+      picture: B("Default true"),
+    },
+    [],
+    async (k, a) => repare(k, a),
+  ],
+  list_factions: [
+    "The factions of the game, read from the Assembly Kit on this computer: name, people and key. Those marked ready have a lord in the Immortal Empires, which a new campaign can start from.",
+    { search: S("Part of a name, a people or a key"), ready: B("Only those ready to start (default true)") },
+    [],
+    async (k, a) => {
+      const n = (a.search || "").toLowerCase(),
+        tout = await api("/api/factions"),
+        l = tout.filter(
+          (f) => (a.ready === false || f.start) && `${f.name} ${f.people} ${f.key}`.toLowerCase().includes(n),
+        );
+      if (!tout.length)
+        return [texte("No Assembly Kit was found on this computer: factions can only be written by name.")];
+      return [
+        texte(
+          l.length
+            ? `${l.length} factions\n` +
+                l
+                  .slice(0, 150)
+                  .map(
+                    (f) =>
+                      `${f.name} (${f.people}${f.playable ? ", playable" : ""}${f.start ? "" : ", not ready"}): ${f.key}`,
+                  )
+                  .join("\n") +
+                (l.length > 150 ? "\nThe list is longer: narrow the search" : "")
+            : "No faction matches",
+        ),
+      ];
+    },
+    true,
+  ],
   map_overview: [
     "Start here. The map in one answer: size, towns with their hexes, rivers, landmarks, marches between towns in turns, warnings, last gestures, and the parchment map as a picture.",
     {},
@@ -951,7 +1656,7 @@ const OUT = {
     },
   ],
   look: [
-    "See the map in 3D.",
+    "See the map in 3D, from the camera you choose.",
     {
       at: LIEU,
       view: S(
@@ -1007,6 +1712,85 @@ const OUT = {
       ];
     },
   ],
+  campaign_sheet: [
+    "What a player reads and chooses in the menu of the game: name, description, lords, victories, picture. It opens already filled from the map. Then what will happen in the game: STOPS keeps anybody from playing it, KNOW is good to know. Change it with edit_campaign.",
+    {},
+    [],
+    async (k) => {
+      const s = await laCampagne(k),
+        y = (q) => (s.yours.includes(q) ? "written" : "from the map"),
+        dit = (l) =>
+          s.happens
+            .filter((h) => h.level === l)
+            .map((h) => `  ${h.what}. ${h.then}`)
+            .join("\n");
+      return [
+        texte(
+          [
+            `NAME (${y("name")})\n  ${s.name}`,
+            `DESCRIPTION (${y("text")})\n  ${s.text}`,
+            "LORDS\n" +
+              (s.lords
+                .map(
+                  (l) =>
+                    `  ${l.shown ? "shown " : l.can ? "hidden" : "cannot be chosen"}  ${l.name ? l.name + ", " : ""}${l.faction} (${l.key})${l.home ? ", from " + l.home : ""}${l.why ? ": " + l.why : ""}`,
+                )
+                .join("\n") || "  nobody yet"),
+            `VICTORY\n  short: hold ${s.victory.short} of ${s.victory.regions} regions (${y("short")})\n  long: hold ${s.victory.long} of ${s.victory.regions} regions (${y("long")})`,
+            "PICTURE\n  " + (s.picture ? "a picture of the author" : "the parchment map"),
+            s.ready ? "" : "STOPS\n" + dit("stops"),
+            "KNOW\n" + dit("know"),
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+        ),
+      ];
+    },
+  ],
+  start_sheet: [
+    "The first turn on one sheet, faction by faction: its capital, its other regions, its lords and how far they stand from home, and what is still missing (no lord, no start screen in the game, a town without a region, a province too large).",
+    {},
+    [],
+    async (k) => {
+      const [l, F] = await Promise.all([api(`/api/carte/${k.n}/regions`), api("/api/factions").catch(() => [])]),
+        o = ouverture({ regions: l, towns: k.e.towns, armies: k.e.armies, factions: F }),
+        ou = (p) => hexDe(k, ...p).join(", ");
+      return [
+        texte(
+          [
+            ...o.factions.map((f) =>
+              [
+                `${f.name}${f.key && f.key !== f.name ? ` (${f.key})` : ""}`,
+                f.capital ? `  capital: ${f.capital}, at ${ou(f.regions.find((r) => r.name === f.capital).at)}` : "",
+                f.regions.length > 1
+                  ? `  also holds: ${f.regions
+                      .filter((r) => r.name !== f.capital)
+                      .map((r) => r.name)
+                      .join(", ")}`
+                  : "",
+                ...f.lords.map(
+                  (a) =>
+                    `  lord: ${a.name}, at ${ou(a.at)}${a.away != null ? `, ${Math.round(a.away / HEX_U)} hexes from the nearest town of its own` : ""}${a.played ? ". You play this one" : ""}`,
+                ),
+                ...f.later.map((a) => `  comes in later: ${a.name}, at ${ou(a.at)}`),
+                ...f.missing.map((m) => "  missing: " + m),
+              ]
+                .filter(Boolean)
+                .join("\n"),
+            ),
+            o.ruins.length
+              ? "HELD BY NOBODY. In a test, a free faction of the same people takes each; if none is free, it starts as a ruin\n  " +
+                o.ruins.join(", ")
+              : "",
+            o.map.length ? "THE MAP\n  " + o.map.join("\n  ") : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n") ||
+            "Nobody holds anything on this map yet: place_town, share_land, then set_province with an owner.",
+        ),
+      ];
+    },
+  ],
   list_regions: [
     "Every region: its hexes, its province, its owner and its neighbours, province by province. look with regions true shows them in colour.",
     {},
@@ -1017,7 +1801,7 @@ const OUT = {
         nom = (i) => l.find((r) => r.id === i)?.name || "Region " + i;
       if (!l.length) return [texte("This map has no region yet: share_land draws them.")];
       for (const r of l) {
-        const p = r.province || (r.void ? "LAND WITHOUT A TOWN" : "NO PROVINCE");
+        const p = r.sea ? "SEAS" : r.province || (r.void ? "LAND WITHOUT A TOWN" : "NO PROVINCE");
         P.has(p) || P.set(p, []);
         P.get(p).push(r);
       }
@@ -1030,7 +1814,7 @@ const OUT = {
                 l
                   .map(
                     (r) =>
-                      `  ${r.name}: ${r.hexes} hexes${r.pieces > 1 ? " in " + r.pieces + " pieces" : ""}${r.owner ? ", held by " + r.owner : ""}${r.middle ? ", around " + hexDe(k, ...r.middle).join(", ") : ""}. Next to ${r.neighbours.map(nom).join(", ") || "nobody"}`,
+                      `  ${r.name}${r.capital ? " (capital)" : ""}: ${r.hexes} hexes${r.pieces > 1 ? " in " + r.pieces + " pieces" : ""}${r.owner ? ", held by " + r.owner : ""}${r.middle ? ", around " + hexDe(k, ...r.middle).join(", ") : ""}. Next to ${r.neighbours.map(nom).join(", ") || "nobody"}`,
                   )
                   .join("\n"),
             )
@@ -1039,13 +1823,30 @@ const OUT = {
       ];
     },
   ],
+  minimap_layers: [
+    "Save the drawing as transparent PNG layers in the folder of the map: paper, woods, mountains, borders, all-in-one. Paint over all-in-one, or on an empty layer of that size, then set_minimap brings it back.",
+    { use: S("Which picture", ["minimap", "zoomed"]) },
+    [],
+    async (k, a) => {
+      const r = await api(`/api/carte/${k.n}/layers`, { use: a.use || "minimap" });
+      return [texte(`${r.width} x ${r.height}, in ${r.folder}\n` + r.files.map((f) => "  " + f).join("\n"))];
+    },
+  ],
   parchment: [
-    "The parchment map, with numbered warnings if wanted.",
-    { warnings: B("Pin the warnings (default true)") },
+    "The parchment map, with numbered warnings if wanted. Or the minimap of the game, which follows the map by itself: without names, coloured by province or by owner, a secret region never on it.",
+    {
+      warnings: B("Pin the warnings (default true)"),
+      minimap: S("The minimap in place of the parchment: which colours, or bare as the game receives it", [
+        "provinces",
+        "owners",
+        "bare",
+      ]),
+    },
     [],
     async (k, a) => [
       await photo(k, {
         parchment: true,
+        minimap: a.minimap,
         warnings: a.warnings === false ? [] : (await controle(k)).warnings,
         width: 1500,
         height: 1200,
@@ -1080,7 +1881,7 @@ const OUT = {
                     .join("; ")}`,
                 ]
               : []),
-            ...r.warnings.map(dit),
+            parGenre(r.warnings),
             "",
             ...r.routes.map((q) => `${q.from} to ${q.to}: ${tours(q)}${large(q)}`),
           ].join("\n"),
@@ -1097,11 +1898,11 @@ const OUT = {
         r = await api(`/api/carte/${k.n}/point?x=${x}&z=${z}&r=${u(a.radius || 5)}`);
       return [
         texte(
-          `Hex ${r.hex.join(", ")}: height ${r.height}, slope ${r.slope_degrees} degrees, ${CLASSES[r.terrain] || r.terrain}, ground ${r.ground}${r.road ? ", on a road" : ""}\n` +
+          `Hex ${r.hex.join(", ")}: height ${r.height}, slope ${r.slope_degrees} degrees, ${r.road && /^riviere/.test(r.terrain) ? "a road crosses the river here, by its bridge or its ford: armies pass" : CLASSES[r.terrain] || r.terrain}, ground ${r.ground}${r.road ? ", on a road" : ""}\n` +
             (r.objects
               .map(
                 (o) =>
-                  `${o.id}  ${o.town ? "town " + o.town : o.model.split("/").pop()}  at ${hexDe(k, o.x, o.z).join(", ")}, ${(o.distance / HEX_U).toFixed(1)} hexes away`,
+                  `${o.id}  ${o.town ? "town " + o.town : fiche(o.model).n + ", " + o.model.split("/").pop()}${o.held ? ", " + o.held : ""}  at ${hexDe(k, o.x, o.z).join(", ")}, ${(o.distance / HEX_U).toFixed(1)} hexes away`,
               )
               .join("\n") || "No object around."),
         ),
@@ -1130,6 +1931,34 @@ const OUT = {
                 ? "Sheets: " + L.map((f) => f.name).join(", ")
                 : "No place has a sheet yet.",
         ),
+      ];
+    },
+  ],
+  check_walls: [
+    "Can the walls of a town that holds a pass be walked round? Answers twice: what the hexes let an army do, and what the eye believes from the picture. For each side: the gentlest way round, the slope it asks (under 30 degrees the eye sees a way, over 42 a cliff), the corner at the very end of the wall, and how far the wall stands above the ground it ends on. The way is drawn on the picture.",
+    { town: S("Name of the town") },
+    ["town"],
+    async (k, a) => {
+      const r = await api(`/api/carte/${k.n}/murs?town=${encodeURIComponent(a.town)}`),
+        h = (p) => `[${hexDe(k, ...p).join(", ")}]`;
+      if (!r.roads) return [texte(`${r.town}: ${r.why}.`)];
+      const mot = { open: "a way round is seen", doubtful: "the eye hesitates", closed: "closed" },
+        l = r.sides.map(
+          (s) =>
+            `${s.side}: ${mot[s.seen]}${s.angle != null ? `, the gentlest way asks ${s.angle} degrees over ${s.length} units, worst at ${h(s.worst)}` : ""}. Corner of the wall at ${s.end ? h(s.end) : "?"}: ${s.seen === "open" ? "open too" : mot[s.corner_seen]}${s.corner != null ? `, ${s.corner} degrees` : ""}. The wall stands ${Math.abs(s.short).toFixed(2)} ${s.short > 0 ? "above" : "below"} what it ends on.`,
+        ),
+        L = r.sides.filter((s) => s.way?.length > 1).map((s) => s.way);
+      return [
+        texte(
+          [
+            r.town,
+            r.hexes.round
+              ? `Hexes: an army can go round in ${r.hexes.hexes} hexes, by ${h(r.hexes.by)}. The final word is the prepared map, which also closes the hexes under rock.`
+              : "Hexes: no way round within 15 hexes.",
+            ...l,
+          ].join("\n"),
+        ),
+        await photo(k, { ...cadre(k, L.length ? L.flat() : r.sides.flatMap((s) => (s.end ? [s.end] : []))), lines: L }),
       ];
     },
   ],
@@ -1210,6 +2039,14 @@ const OUT = {
     async (k, a) => {
       const o = [];
       for (const m of a.models.slice(0, 8)) {
+        if (vie(m)) {
+          o.push(
+            texte(
+              `${m}: ${vie(m).nom}. ${vie(m).t === "s" ? "A sound, heard in the game" : "It has no shape: place it, then look"}.`,
+            ),
+          );
+          continue;
+        }
         o.push(texte(m));
         o.push(
           await api("/api/objet?m=" + encodeURIComponent(m)).then(
@@ -1222,29 +2059,58 @@ const OUT = {
     },
   ],
   list_library: [
-    "Models that can be placed, with their size in hexes. With whole_game, also the campaign objects of the game that are not on this map yet, about 2600: ruins, graves, shacks, bones, banners, pieces of towns of every people. place_object brings them to the map by itself.",
+    "The objects that can be placed: with whole_game about 2600 of the game, else those this map uses already. Each has a plain name, a kind and a people. The kinds fx, lamp and sound are fires, smokes, mists, lights and sounds of the game, placed like objects (life:...). search forgives misspellings, and reads English and French words: torch, field, graveyard, cliff. Without search, kind nor people, lists the kinds. place_object brings a new one to the map by itself; see_objects shows it first.",
     {
-      search: S("Part of a name"),
-      whole_game: B("Look through the whole game. Without search nor family, lists the families"),
-      family: S(
-        "With whole_game: Bretonnia, Ruins and graves, Camps and works, Rocks and cliffs, Plants, Wood Elves, Vampires...",
+      search: S("Words: what it is, what it looks like, or its file name"),
+      kind: S(
+        "One kind only",
+        GENRES.map((g) => g[0]),
       ),
+      people: S("Bretonnia, Empire, Dwarfs, Wood Elves, Vampires..."),
+      light: B("Only what gives light"),
+      whole_game: B("Look through the whole game"),
+      limit: N("60 by default", 1, 300),
     },
     [],
-    async (k, a) =>
-      a.whole_game
-        ? duJeu(a)
-        : [
-            texte(
-              k.e.models
-                .filter((m) => !m.model.includes(":") && m.model.includes((a.search || "").toLowerCase()))
-                .map(
-                  (m) =>
-                    `${m.model}  (${m.kind === "mont" ? "mountain" : "object"}, ${m.size.map((v) => (v / HEX_U).toFixed(1)).join(" x ")})`,
-                )
-                .join("\n") || "Nothing under this name.",
-            ),
-          ],
+    async (k, a) => {
+      const ici = new Map(k.e.models.filter((m) => !m.model.includes(":") || vie(m.model)).map((m) => [m.model, m])),
+        use = await poses(),
+        L = a.whole_game
+          ? [...new Set([...(await api("/api/objets")).map((q) => q[0]), ...ici.keys()])]
+          : [...ici.keys()],
+        gens =
+          a.people &&
+          [...new Set(L.map((m) => fiche(m).p))].find((p) => p && p.toLowerCase() === a.people.toLowerCase());
+      if (a.people && !gens)
+        return [
+          texte(
+            "No such people here. There are: " +
+              [...new Set(L.map((m) => fiche(m).p))].filter(Boolean).sort().join(", "),
+          ),
+        ];
+      if (!a.search && !a.kind && !a.people && !a.light && a.whole_game)
+        return [
+          texte(
+            "Kinds: " + GENRES.map(([q, n]) => `${q} (${n}, ${L.filter((m) => fiche(m).k === q).length})`).join(", "),
+          ),
+        ];
+      const r = cherche(L, { text: a.search, kind: a.kind, people: gens, light: a.light }, use),
+        n = a.limit || 60;
+      return [
+        texte(
+          r.length
+            ? r
+                .slice(0, n)
+                .map((f) => {
+                  const u = use[nu(f.m)],
+                    q = ici.get(f.m);
+                  return `${f.n}  [${f.k}${f.p ? ", " + f.p : ""}${f.light ? ", gives light" : ""}${u ? `, the game's map holds ${u}` : ""}${q ? (vie(f.m) ? `, size ${vie(f.m).size} by default` : `, on this map, ${q.size.map((v) => (v / HEX_U).toFixed(1)).join(" x ")} hexes`) : ""}]  ${f.m}`;
+                })
+                .join("\n") + (r.length > n ? `\n... and ${r.length - n} more: narrow the search` : "")
+            : "Nothing under these words.",
+        ),
+      ];
+    },
   ],
   final_render: [
     "The view painted by Blender, with softer light and shadows. Takes one to three minutes; use look for everything else.",
@@ -1275,8 +2141,42 @@ const OUT = {
       return [texte(`${r.folder}\n${r.log}`)];
     },
   ],
+  this_computer: [
+    "Whether the game and its Assembly Kit are on this computer, where, and what to do when one is missing. Drawing needs neither; the models of the game and a trial in the game need them. With game, the folder that holds Warhammer3.exe is set by hand, as the person gave it; an empty text gives the search back.",
+    { game: S("Folder of the game, only when the person gave it") },
+    [],
+    async (k, a) => {
+      const m = await api("/api/machine", a.game === undefined ? undefined : { game: a.game }),
+        dit = {
+          ready: "ready",
+          update: "ready, Steam has an update waiting",
+          coming: "Steam is installing it",
+          away: "its disk is not plugged in",
+          missing: "not found",
+        },
+        l = (n, e) =>
+          `${n}: ${dit[e.state]}${e.percent != null ? `, ${e.percent} %` : ""}${e.path ? `, ${e.path}` : ""}`;
+      return [
+        texte(
+          [
+            l("The game", m.game),
+            l("The Assembly Kit", m.kit),
+            ...(m.wrong ? [`The folder set by hand is no longer the game: ${m.wrong}`] : []),
+            ...(m.game.state === "missing"
+              ? ["Ask the person where the game is, then call this again with game. Drawing works without it."]
+              : m.kit.state === "missing"
+                ? [
+                    "The kit is free. Ask the person to install it with Steam: steam://install/1880380. Drawing works without it.",
+                  ]
+                : []),
+          ].join("\n"),
+        ),
+      ];
+    },
+    true,
+  ],
   list_maps: [
-    "The maps that exist.",
+    "The maps that exist, with their size and their towns.",
     {},
     [],
     async () => [
@@ -1288,13 +2188,47 @@ const OUT = {
     ],
     true,
   ],
+  return_points: [
+    "The map as it was at earlier dates: one point is kept by itself every ten minutes of drawing. Alone, lists them. With back_to, the whole map returns to that point; what stands now becomes a point too, so that this can be undone. It also takes away the gestures the person made since: ask them first.",
+    { back_to: S("The date of a point, exactly as listed") },
+    [],
+    async (k, a) => {
+      if (a.back_to) {
+        const r = await api(`/api/carte/${k.n}/return`, { id: a.back_to });
+        return [
+          texte(`The map is back to ${r.gestures} gestures. What stood before is the newest point of return_points.`),
+        ];
+      }
+      const r = await api(`/api/carte/${k.n}/points`);
+      return [
+        texte(
+          [
+            r.folder ? `Kept in ${r.folder}` : "",
+            ...r.points.map((p) => p.id),
+            r.points.length ? "" : "No return point yet.",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        ),
+      ];
+    },
+  ],
   new_map: [
     "Begin a map: bare land, an island, the open sea to raise land from, or the relief of a picture of heights (a GeoTIFF of the real Earth, or a grey tif or png). Its grounds, mountains, trees and houses are those of a map that is already there.",
     {
       name: S("Letters, digits and dashes"),
-      width: N("In hexes", 40, 400),
-      height: N("In hexes", 40, 400),
+      title: S("Its name as people read it"),
+      folder: S("Where its folder goes, only when the person said it. Left out: in their Documents"),
+      width: N(
+        "In hexes, an even number. The game's largest map is 1440 x 970; above 731520 hexes in all, every preparation is slow",
+        40,
+        2048,
+      ),
+      height: N("In hexes", 40, 2047),
       start: { type: "string", enum: ["land", "island", "sea", "heights"], description: "land by default" },
+      coast: S(
+        "With land: the sides where the sea lies, any of n, e, s and w together, such as 'sw'. Left out, the land runs to every edge",
+      ),
       path: S(
         "With heights: the .tif or .png on this computer. The middle is kept when its shape is not that of the map",
       ),
@@ -1308,32 +2242,42 @@ const OUT = {
         0,
         90,
       ),
-      look: S("The map whose grounds and models are used, 'example' by default"),
+      picture: B("Default true"),
+      look: S(
+        "Where the grounds, trees and houses come from: 'game' for those of the game itself (the default when a whole kingdom is on this table), 'example' for the free ones, or the name of a map",
+      ),
     },
     ["name", "width", "height"],
     async (k, a) => {
       await api("/api/nouvelle", {
         source: "new",
         name: a.name,
+        ...(a.title ? { title: a.title } : {}),
+        folder: a.folder || "auto",
         width: Math.round(a.width),
         height: Math.round(a.height),
         start: a.start || "land",
+        ...(a.coast ? { coast: a.coast.toLowerCase() } : {}),
         look: a.look || "example",
         ...(a.start === "heights" ? { path: a.path, summit: a.summit, sea: a.sea } : {}),
       });
       const n = await carte({ map: a.name });
       return [
-        texte(`${a.name} is open: ${n.W} x ${n.H} hexes, empty. It is now the map in use.`),
-        await photo(n, { x: n.e.u[0] / 2, z: n.e.u[1] * 0.42, d: n.e.u[1] * 0.8, h: n.e.u[1] * 0.7 }),
+        texte(`${a.name} is open: ${n.W} x ${n.H} hexes, empty. ${enUsage(a.name)}`),
+        ...(await vueDe(n, a, { x: n.e.u[0] / 2, z: n.e.u[1] * 0.42, d: n.e.u[1] * 0.8, h: n.e.u[1] * 0.7 })),
       ];
     },
+    true,
   ],
   open_project: [
     "Open a map made with CAIME (map.hex) or Terry (.terry), as a copy: the project itself is only read, never changed. Without a path, lists the projects found on this computer. With a path and no name, says what the project holds. A project of more than 480 hexes a side needs a frame.",
     {
       path: S("The folder of the project, or its map.hex or .terry file"),
       name: S("Name of the new map: letters, digits and dashes"),
-      look: S("The map whose grounds, trees and houses are used, 'example' by default"),
+      picture: B("Default true"),
+      look: S(
+        "Where the grounds, trees and houses come from: 'game' for those of the game itself (the default when a whole kingdom is on this table), 'example' for the free ones, or the name of a map",
+      ),
       frame: {
         type: "array",
         items: { type: "integer" },
@@ -1366,6 +2310,7 @@ const OUT = {
       const r = await api("/api/nouvelle", {
           source: "project",
           name: a.name,
+          folder: "auto",
           path: a.path,
           look: a.look || "example",
           frame: a.frame,
@@ -1374,17 +2319,21 @@ const OUT = {
       return [
         texte(
           [
-            `${a.name} is open: ${n.W} x ${n.H} hexes, ${r.towns} towns, ${r.roads} roads, ${r.rivers} rivers, ${r.objects} objects, ${r.trees} trees. It is a copy, and it is now the map in use.`,
+            `${a.name} is open: ${n.W} x ${n.H} hexes, ${r.towns} towns, ${r.roads} roads, ${r.rivers} rivers, ${r.objects} objects, ${r.trees} trees. It is a copy. ${enUsage(a.name)}`,
             ...r.notes.map((t) => "- " + t),
           ].join("\n"),
         ),
-        await photo(n, { x: n.e.u[0] / 2, z: n.e.u[1] * 0.42, d: n.e.u[1] * 0.8, h: n.e.u[1] * 0.7 }),
+        ...(await vueDe(n, a, { x: n.e.u[0] / 2, z: n.e.u[1] * 0.42, d: n.e.u[1] * 0.8, h: n.e.u[1] * 0.7 })),
       ];
     },
+    true,
   ],
   settle_gesture: [
     "After a new terrain, check lists the gestures that no longer agree with the land. keep: it stays as it is. redo: again at the new height (only for what aims at a level). aside: it leaves the map and waits. back: a gesture set aside returns. Settle only your own gestures, unless the person asked for theirs.",
-    { id: S("Name of the gesture, from check"), how: S("What to do", ["keep", "redo", "aside", "back"]) },
+    {
+      id: S("Name of the gesture, from check. all, with keep: every one of them, once you have looked at the map"),
+      how: S("What to do", ["keep", "redo", "aside", "back"]),
+    },
     ["id", "how"],
     async (k, a) => {
       await api(`/api/carte/${k.n}/regler`, { id: a.id, how: a.how });
@@ -1405,6 +2354,7 @@ const OUT = {
         },
       },
       picture: B("Default true"),
+      dry_run: B("Nothing is kept: says which gestures would be refused, and the warnings they would bring"),
     },
     ["gestures"],
     (k, a) =>
@@ -1412,12 +2362,52 @@ const OUT = {
         k,
         a.gestures.map((g) => [g.tool, g.args]),
         a.picture,
+        a.dry_run,
       ),
   ],
 };
-const MAP = { map: S("Name of the map; by default the last one used") },
+/** the whole guide in one answer. On the command line, where no client shows the tools, their parameters come with it */
+const page = () =>
+  [
+    ...Object.entries(GUIDE)
+      .filter(([q]) => LIGNE || q !== "code")
+      .map(([q, t]) => q.toUpperCase() + "\n" + t),
+    ...(LIGNE ? ["EVERY TOOL AND ITS PARAMETERS\n" + signes()] : []),
+  ].join("\n\n");
+const signe = (o) => {
+  const d = o.inputSchema,
+    g = G[o.name];
+  return (
+    o.name +
+    "(" +
+    Object.entries(d.properties)
+      .filter(([q]) => q !== "map" && q !== "picture" && !(g && (DIRE[q] || q === "dry_run")))
+      .map(
+        ([q, p]) =>
+          q +
+          (d.required?.includes(q) ? "*" : "") +
+          (p.enum
+            ? p.enum.length > 30
+              ? " one of " + p.enum.length + ", see help"
+              : " " + p.enum.join("|")
+            : p.minimum != null
+              ? ` ${p.minimum}..${p.maximum ?? ""}`
+              : p.type === "boolean"
+                ? " true|false"
+                : ""),
+      )
+      .join(", ") +
+    ")"
+  );
+};
+const signes = () =>
+  `* is needed. at, from, to: [column, row] or a name. points: a list of them. Every tool also takes map. Those that draw also take title, why, proposed, picture and dry_run. help <tool> says what one parameter means.
+` + OUTILS.map(signe).join("\n");
+const MAP = { map: S("Default: the last map named") },
   LIT = new Set([
     "map_overview",
+    "start_sheet",
+    "campaign_sheet",
     "look",
     "parchment",
     "check",
@@ -1430,8 +2420,18 @@ const MAP = { map: S("Name of the map; by default the last one used") },
     "list_regions",
     "list_maps",
     "final_render",
+    "guide",
+    "read_area",
+    "read_line",
+    "list_factions",
+    "find_places",
   ]),
-  schema = (p, r) => ({ type: "object", properties: { ...p, ...MAP }, required: r, additionalProperties: false });
+  schema = (p, r) => ({
+    type: "object",
+    properties: { ...p, ...MAP },
+    ...(r?.length ? { required: r } : {}),
+    additionalProperties: false,
+  });
 const OUTILS = [
   ...Object.entries(OUT).map(([name, [description, p, r]]) => ({
     name,
@@ -1441,43 +2441,22 @@ const OUTILS = [
   })),
   ...Object.entries(G).map(([name, [description, p, r]]) => ({
     name,
-    description: description + " Answers with new warnings and a picture.",
-    inputSchema: schema({ ...p, ...DIRE, picture: B("Default true") }, r),
+    description,
+    inputSchema: schema({ ...p, ...DIRE, picture: B("Default true"), dry_run: B("Keeps nothing") }, r),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   })),
 ];
-const CONSIGNES = `The Cartographer: a live 3D campaign map for Total War: WARHAMMER III that a person and you shape together. The person may have it open: your gestures appear there at once under a blue seal, and theirs reach you.
-How to work: 1) map_overview, then look at the place. 2) Compose with draw_many: relief, water, roads, towns, forests, ground, details. 3) Look at the picture that comes back, from the game camera and from above, and judge it like an artist. 4) Fix every new warning you caused. 5) check, then show compare.
+const CONSIGNES = `The Cartographer: a live 3D campaign map for Total War: Warhammer 3, of any land and any people of the game, that a person and you shape together. The person may have it open: your gestures appear there at once under a blue seal, and theirs reach you.
+New here? Call guide once, first: it holds everything, with a whole recipe. How to work: 1) map_overview, then look at the place, or read_area and read_line, which give it in letters and numbers. 2) Compose with draw_many: relief, water, roads, towns, forests, ground, details. 3) Look at the picture that comes back, from the game camera and from above, and judge it like an artist. 4) Fix every new warning you caused. 5) check, then show compare.
+Every drawing tool answers with the new warnings it caused and a picture; picture: false leaves it out, dry_run: true keeps nothing.
 Rules of the map: positions are [column, row] hexes, row 0 is north. A town covers 19 hexes and needs 6 hexes of open approach. A pass needs at least 3 hexes, 5 is comfortable. Ranges follow a crest and never stand alone like cones: join them by passes. Rivers go from mountains to the sea. Forests gather at the foot of mountains, not in scattered dots. Avoid emptiness, not distance.
 Everything can be undone; never undo the gestures of the person unless they ask. Do not present an invented place as Warhammer lore.`;
-async function duJeu(a) {
-  const l = await api("/api/objets"),
-    s = (a.search || "").toLowerCase(),
-    f = (a.family || "").toLowerCase(),
-    n = {};
-  if (!s && !f) {
-    for (const [, q] of l) n[q] = (n[q] || 0) + 1;
-    return [
-      texte(
-        "Families: " +
-          Object.entries(n)
-            .map(([q, v]) => `${q} (${v})`)
-            .join(", "),
-      ),
-    ];
-  }
-  const v = l.filter(([m, q]) => m.includes(s) && q.toLowerCase().includes(f));
-  return [
-    texte(
-      v.length
-        ? v
-            .slice(0, 150)
-            .map((q) => q[0])
-            .join("\n") + (v.length > 150 ? `\n... and ${v.length - 150} more: narrow the search` : "")
-        : "Nothing under this name.",
-    ),
-  ];
-}
+/** how often the game's own map uses each object, when that is known */
+let usage = null;
+const poses = async () =>
+  (usage ||= await readFile(join(ICI, "app", "poses.json"), "utf8")
+    .then((t) => ({ ...JSON.parse(t), ...COMPTES }))
+    .catch(() => ({})));
 // ---- the protocol
 const rep = (id, result, error) =>
   process.stdout.write(JSON.stringify(error ? { jsonrpc: "2.0", id, error } : { jsonrpc: "2.0", id, result }) + "\n");
@@ -1492,52 +2471,184 @@ async function appelle(p) {
     a = p?.arguments || {};
   try {
     if (G[n]) {
-      const { picture, map, ...r } = a;
-      return { content: await gestes(await carte(a), [[n, r]], picture) };
+      const { picture, map, dry_run, ...r } = a;
+      return { content: await gestes(await carte(a), [[n, r]], picture, dry_run) };
     }
     const o = OUT[n];
     if (!o) throw Error("Unknown tool: " + n);
     for (const q of o[2]) if (a[q] == null) throw Error(`${n} needs "${q}"`);
+    for (const q in a)
+      if (!o[1][q] && q !== "map" && !(q === "picture" && !a[q]))
+        throw Error(`${n} does not know "${q}". It takes: ${[...Object.keys(o[1]), "map"].join(", ")}`);
     return { content: await o[3](o[4] ? null : await carte(a), a) };
   } catch (e) {
     return { content: [texte(e.message)], isError: true };
   }
 }
-createInterface({ input: process.stdin })
-  .on("line", (l) => {
-    if (!l.trim()) return;
-    let m;
+// ---- the command line
+const mots = process.argv.slice(2),
+  entree = async (s) => {
+    const { readFileSync } = await import("node:fs"),
+      t = s == null ? "{}" : s === "-" ? readFileSync(0, "utf8") : s[0] === "@" ? readFileSync(s.slice(1), "utf8") : s;
     try {
-      m = JSON.parse(l);
-    } catch {
-      return rep(null, null, { code: -32700, message: "Parse error" });
+      return JSON.parse(t.replace(/^\ufeff/, ""));
+    } catch (e) {
+      throw Error(
+        "These parameters are not JSON: " +
+          e.message +
+          '. In a shell that eats quotes, write them in a file and give "@file.json", with its quotes',
+      );
     }
-    if (m.id === undefined || !m.method) return;
-    if (m.method === "initialize")
-      return rep(m.id, {
-        protocolVersion: ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"].includes(m.params?.protocolVersion)
-          ? m.params.protocolVersion
-          : "2025-06-18",
-        capabilities: { tools: {} },
-        serverInfo: { name: "cartographer", title: "The Cartographer", version: "1.0.0" },
-        instructions: CONSIGNES,
-      });
-    if (m.method === "ping") return rep(m.id, {});
-    if (m.method === "tools/list") return rep(m.id, { tools: OUTILS });
-    if (m.method === "tools/call") {
-      encours++;
-      suite = suite
-        .then(() => appelle(m.params))
-        .then((r) => rep(m.id, r))
-        .finally(() => {
-          encours--;
-          sort();
-        });
-      return;
+  };
+async function commande() {
+  const opt = (n) => {
+      const i = mots.indexOf(n);
+      if (i < 0) return null;
+      return mots.splice(i, n === "--json" ? 1 : 2)[1] ?? true;
+    },
+    brutes = opt("--json"),
+    out = opt("--out"),
+    table = opt("--map"),
+    [n, s] = mots,
+    dis = (r) => {
+      const im = r.content.find((c) => c.type === "image");
+      console.log(
+        brutes
+          ? JSON.stringify(
+              r.content.data ?? {
+                ok: !r.isError,
+                text: r.content
+                  .filter((c) => c.text)
+                  .map((c) => c.text)
+                  .join("\n"),
+              },
+            )
+          : r.content
+              .filter((c) => c.text)
+              .map((c) => c.text)
+              .join("\n"),
+      );
+      return im;
+    },
+    joue = async (tool, args = {}) => {
+      const avec = G[tool] || ["draw_many", "fix_warnings", "new_map", "open_region", "open_project"].includes(tool);
+      const r = await appelle({
+          name: tool,
+          arguments: avec && !out && args.picture == null ? { ...args, picture: false } : args,
+        }),
+        im = dis(r);
+      if (im && typeof out === "string") {
+        const { writeFileSync } = await import("node:fs");
+        writeFileSync(out, Buffer.from(im.data, "base64"));
+        brutes || console.log("Picture: " + out);
+      }
+      if (r.isError) process.exitCode = 1;
+      return !r.isError;
+    };
+  if (typeof table === "string") courante = table;
+  if (n === "stop") {
+    if (
+      !(await rejoint().then(
+        () => true,
+        () => false,
+      ))
+    )
+      return console.log("The map server is not running.");
+    const r = await brut("/api/arret", {});
+    return console.log(r.text);
+  }
+  if (n === "guide" && s && !/^[-@{]/.test(s)) return void (await joue("guide", { subject: s }));
+  if (n === "tools")
+    return console.log(OUTILS.map((o) => `${o.name.padEnd(17)} ${o.description.split(/(?<=\.)\s/)[0]}`).join("\n"));
+  if (n === "help" && mots.length > 2) {
+    const l = mots.slice(1);
+    for (const m of l) {
+      mots.splice(0, mots.length, "help", m);
+      console.log("\n" + m.toUpperCase());
+      await commande();
     }
-    rep(m.id, null, { code: -32601, message: "Method not found" });
-  })
-  .on("close", () => {
-    fini = true;
-    sort();
+    return;
+  }
+  if (n === "help") {
+    const o = OUTILS.find((o) => o.name === s);
+    if (!o && (!s || ["run", "tools", "help", "stop"].includes(s)))
+      return console.log(GUIDE.code + (s ? "" : "\n\n" + signes()));
+    if (!o) throw Error("Unknown tool: " + s + ". The command tools lists them");
+    const d = o.inputSchema;
+    if (brutes) return console.log(JSON.stringify(o));
+    const t = (p) =>
+      p.enum
+        ? p.enum.map((v) => JSON.stringify(v)).join(" | ")
+        : p.anyOf
+          ? "[column, row] or a name"
+          : p.type === "array"
+            ? "list"
+            : p.type;
+    return console.log(
+      [
+        o.description,
+        "",
+        ...Object.entries(d.properties).map(
+          ([q, p]) =>
+            `  ${(q + (d.required?.includes(q) ? " *" : "")).padEnd(15)} ${t(p)}${p.minimum != null ? `, ${p.minimum} to ${p.maximum ?? "any"}` : ""}${p.description ? ". " + p.description : ""}`,
+        ),
+        "",
+        "* needed",
+      ].join("\n"),
+    );
+  }
+  if (n === "run") {
+    const L = await entree(s && s !== "-" && s[0] !== "@" ? "@" + s : s);
+    if (!Array.isArray(L)) throw Error('A run is a list of {"tool": "...", "args": {...}}');
+    for (const [i, q] of L.entries()) {
+      brutes || console.log(`\n# ${i + 1}. ${q.tool}`);
+      if (!(await joue(q.tool, q.args))) return;
+    }
+    return;
+  }
+  await joue(n, await entree(s));
+}
+if (mots.length)
+  await commande().catch((e) => {
+    console.error(e.message);
+    process.exitCode = 1;
   });
+else
+  createInterface({ input: process.stdin })
+    .on("line", (l) => {
+      if (!l.trim()) return;
+      let m;
+      try {
+        m = JSON.parse(l);
+      } catch {
+        return rep(null, null, { code: -32700, message: "Parse error" });
+      }
+      if (m.id === undefined || !m.method) return;
+      if (m.method === "initialize")
+        return rep(m.id, {
+          protocolVersion: ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"].includes(m.params?.protocolVersion)
+            ? m.params.protocolVersion
+            : "2025-06-18",
+          capabilities: { tools: {} },
+          serverInfo: { name: "cartographer", title: "The Cartographer", version: "1.0.0" },
+          instructions: CONSIGNES,
+        });
+      if (m.method === "ping") return rep(m.id, {});
+      if (m.method === "tools/list") return rep(m.id, { tools: OUTILS });
+      if (m.method === "tools/call") {
+        encours++;
+        suite = suite
+          .then(() => appelle(m.params))
+          .then((r) => rep(m.id, r))
+          .finally(() => {
+            encours--;
+            sort();
+          });
+        return;
+      }
+      rep(m.id, null, { code: -32601, message: "Method not found" });
+    })
+    .on("close", () => {
+      fini = true;
+      sort();
+    });

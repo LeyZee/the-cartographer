@@ -170,13 +170,13 @@ try {
     if (Math.abs(a2.x - bon[0]) < 0.01) break;
   }
   ok("Ctrl+Z puts it back", Math.abs(a2.x - bon[0]) < 0.01);
-  await N.touche("g", "KeyG");
+  await N.touche("y", "KeyY");
   await attend(300);
-  ok("G hides the banners", !(await lieu()));
-  await N.touche("g", "KeyG");
+  ok("Y hides the banners", !(await lieu()));
+  await N.touche("y", "KeyY");
   await attend(300);
   p = await lieu();
-  ok("G shows them", !!p);
+  ok("Y shows them", !!p);
   await N.clic(p[0], p[1]);
   await attend(200);
   await N.touche("Delete", "Delete");

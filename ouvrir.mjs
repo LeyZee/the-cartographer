@@ -7,6 +7,7 @@ import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { exemple, ICI } from "./charger.mjs";
 import { bruit, hasard, lisse } from "./app/noyau.js";
+import { tacheter } from "./app/sols.js";
 import { litBois, litHex, litTerry, trouve } from "./projet.mjs";
 const UX = 0.666325,
   UZ = (UX * 2) / Math.sqrt(3),
@@ -340,20 +341,17 @@ const haut = (x, z) => {
 const SW = W * 8,
   SH = H * 8,
   tapis = new Uint8Array(SW * SH),
-  sol = (...l) =>
-    [0, 1].map((k) => {
-      for (const n of l) for (const q of [n + k, n + 0]) if (S[q] != null) return S[q];
-      return Object.values(S)[0];
-    }),
-  U = {
-    mer: sol("sand_rocky", "sand_tropical"),
-    roc: sol("scree_mountain", "scree_sandy", "mud_dry"),
-    bois: sol("underlay_forest", "grass_wet"),
-    marais: sol("marsh", "mud_wet"),
-    fleurs: sol("grass_flowers", "grass_wet"),
-    herbe: sol("grass_wet", "grass_dry"),
-    sec: sol("grass_dry", "grass_wet"),
-  },
+  U = Object.fromEntries(
+    Object.entries({
+      mer: "sable",
+      roc: "roc",
+      bois: "bois",
+      marais: "marais",
+      fleurs: "fleurs",
+      herbe: "herbe",
+      sec: "sec",
+    }).map(([k, n]) => [k, tacheter(S, n)]),
+  ),
   PAR = {};
 for (const [k, l] of Object.entries({
   mer: ["mer", "lac"],
@@ -378,7 +376,7 @@ for (let j = 0; j < SH; j++)
       Z = z + 0.12 * br(x * 2, z * 2, 6),
       K = classeEn(X, Z),
       q = K === C.infranchissable && h && GEN[h.sol[hexDe(X, Z)]] !== "montagne" ? null : PAR[K];
-    tapis[j * SW + i] = (q || (a > 0.5 ? U.fleurs : a < -0.6 ? U.sec : U.herbe))[((i >> 4) + (j >> 4)) & 1];
+    tapis[j * SW + i] = (q || (a > 0.5 ? U.fleurs : a < -0.6 ? U.sec : U.herbe))(x, z);
   }
 if (etrange > SW * SH * 0.005)
   notes.push(

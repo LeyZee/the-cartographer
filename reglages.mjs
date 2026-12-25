@@ -1,7 +1,9 @@
 // reglages.mjs - the only place that knows where the other programs are. They are looked for in the usual folders ; settings.json, beside this file, wins over what is found.
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { dossierDuJeu, trouve } from "./trouve-jeu.mjs";
 const F = join(dirname(fileURLToPath(import.meta.url)), "settings.json"),
   VIDE = { browser: "", python: "", blender: "", game: "", places: "" },
   E = process.env;
@@ -39,6 +41,24 @@ const NOMS = {
   python: ["Python 3.12", "exports a map, and prepares the Fine render"],
   blender: ["Blender", "makes the Fine render"],
 };
+/** the table already open on this folder of maps : {port, pid}, or null. Two servers on the same maps would erase each other */
+/** the mark of a folder of maps : two servers may live side by side, and nobody may draw on the maps of the other */
+export const marqueDe = (cartes) => createHash("sha1").update(resolve(cartes).toLowerCase()).digest("hex").slice(0, 12);
+export const tableOuverte = async (cartes) => {
+  let o;
+  try {
+    o = JSON.parse(readFileSync(join(cartes, ".open.json"), "utf8"));
+    process.kill(o.pid, 0);
+  } catch {
+    return null;
+  }
+  try {
+    const r = await (await fetch(`http://127.0.0.1:${o.port}/api/ping`, { signal: AbortSignal.timeout(2500) })).json();
+    return r.app === "cartographe" && r.pid === o.pid ? o : null;
+  } catch (e) {
+    return e.name === "TimeoutError" ? o : null;
+  }
+}; // too busy to answer, it is there all the same
 /** where a program is, or null */
 export const programme = (n) => (lu[n] ? (n === "python" || existsSync(lu[n]) ? lu[n] : null) : TROUVE[n]());
 /** the campaign projects of the Assembly Kits found on this computer : [{game, name, path}] */
@@ -71,12 +91,35 @@ export const projets = () => {
   return o;
 };
 /** the Assembly Kit whose tables name the factions : the game of settings.json, else Warhammer III, else null */
-export const jeuDuKit = () =>
-  la(
-    [lu.game, ...dansPF("Steam/steamapps/common/Total War WARHAMMER III")]
-      .filter(Boolean)
-      .map((g) => join(g, "assembly_kit")),
+export const jeuDuKit = () => {
+  const m = machine();
+  return (
+    m.kit.path ||
+    (m.game.path && existsSync(join(m.game.path, "assembly_kit")) ? join(m.game.path, "assembly_kit") : null)
   );
+};
+/** the game and its kit on this computer. Asked often, looked for every five seconds at most */
+let vu = null,
+  vuA = 0;
+export const machine = (neuf = false) => {
+  if (neuf || !vu || Date.now() - vuA > 5000) {
+    vu = trouve(lu.game);
+    vuA = Date.now();
+  }
+  return vu;
+};
+/** the folder of the game shown by hand is kept in settings.json, every other line as it was ; an empty one gives the search back */
+export const choisitJeu = (p) => {
+  let g = "";
+  if (String(p || "").trim()) {
+    const r = dossierDuJeu(p);
+    if (r.why) return r;
+    g = r.path.replaceAll("\\", "/");
+  }
+  lu = { ...VIDE, ...lu, game: g };
+  writeFileSync(F, JSON.stringify(lu, null, 2) + "\n");
+  return machine(true);
+};
 /** what to tell someone when a program is not there */
 export const manque = (n) =>
   `${NOMS[n][0]} was not found. It ${NOMS[n][1]}. ${lu[n] ? `settings.json says it is at ${lu[n]}: correct that line` : `Install it, or write its path in settings.json, on the line "${n}"`}.`;

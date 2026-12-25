@@ -1,10 +1,19 @@
-// parchemin.js - the same map, drawn in ink on parchment ; and the ornaments of the window (braid, lilies, paper), all drawn here.
+// parchemin.js - the same map, drawn in ink on parchment ; and the ornaments of the window (braid, knots, paper), all drawn here.
 import { borne, bruit, hasard, lisse } from "./noyau.js";
+import { regionEn } from "./regions.js";
 const ENCRE = "#342114",
   ENCRE2 = "#5c402a",
   ROUGE = "#761e16";
 /** paints the whole map into the canvas ; its size decides the level of detail */
 export function peintCarte(cv, c, o = {}) {
+  if (c.regions?.some((r) => r.secret)) {
+    const vu = (p) => !regionEn(c, p.x, p.z)?.secret;
+    c = Object.create(c, {
+      villes: { value: c.villes.filter(vu) },
+      lieux: { value: c.lieux.filter(vu) },
+      armees: { value: (c.armees || []).filter(vu) },
+    });
+  } // a secret land betrays nothing
   const x = cv.getContext("2d"),
     W = cv.width,
     H = cv.height,
@@ -170,7 +179,7 @@ export function peintCarte(cv, c, o = {}) {
     x.fillStyle = col;
     x.fillText(t, a, b);
   };
-  if (o.noms !== false)
+  if (o.noms !== false && !o.nu)
     for (const l of c.lieux) {
       x.fillStyle = ROUGE;
       x.beginPath();
@@ -200,21 +209,22 @@ export function peintCarte(cv, c, o = {}) {
     if (o.noms !== false && libre(v.en, X(v.x), Y(v.z) + (g ? 13 : 11) * S, Math.max(g ? 12 : 10, (g ? 9.4 : 7.4) * S)))
       mot(v.en, X(v.x), Y(v.z) + (g ? 13 : 11) * S, Math.max(g ? 12 : 10, (g ? 9.4 : 7.4) * S));
   }
-  for (const v of c.armees || []) {
-    const a = X(v.x),
-      b = Y(v.z),
-      s = 2.6 * S * fin;
-    x.lineWidth = 0.7 * S;
-    x.strokeStyle = ENCRE;
-    x.fillStyle = v.kind === "invasion" ? ENCRE : ROUGE;
-    x.beginPath();
-    x.moveTo(a, b);
-    x.lineTo(a, b - 3 * s);
-    x.lineTo(a + 1.9 * s, b - 2.3 * s);
-    x.lineTo(a, b - 1.6 * s);
-    x.fill();
-    x.stroke();
-  }
+  if (!o.nu)
+    for (const v of c.armees || []) {
+      const a = X(v.x),
+        b = Y(v.z),
+        s = 2.6 * S * fin;
+      x.lineWidth = 0.7 * S;
+      x.strokeStyle = ENCRE;
+      x.fillStyle = v.kind === "invasion" ? ENCRE : ROUGE;
+      x.beginPath();
+      x.moveTo(a, b);
+      x.lineTo(a, b - 3 * s);
+      x.lineTo(a + 1.9 * s, b - 2.3 * s);
+      x.lineTo(a, b - 1.6 * s);
+      x.fill();
+      x.stroke();
+    }
   (o.alertes || []).forEach((a, i) => {
     const p = X(a.x),
       r = Y(a.z),
@@ -428,8 +438,21 @@ function ville(x, a, b, s, g) {
 }
 
 // ---- ornaments
-export const lys = (c = "#8e2820") =>
-  `<g fill="${c}" stroke="${ENCRE}" stroke-width="1.6" stroke-linejoin="round"><path d="M0-34C9-22 10-10 5 6H-5C-10-10-9-22 0-34Z"/><path d="M6 6C7-9 15-19 24-18 33-17 34-4 26 0 28-7 22-10 18-5 14 0 13 4 9 9Z"/><path d="M-6 6C-7-9-15-19-24-18-33-17-34-4-26 0-28-7-22-10-18-5-14 0-13 4-9 9Z"/><rect x="-15" y="7" width="30" height="6" rx="2"/><path d="M-4 13H4C5 20 9 24 14 25 8 30 4 26 0 34-4 26-8 30-14 25-9 24-5 20-4 13Z"/></g>`;
+const noeud = () => {
+  const o = (a) => `<ellipse rx="33" ry="14.500" transform="rotate(${a})"/>`,
+    c = (a, k) =>
+      `<g fill="none"><g stroke="${ENCRE}" stroke-width="10.500">${o(a)}</g><g stroke="${k}" stroke-width="6.800">${o(a)}</g></g>`,
+    r = "#8e2820",
+    b = "#3a5274";
+  return `<clipPath id="n"><path d="M-9-34H9V-8H-9zM-9 8H9V34H-9z"/></clipPath>${c(45, b)}${c(-45, r)}<g clip-path="url(#n)">${c(45, b)}</g><circle r="6" fill="#e2b954" stroke="${ENCRE}" stroke-width="2.200"/>${[
+    [0, -30],
+    [30, 0],
+    [0, 30],
+    [-30, 0],
+  ]
+    .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.600" fill="#fbf3dc" stroke="${ENCRE}" stroke-width="1.600"/>`)
+    .join("")}`;
+};
 const uri = (s) => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
 function tresse(v) {
   // one period of the braid : two cords crossing, a golden bead in each eye
@@ -463,7 +486,7 @@ export function ornements() {
   s.setProperty(
     "--coin",
     uri(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-42 -42 84 84"><rect x="-41" y="-41" width="82" height="82" fill="#ecdcb6" stroke="${ENCRE}" stroke-width="3"/><rect x="-35" y="-35" width="70" height="70" fill="none" stroke="${ENCRE}" stroke-width="1.2"/><g transform="scale(.86)">${lys()}</g></svg>`,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-42 -42 84 84"><rect x="-41" y="-41" width="82" height="82" fill="#ecdcb6" stroke="${ENCRE}" stroke-width="3"/><rect x="-36" y="-36" width="72" height="72" fill="url(#o)" stroke="${ENCRE}" stroke-width="1.600"/><defs><linearGradient id="o" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f7e09a"/><stop offset=".5" stop-color="#d9ac4a"/><stop offset="1" stop-color="#f0d083"/></linearGradient></defs><g transform="scale(.94)">${noeud()}</g></svg>`,
     ),
   );
   const n = 320,

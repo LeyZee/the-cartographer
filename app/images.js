@@ -1,6 +1,7 @@
 // images.js - answers the server when someone (the AI, mostly) asks to see the map
 import { poste } from "./table.js";
 import { peintCarte } from "./parchemin.js";
+import { couleursDe, dessine } from "./minicarte.js";
 export function vueDemandee(R, T, V, avant, dem) {
   const L = Math.min(2400, dem.width || 1280),
     H = Math.min(1600, dem.height || 720),
@@ -10,7 +11,22 @@ export function vueDemandee(R, T, V, avant, dem) {
       cv = document.createElement("canvas");
     cv.width = Math.round(c.LX * e);
     cv.height = Math.round(c.LZ * e);
-    peintCarte(cv, c, { alertes: dem.warnings });
+    if (dem.minimap)
+      cv.getContext("2d").putImageData(
+        new ImageData(
+          dessine(
+            c,
+            cv.width,
+            cv.height,
+            dem.minimap === "bare" ? {} : { couleurs: couleursDe(c, dem.minimap, T.factions?.() || []) },
+          ),
+          cv.width,
+          cv.height,
+        ),
+        0,
+        0,
+      );
+    else peintCarte(cv, c, { alertes: dem.warnings });
     return cv;
   }
   const o = {

@@ -4,7 +4,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { Carte, bruit, hasard, lisse, borne } from "./app/noyau.js";
+import { Carte, controles, bruit, hasard, lisse, borne } from "./app/noyau.js";
+import { tacheter } from "./app/sols.js";
 const T = 512,
   melange = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t),
   TAU = Math.PI * 2;
@@ -166,17 +167,36 @@ const SOLS = {
   wasteland_badlands: (s) => terre([138 + s, 92, 60], [112, 70, 46]),
   wasteland_chaos: (s) => terre([78 + s, 62, 66], [56, 44, 50]),
 };
+/** the number each ground has in the game : a map drawn on these can go there as it is */
+const NUMERO = {
+  grass_dry: 42,
+  grass_flowers: 46,
+  grass_tundra: 50,
+  grass_wet: 54,
+  marsh: 65,
+  mud_dry: 73,
+  mud_wet: 84,
+  sand_rocky: 94,
+  sand_tropical: 98,
+  scree_flowers: 106,
+  scree_mountain: 110,
+  scree_sandy: 114,
+  snow: 122,
+  underlay_forest: 126,
+  underlay_forest_flowers: 128,
+  wasteland_badlands: 136,
+  wasteland_chaos: 140,
+};
 const noms_sols = {},
   sols = {};
-{
-  let id = 0;
-  for (const [n, f] of Object.entries(SOLS)) {
-    const a = teinte(f(0)),
-      b = teinte(f(7));
-    for (let v = 0; v < 4; v++) {
-      noms_sols[n + v] = id;
-      sols[id++] = v % 2 ? b : a;
-    }
+for (const [n, f] of Object.entries(SOLS)) {
+  const a = teinte(f(0)),
+    b = teinte(f(7)),
+    id = NUMERO[n];
+  if (id == null) throw Error("no number for the ground " + n);
+  for (let v = 0; v < (n.startsWith("underlay") ? 2 : 4); v++) {
+    noms_sols[n + v] = id + v;
+    sols[id + v] = v % 2 ? b : a;
   }
 }
 
@@ -233,7 +253,7 @@ const tBois = teinte((i, x, y) =>
   ),
 );
 const tBle = teinte((i, x, y) =>
-    melange([196, 162, 82], [158, 126, 58], N.herbe[i]).map(
+    melange([112, 108, 66], [92, 86, 50], N.herbe[i]).map(
       (w) => w * (y % 64 < 12 ? 0.62 : 1) * (0.85 + 0.2 * N.moyen[i]),
     ),
   ),
@@ -1052,6 +1072,7 @@ const SW = HEX[0] * 8,
   CH = HEX[1] * 4,
   classes = new Uint8Array(CW * CH).fill(1),
   routes = new Uint8Array(CW * CH);
+const MEL = Object.fromEntries(["sable", "fleurs", "sec", "herbe"].map((k) => [k, tacheter(noms_sols, k)]));
 for (let j = 0; j < SH; j++)
   for (let i = 0; i < SW; i++) {
     const x = ((i + 0.5) / SW) * LX,
@@ -1070,7 +1091,9 @@ for (let j = 0; j < SH; j++)
               : z > 58
                 ? "grass_tundra"
                 : "grass_wet";
-    tapis[j * SW + i] = noms_sols[n + (((i >> 4) + (j >> 4)) & 1)];
+    tapis[j * SW + i] = (
+      n === "sand_rocky" ? MEL.sable : n === "grass_flowers" ? MEL.fleurs : n === "grass_dry" ? MEL.sec : MEL.herbe
+    )(x, z);
   }
 for (let j = 0; j < CH; j++)
   for (let i = 0; i < CW; i++)
@@ -1172,7 +1195,7 @@ fait("pass", {
     [42.4, 57],
     [44, 61],
   ],
-  width: 3.4,
+  width: 4.2,
   rise: 0.5,
   cliffs: true,
   road: true,
@@ -1190,7 +1213,7 @@ fait("river", {
     [5, 11],
     [-2, 9],
   ],
-  width: 1.1,
+  width: 0.8,
   name: "Clairelle",
   crossable: false,
   source: false,
@@ -1254,6 +1277,12 @@ fait("road", {
   ],
   width: 0.6,
 });
+for (let n = 0; n < 40; n++) {
+  const w = controles(c).warnings.find((w) => (w.type === "bridge_off" || w.type === "hard_edge") && w.fix);
+  if (!w) break;
+  const { op, ...o } = w.fix;
+  fait(op, o);
+} // the first map somebody sees opens without a red seal : its bridges are laid on their roads, as "Fix it" does
 bois("mountain", 2.1, 1.1, [2, 41], [8, 43.6], [15, 43], [22, 42.6]);
 bois("mountain", 1.8, 1.1, [25, 45], [31, 46.4], [36, 45]);
 bois("mountain", 1.9, 1.1, [47, 44.4], [53, 45], [60, 45.6], [67, 44.6]);
@@ -1418,6 +1447,7 @@ V.forEach((v, i) => {
 const octets = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength),
   dossier = process.argv[2] || join(dirname(fileURLToPath(import.meta.url)), "maps", "example", "base");
 await mkdir(dossier, { recursive: true });
+for (const m of Object.keys(sc.modeles)) if (m.startsWith("life:")) delete sc.modeles[m]; // fires and lights are added when a map opens, never written in it
 for (const [f, d] of Object.entries({
   "relief.bin": octets(c.C.H.a),
   "sols.bin": octets(c.C.S.a),

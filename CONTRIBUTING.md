@@ -21,7 +21,7 @@ Thank you for coming to the table. English is the common language here, and simp
 |---|---|
 | `serveur.mjs` | Keeps the maps and their history, runs the checks, serves the window |
 | `mcp.mjs` | The same gestures, for an AI |
-| `app/noyau.js` | Every gesture and every check. **The same code runs in the window and in the server.** |
+| `app/noyau.js` | Every gesture and most checks. **The same code runs in the window and in the server.** |
 | `app/rendu.js`, `app/parchemin.js` | The 3D view and the parchment map |
 | `app/interface.js`, `app/style.css`, `app/icones.js` | The window, its look, its icons |
 | `engine/export.py`, `engine/map_folder.py` | From a map to an export folder, and the format of that folder |

@@ -72,14 +72,19 @@ const sapin = (x, y, h, c = ARBRE2) =>
     `M${x} ${y - h}l${h * 0.24} ${h * 0.32}h-${h * 0.1}l${h * 0.2} ${h * 0.26}h-${h * 0.1}l${h * 0.16} ${h * 0.26}h-${h * 0.8}l${h * 0.16}-${h * 0.26}h-${h * 0.1}l${h * 0.2}-${h * 0.26}h-${h * 0.1}z`,
     c,
   );
-// ---- the Bretonnian words of the pictures : a lily, a parted shield, slender towers under blue slate, a destrier, the white stag, a chapel, the Grail
+// ---- the words of the pictures : a parted shield, slender towers under blue slate, a destrier, a chapel, a ship, a flower. No emblem of one people : the tool draws the lands of all of them
 const pose = (x, y, k, d) => `<g transform="translate(${x} ${y}) scale(${k})">${d}</g>`;
-const lys = (x, y, k = 1, c = O, trait = 1.2) =>
+const fleur = (x, y, r, c = R) =>
   pose(
     x,
     y,
-    k,
-    `<path d="M0-8C3.400-4.500 3.400-1 1.300 2 2-2.600 5.600-5 7.400-2.700 8.800-.6 7 2 4.800 1 4.900 2 4.300 2.600 3.600 2.700V4.400H1.300L2.600 7.600 0 6.600-2.600 7.600-1.300 4.400H-3.600V2.700C-4.300 2.600-4.900 2-4.800 1-7 2-8.800-.6-7.400-2.700-5.600-5-2-2.600-1.300 2-3.400-1-3.400-4.500 0-8z" fill="${c}" stroke-width="${trait}"/>`,
+    r / 8,
+    [0, 72, 144, 216, 288]
+      .map(
+        (a) =>
+          `<path d="M0 0C-5-3-5-10 0-10S5-3 0 0z" transform="rotate(${a})" fill="${c}" stroke-width="${(12 / r).toFixed(2)}"/>`,
+      )
+      .join("") + `<circle r="2.800" fill="${c === O ? R : O}" stroke-width="${(9 / r).toFixed(2)}"/>`,
   );
 const ecu = (x, y, k = 1) =>
   pose(
@@ -89,7 +94,7 @@ const ecu = (x, y, k = 1) =>
     t("M-9-10H9V0C9 6 5 10 0 12-5 10-9 6-9 0z", BLEU) +
       t("M0-10H9V0C9 6 5 10 0 12z", R, 'stroke="none"') +
       l("M-9-10H9V0C9 6 5 10 0 12-5 10-9 6-9 0z") +
-      lys(0, 0, 0.82),
+      t("M-7.800 3.500L0-5 7.800 3.500 6.200 7 0 .600-6.200 7z", O, 'stroke-width="1.200"'),
   );
 const tour = (x, y, w, h) =>
   t(`M${x - w} ${y}V${y - h}H${x + w}V${y}z`, MUR) +
@@ -122,34 +127,7 @@ const cheval = (x, y, k = 1) =>
       '<circle cx="5.500" cy="-3" r="1.300" fill="' +
       E +
       '" stroke="none"/>' +
-      l("M8.500 6L10-1.500 3-7", 1.5, "#a52f24") +
-      lys(-3, 10, 0.62, O, 0.9),
-  );
-const cerf = (x, y, k = 1) =>
-  pose(
-    x,
-    y,
-    k,
-    ["#2b190d", "#fffdf4"]
-      .map((c, i) =>
-        l(
-          "M-2-4C-4-10-10-9-11-17M-8.500-10.500C-12-10-14-12-15-14M-5-8C-4-11-6-14-5-18M2-4C4-10 10-9 11-17M8.500-10.500C12-10 14-12 15-14M5-8C4-11 6-14 5-18",
-          i ? 2 : 4.6,
-          c,
-        ),
-      )
-      .join("") +
-      t("M-3-5H3L10-7C10-3 7-1 4.500-1L2.500 9C1 11-1 11-2.500 9L-4.500-1C-7-1-10-3-10-7z", NEIGE) +
-      '<path d="M-2.800 0v1M2.800 0v1" stroke-width="2"/>' +
-      t("M-1.700 8.500h3.400L0 10.500z", E, 'stroke="none"'),
-  );
-const graal = (x, y, k = 1) =>
-  pose(
-    x,
-    y,
-    k,
-    t("M-7-9H7C7-2 4 1 1.500 2V6H5V9H-5V6H-1.500V2C-4 1-7-2-7-9z", O) +
-      l("M-4-6C-4-3-3-1.500-1.500-.5", 1.3, "#fff7d8"),
+      l("M8.500 6L10-1.500 3-7", 1.5, "#a52f24"),
   );
 const chapelle = (x, y, k = 1) =>
   pose(
@@ -173,11 +151,27 @@ const nef = (x, y, k = 1) =>
       t("M-8-12C-3-14 3-14 8-12 9-7 9-3 8 1 3-1-3-1-8 1-9-3-9-7-8-12z", BLEU) +
       t("M0-13.500C3-13.500 6-13 8-12 9-7 9-3 8 1 5-.4 3-.6 0-.6z", R, 'stroke="none"') +
       l("M-8-12C-3-14 3-14 8-12 9-7 9-3 8 1 3-1-3-1-8 1-9-3-9-7-8-12z") +
-      lys(0, -6, 0.68, O, 1) +
       t("M-12 1C-7 4.500 7 4.500 12 1 11 7 8 10 5 10H-5C-8 10-11 7-12 1z", BOIS),
   );
 const drapeau = (x, y, c = R, h = 17) =>
   l(`M${x} ${y}v-${h}`, 2) + g("m-flotte", t(`M${x} ${y - h}c4-3 7 2 12-1v8c-5 3-8-2-12 1z`, c));
+const ACIER = "#d5d8d4",
+  goutte = (x, y, k = 1) =>
+    pose(
+      x,
+      y,
+      k,
+      t("M0-13C6-5 9-1 9 4A9 9 0 01-9 4C-9-1-6-5 0-13z", EAU) + l("M-4.500 4a4.500 4.500 0 003.500 4.500", 1.8, EAU2),
+    ),
+  croix = (x, y, r = 6) =>
+    l(`M${x - r} ${y - r}l${2 * r} ${2 * r}M${x + r} ${y - r}l${-2 * r} ${2 * r}`, 7, E) +
+    l(`M${x - r} ${y - r}l${2 * r} ${2 * r}M${x + r} ${y - r}l${-2 * r} ${2 * r}`, 4, "#d8462f"),
+  fleche = (x, y, h) =>
+    l(`M${x} ${y}V${y - h + 6}`, 7.4, E) +
+    l(`M${x} ${y}V${y - h + 6}`, 4.2, O) +
+    t(`M${x - 7} ${y - h + 8}L${x} ${y - h - 1}l7 9z`, O);
+const buste = (x, y, k, c) =>
+  pose(x, y, k, t("M-11 12C-11 2-6-1 0-1S11 2 11 12z", c) + `<circle cx="0" cy="-7" r="6.500" fill="#e9c39a"/>`);
 const plus = (x, y) =>
     `<circle cx="${x}" cy="${y}" r="7.500" fill="${O}"/>` + l(`M${x - 4} ${y}h8M${x} ${y - 4}v8`, 2.4),
   profil = (d, c = HERBE) => FOND(PARCH) + t(d + "V48H0z", c) + l(d);
@@ -198,7 +192,47 @@ const porte = (ouverte) =>
   l("M4 30h8M36 30h8M4 38h8M36 38h8M7 14l6 4M41 14l-6 4", 1.3) +
   ecu(24, 11, 0.72);
 
+const maison = (x, y, k = 1, r = 0) =>
+  `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})">${t("M-8 0V-10H8V0z", MUR) + t("M-10.500-9L0-18 10.500-9z", BLEU) + t("M-2.500 0v-5h5v5z", E)}</g>`;
 export const ICONES = {
+  lift:
+    l("M5 41q19-5 38 0", 3, "#728a37") +
+    maison(17, 29, 0.95) +
+    l("M17 32.500v5", 2, "#8a6a48", 'stroke-dasharray="1.500 3.500"') +
+    haut(36, 8, 25),
+  lean: t("M3 42L45 20V44H3z", HERBE) + maison(22, 32.5, 1.05, -27.5),
+  pitch: maison(24, 36, 1.15, 24) + l("M9 21A17 17 0 0133 8", 3.2, R) + t("M31 2.500l9 6-9.500 5z", R),
+  roll: maison(24, 36, 1.15, -24) + l("M39 21A17 17 0 0015 8", 3.2, R) + t("M17 2.500L8 8.500l9.500 5z", R),
+  hung:
+    l("M5 42h38", 3, "#728a37") +
+    maison(18, 29, 0.95) +
+    l("M3 29.500h28", 2.6, R, 'stroke-dasharray="4 3"') +
+    l("M32.500 21v-4.500a5 5 0 0110 0V21", 5.6, E) +
+    l("M32.500 21v-4.500a5 5 0 0110 0V21", 2.4, ACIER) +
+    t("M29.500 20.500h16v13h-16z", O) +
+    l("M37.500 25.500v3.500", 2.8),
+  standing:
+    t("M9 44V28h30v16z", OMBRE) + l("M9 36h30M19 28v8M29 28v8M24 36v8M14 36v8M34 36v8", 1.3) + maison(24, 28, 1),
+  grounded: t("M2 34q22-10 44-2v14H2z", HERBE) + maison(24, 32, 1.15),
+  vary:
+    t("M24 5L41 14V33L24 43 7 33V14z", MUR) +
+    t("M24 24L41 14V33L24 43z", OMBRE) +
+    l("M7 14l17 10 17-10M24 24v19") +
+    [
+      [24, 14.5],
+      [13, 24],
+      [18, 33],
+      [30, 32],
+      [35, 23.5],
+    ]
+      .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.400" fill="${R}" stroke="none"/>`)
+      .join(""),
+  sx: t("M14 14h20v20H14z", MUR) + l("M3 24h8M37 24h8M7 19l-5 5 5 5M41 19l5 5-5 5", 3, R),
+  sy: t("M14 14h20v20H14z", MUR) + l("M24 3v8M24 37v8M19 7l5-5 5 5M19 41l5 5 5-5", 3, R),
+  sz:
+    t("M10 18h18v18H10z", MUR) +
+    t("M10 18l9-9h18l-9 9zM28 18l9-9v18l-9 9z", OMBRE) +
+    l("M32 40L44 28M44 34v-6h-6", 3, R),
   // ---- tools
   look:
     FOND(CIEL) +
@@ -206,17 +240,44 @@ export const ICONES = {
     `<rect class="m-cadre" x="6.500" y="6.500" width="30" height="30" rx="2" fill="none" stroke="#a52f24" stroke-width="2.200" stroke-dasharray="4.500 3.500"/>` +
     chateau(20, 34, 0.68) +
     g("m-pointe", t("M23 19l19 10.500-8 2 4.500 8.500-5 2.500-4.500-8.700-6 5.700z", NEIGE, 'stroke-width="2.200"')),
+  bulldoze:
+    FOND(CIEL) +
+    SOL(42, SABLE) +
+    g(
+      "m-laboure",
+      t("M3 34V11h13l2 12h8v11z", O) +
+        t("M6.500 14.500h7l1.300 8.500H6.500z", CIEL, 'stroke-width="1.600"') +
+        `<rect x="1.500" y="32.500" width="26" height="12" rx="6" fill="#6b533b"/>` +
+        [8, 14.5, 21].map((x) => `<circle cx="${x}" cy="38.500" r="3" fill="${O}" stroke-width="1.300"/>`).join("") +
+        l("M25 31h7M25 36h7", 3) +
+        t("M35 14C28 24 28 36 33 46h8C35 36 35 25 41 15z", "#7f8a90") +
+        l("M34.500 19C30.500 26 30.500 35 34 43", 1.6, "#dfe4e4"),
+    ) +
+    g("m-eboule", sapin(45, 34, 20) + t("M38 46l2-9 5-4 5 4v9z", ROC) + l("M44 38l-2 6", 1.4)),
+  everything:
+    FOND(PARCH) +
+    sapin(12, 30, 25) +
+    pic(33, 28, 12, 21) +
+    t("M0 34q12-6 24 0t24 0v14H0z", EAU) +
+    chateau(24, 40, 0.55),
   sculpt:
     FOND(CIEL) +
-    SOL(39, HERBE2) +
-    g("m-monte", chapelle(15, 27, 0.72) + t("M2 43C10 42 9 26 18 26S36 41 46 43z", HERBE)) +
-    g("m-haut", haut(36, 6, 17)),
+    SOL(42, HERBE2) +
+    g("m-monte", t("M-1 46C10 45 9 21 21 21S36 42 49 45V49H-1z", HERBE)) +
+    g(
+      "m-pointe",
+      l("M43 4L27 24", 5.6, E) +
+        l("M43 4L27 24", 2.8, "#b98350") +
+        l("M38.500 1.500l7 5.500", 4) +
+        t("M31 25L23 18.500C17 25 14 31 14.500 36.500 20 36 26 32 31 25z", ACIER) +
+        l("M24.500 24.500L18.500 32", 1.4),
+    ),
   ridge:
     FOND(CIEL) +
-    SOL(38) +
-    g("m-monte r2", pic(10, 41, 11, 23)) +
-    g("m-monte", pic(27, 42, 16, 37)) +
-    g("m-monte r3", t("M6 46C9 37 14 35 19 35s9 4 12 11z", ROC) + chateau(18, 37, 0.52)),
+    SOL(39) +
+    g("m-monte r2", pic(10, 41, 13, 25)) +
+    g("m-monte r3", pic(39, 41, 12, 22)) +
+    g("m-monte", pic(25, 43, 16, 37)),
   ramp:
     FOND(CIEL) +
     SOL(42) +
@@ -227,57 +288,81 @@ export const ICONES = {
     l("M12 43L31 24", 2.2, R, 'class="m-file" stroke-dasharray="4 3"'),
   pass:
     FOND("#f4dc9a") +
-    t("M14 34h20v14H14z", HERBE, 'stroke="none"') +
-    t("M22 30h4l9 18H13z", SABLE) +
-    chateau(24, 33, 0.62) +
-    g("m-gauche", t("M0 48V5l6-3 4 9 1 9 4 9-2 7 3 12z", ROC) + l("M6 9l2 12-4 10 5 12", 1.4)) +
-    g("m-droite", t("M48 48V3l-7 1-3 9-2 9-3 7 2 8-3 11z", ROC) + l("M42 10l-3 10 5 12-4 11", 1.4)) +
-    l("M24 46v-4M24 39v-3", 2.2, R, 'class="m-file" stroke-dasharray="4 3"'),
+    t("M12 30h24v18H12z", HERBE, 'stroke="none"') +
+    t("M22 30h4l8 18H14z", SABLE) +
+    l("M24 34v3M24 41v5", 2, "#8b6236") +
+    g("m-gauche", t("M0 48V4l7-2 5 9 2 9 6 9-3 8 1 12z", ROC) + l("M7 8l3 12-5 10 6 12", 1.4)) +
+    g("m-droite", t("M48 48V2l-8 1-4 9-2 9-6 8 3 8 0 11z", ROC) + l("M41 9l-3 11 5 11-5 12", 1.4)),
   river:
-    FOND(HERBE) +
-    t("M4 4l9 1-4 5zM40 6l6 0-3 6z", HERBE2, 'stroke="none"') +
-    t("M20 0C12 9 38 13 35 24S5 32 7 48h28C32 40 50 35 48 23S30 9 33 0z", EAU) +
-    l(
-      "M26 3c-3 9 17 11 15 21M14 38c-2 3-2 6-2 9M39 37c-4 2-7 6-6 10",
-      2,
-      EAU2,
-      'class="m-coule" stroke-dasharray="7 6"',
-    ) +
-    g("m-tombe", nef(24, 31, 0.98)),
+    FOND(CIEL) +
+    SOL(18) +
+    pic(11, 20, 12, 17) +
+    pic(37, 20, 13, 18) +
+    g(
+      "m-loin",
+      t("M22 17C20 23 35 23 32 29S6 35 6 49H33C32 41 45 38 44 29S28 23 27 17z", EAU) +
+        l(
+          "M27 22c4 3 12 4 10 9M15 42c1-4 6-6 10-7.500M25 46c0-4 4-7 9-9",
+          2,
+          EAU2,
+          'class="m-coule" stroke-dasharray="7 6"',
+        ),
+    ),
   greatroad:
     FOND(CIEL) +
+    SOL(15) +
+    chateau(24, 16, 0.42) +
+    t("M17 15h14l17 34H0z", SABLE) +
+    l("M17 15L0 49M31 15l17 34", 3) +
+    g("m-roule", l("M20.500 18L10 49M22.800 18L18 49M25.200 18L30 49M27.500 18L38 49", 2, "#a67c4a")),
+  footpath:
+    FOND(CIEL) +
     SOL(17) +
-    chateau(24, 18, 0.46) +
-    t("M19 18h10l17 30H2z", SABLE) +
-    l("M19 18L2 48M29 18L46 48", 3.2, "#a08a6a") +
-    l("M24 21v4M24 29v6M24 39v8", 2.6, "#8b6236", 'class="m-roule"'),
+    chateau(27, 20, 0.62) +
+    g(
+      "m-roule",
+      ...[
+        [17, 44, 1],
+        [26, 39, 1],
+        [19, 34, 0.82],
+        [27, 30, 0.82],
+        [23, 25.5, 0.66],
+      ].map(([x, y, k]) =>
+        pose(
+          x,
+          y,
+          k,
+          t("M-2.600 3C-3.600-1-2-5 .4-5S3.400-1 2.400 3z", "#6d4526", 'stroke="none"') +
+            `<ellipse cx="0" cy="5" rx="2" ry="1.700" fill="#6d4526" stroke="none"/>`,
+        ),
+      ),
+    ),
   path:
     FOND(CIEL) +
     SOL(17) +
-    feuillu(9, 27, 7) +
-    feuillu(40, 31, 8) +
-    g("m-roule", l("M27 18C20 23 33 27 26 33S16 41 23 48", 4.6, "#cda468", 'stroke-dasharray="5 3.500"')) +
-    l("M12 40l3-3M35 42l3-3M8 45l2-2", 1.6, HERBE2),
+    feuillu(8, 27, 7) +
+    feuillu(41, 29, 7) +
+    g("m-roule", l("M23 18C18 25 29 29 22 36S10 44 11 49M27 18C24 25 38 30 32 37S26 44 28 49", 3, "#a67c4a")) +
+    l("M21 43l2-3M39 42l3-3M4 44l2-2", 1.6, HERBE2),
   smoothroad:
-    FOND(PARCH) +
-    t("M0 40Q24 34 48 40V48H0z", HERBE) +
-    g("m-efface", l("M3 30L11 16 18 30 26 15 33 29 45 12", 2, R, 'stroke-dasharray="3 3"')) +
-    l("M3 34C16 32 30 24 45 13", 7, E) +
-    l("M3 34C16 32 30 24 45 13", 4.2, "#edd3a0"),
+    FOND(HERBE) +
+    g("m-efface", l("M3 30L12 13 18 27 27 9 33 23 46 7", 5, "#e9d7ac", 'stroke-dasharray="4 3"')) +
+    l("M1 42C18 41 30 34 49 22", 11, E) +
+    l("M1 42C18 41 30 34 49 22", 8, "#e3c48a") +
+    l("M4 41.500C19 40.500 30 34 47 23.500", 1.8, "#8b6236", 'stroke-dasharray="5 4"'),
   road:
     FOND(CIEL) +
     SOL(17) +
     chateau(17, 18, 0.4) +
     t("M15 18h5l17 30H2z", SABLE) +
     l("M18 20v3M18.500 26v4M19 33v5M19.500 42v6", 2.4, "#8b6236", 'class="m-roule"') +
-    g("m-pousse", l("M38 42V20", 3, "#5b3a1e") + ecu(38, 17, 0.84)),
+    g("m-pousse", l("M38 42V20", 3, "#5b3a1e") + t("M27 10h13l6 5.500-6 5.500H27z", BOIS) + l("M31 15.500h8", 1.6)),
   forest:
     FOND(CIEL) +
-    SOL(34) +
-    g("m-pousse r2", sapin(8, 42, 34)) +
-    g("m-pousse r3", sapin(41, 42, 36)) +
-    sapin(24, 33, 24) +
-    g("m-pousse", cerf(24, 34, 1.02)),
+    SOL(36) +
+    g("m-pousse r2", sapin(9, 43, 36)) +
+    g("m-pousse r3", sapin(40, 43, 38)) +
+    g("m-pousse", feuillu(24, 46, 15.5)),
   rock:
     FOND(CIEL) +
     SOL(38) +
@@ -286,15 +371,13 @@ export const ICONES = {
     l("M11 24l12 5 7-3M23 29l-2 15M6 44L11 24 24 12 37 20 43 44z"),
   etages:
     FOND(CIEL) +
-    t("M0 48V40L14 30 26 8 36 24 48 34V48z", ROC) +
-    t("M26 8L36 24 48 34V48H30L25 30z", ROC2, 'stroke="none"') +
-    t("M0 38C8 28 13 32 19 28s10 4 15 0 9 2 14 3V48H0z", "#a58d62", 'stroke-width="1.200"') +
-    g(
-      "m-monte",
-      t("M0 41C9 33 15 38 23 34s14 4 25 1V48H0z", "#c0a94e", 'stroke-width="1.200"') +
-        t("M0 45C10 38 18 43 27 40s13 2 21 0V48H0z", HERBE),
-    ) +
-    l("M0 40L14 30 26 8 36 24 48 34"),
+    t("M0 48V40L14 27 25 7 36 23 48 33V48z", ROC) +
+    t("M25 7L36 23 48 33V48H30L25 29z", ROC2, 'stroke="none"') +
+    t("M0 36C8 27 14 32 20 28s10 4 15 0 9 2 14 3V48H0z", "#a58d62", 'stroke-width="1.200"') +
+    t("M0 41C9 33 15 38 23 34s14 4 25 1V48H0z", "#d6b75a", 'stroke-width="1.200"') +
+    t("M0 45C10 38 18 43 27 40s13 2 21 0V48H0z", HERBE) +
+    l("M0 40L14 27 25 7l11 16 12 10") +
+    `<path class="m-eclair" d="M39 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="${O}" stroke-width="1.400"/>`,
   fondu:
     FOND(ROC) +
     t("M0 0H20C15 5 25 9 20 14s6 8 1 13 6 8 0 13 3 5 1 8H0z", HERBE) +
@@ -315,8 +398,8 @@ export const ICONES = {
     FOND(PARCH) +
     t("M0 28C10 20 18 34 31 26l13 9c-6 10-27 13-44 13z", HERBE) +
     l("M3 45C12 42 24 43 34 41M2 39C10 36 16 38 22 38", 1.6, HERBE2) +
-    lys(9, 35, 0.74, O, 1) +
-    lys(29, 37, 0.62, NEIGE, 1) +
+    t("M0 40c8-3 13 2 20 0s9 1 12-1l-2 9H0z", "#a5824f", 'stroke-width="1.200"') +
+    fleur(8, 33, 3.6, NEIGE) +
     g(
       "m-peint",
       t("M44 2l3 3-14 17-6-6z", BOIS) +
@@ -325,33 +408,88 @@ export const ICONES = {
     ),
   town: FOND(CIEL) + SOL(35) + g("m-tombe", chateau(24, 45, 1.06)),
   place: FOND(CIEL) + SOL(34) + t("M2 44l3-8 6-4 6 3 3 9z", ROC) + g("m-tombe", chapelle(30, 43, 0.98)) + plus(11, 12),
-  terrain: porte(false),
+  terrain:
+    FOND("#c4402f") +
+    t("M24-1h26v50H24z", HERBE, 'stroke="none"') +
+    l("M24 0v48", 3) +
+    l("M6.500 18l11 12M17.500 18l-11 12", 7.5, E) +
+    l("M6.500 18l11 12M17.500 18l-11 12", 4.2, NEIGE) +
+    g("m-haut", fleche(36, 40, 31)),
+  coast:
+    FOND(EAU) +
+    t("M0 0H48V20C40 22 34 18 27 24 19 31 9 28 0 36z", "#7da35a") +
+    t("M27 24C34 18 40 22 48 20V29C41 31 36 27 30 32 21 40 10 37 0 45V36C9 28 19 31 27 24z", SABLE) +
+    g(
+      "m-pousse",
+      t(
+        "M24 3V17M18.500 12.500L24 18.500 29.500 12.500",
+        "none",
+        'stroke-width="3.600" stroke="' +
+          R +
+          '" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 24 11)"',
+      ),
+    ) +
+    l("M30 41q3-2.500 6 0t6 0", 1.8, EAU2),
+  harbour:
+    FOND(CIEL) +
+    t("M0 36q6-4 12 0t12 0 12 0 12 0V48H0z", EAU, 'stroke="none"') +
+    g("m-tombe", nef(29, 31, 1.12)) +
+    t("M0 30H17V36H14V44H10V36H6V44H2V36H0z", BOIS) +
+    maison(7, 30, 0.72) +
+    l("M20 42q3-2.500 6 0t6 0 6 0", 1.8, EAU2),
+  capital:
+    FOND(CIEL) +
+    SOL(37) +
+    chateau(24, 47, 0.92) +
+    g("m-tombe", t("M12 15L10 3l7 5 7-7 7 7 7-5-2 12z", O) + t("M12 15h24v3.500H12z", R)),
   region:
     FOND(PARCH) +
-    t("M0 0h20l-4 12-9 5-7 12zM48 22l-12 5-3 11 6 10h9z", HERBE, 'stroke="none"') +
-    l("M31 0c-5 9 5 14-2 22S13 34 16 48", 3, EAU) +
-    `<rect class="m-cadre" x="7" y="9" width="28" height="27" rx="1.500" fill="${O}" fill-opacity=".28" stroke="#a52f24" stroke-width="2.400" stroke-dasharray="4.500 3.500"/>` +
-    g("m-pousse", ecu(20, 21, 0.82)) +
+    t("M0 0h22l-4 12-9 5-9 12zM48 20l-12 7-3 11 6 10h9z", HERBE, 'stroke="none"') +
+    l("M34 0c-5 9 5 14-2 22S13 34 16 48", 3, EAU) +
     g(
-      "m-pointe",
-      l("M28 26l9 9M39 26l-9 9", 2.8, "#dfe1da") +
-        `<circle cx="39.500" cy="38" r="3.300" fill="none" stroke="#a52f24" stroke-width="2.600"/><circle cx="27.500" cy="38" r="3.300" fill="none" stroke="#a52f24" stroke-width="2.600"/>`,
+      "m-pousse",
+      l("M30 29L43 43", 8.4, E) +
+        l("M31 30L43 43", 5, "#b98350") +
+        `<circle cx="20" cy="19" r="14.500" fill="${CIEL}" stroke-width="5.600"/><circle cx="20" cy="19" r="14.500" fill="none" stroke="${PLAT[O]}" stroke-width="2.600"/>` +
+        t("M7.600 22.500Q20 18 32.400 22.500A13 13 0 017.600 22.500z", HERBE, 'stroke="none"') +
+        chateau(20, 29, 0.56),
     ),
   army:
     FOND(CIEL) +
-    SOL(30) +
-    l("M12 46L36 8M36 46L12 8", 2.6, "#7a4f2c") +
-    t("M36 4l4 8-7-2zM12 4l-4 8 7-2z", NEIGE) +
-    g("m-pousse", ecu(24, 28, 1.42)),
+    SOL(36) +
+    ["M6 40L40 5", "M42 40L8 5"].map((d) => l(d, 6.2, E) + l(d, 3.2, ACIER)).join("") +
+    l("M4.500 32l9 8.500M43.500 32l-9 8.500", 4, "#a8741c") +
+    g(
+      "m-pousse",
+      t("M24 11C20 6 24 1 31 2c5 0 8 3 8 8-4-3-8-3-11 1z", R) +
+        t("M13 21C13 12 18 9 24 9s11 3 11 12V34c0 6-6 9-11 9s-11-3-11-9z", ACIER) +
+        t("M24 9c6 0 11 3 11 12V34c0 6-6 9-11 9z", "#a9afae", 'stroke="none"') +
+        l("M13 21C13 12 18 9 24 9s11 3 11 12V34c0 6-6 9-11 9s-11-3-11-9z") +
+        l("M15.500 23h17", 4.2) +
+        l("M24 11v31", 2.6, O) +
+        l("M19 31v5M29 31v5", 1.7),
+    ),
   start: FOND(CIEL) + SOL(32) + chateau(14, 36, 0.62) + drapeau(31, 42, R, 30),
   invasion:
-    FOND("#d9b98a") + SOL(35, SABLE) + g("m-avance", t("M3 20h17v-7l13 12-13 12v-7H3z", R)) + drapeau(35, 42, E, 30),
+    FOND("#d9b98a") +
+    SOL(38, SABLE) +
+    g("m-avance", t("M2 21h12v-7l12 11-12 11v-7H2z", R)) +
+    drapeau(31, 21, E, 17) +
+    t("M28 22h17v3H28zM28 41h17v3H28z", BOIS) +
+    t("M30 25h13c0 5-4.500 6-4.500 8s4.500 3 4.500 8H30c0-5 4.500-6 4.500-8S30 30 30 25z", "#e9f1ec") +
+    t("M31 40.500c1-3 4-4 5.500-5 1.500 1 4.500 2 5.500 5z", O, 'stroke-width="1"'),
   mesure:
     FOND(PARCH) +
-    t("M0 0h12l-4 9-8 3zM48 34l-9 5 1 9h8z", HERBE, 'stroke="none"') +
-    l("M7 42C16 47 28 45 34 40S40 27 39 23", 3, R, 'class="m-file" stroke-dasharray="5 4"') +
-    g("m-loin", cheval(18, 21, 1.02)) +
-    drapeau(38, 21, BLEU, 15),
+    t("M0 0h14l-4 9-10 4zM48 37l-12 3-3 8h15z", HERBE, 'stroke="none"') +
+    l("M7 42C2 33 14 32 12 24S16 11 24 10", 3, R, 'class="m-file" stroke-dasharray="5 4"') +
+    `<circle cx="7" cy="42" r="3" fill="${R}"/>` +
+    g(
+      "m-loin",
+      t("M22 17h20v3.500H22zM22 40h20v3.500H22z", BOIS) +
+        t("M24 20.500h16c0 6-6 7.500-6 9.750S40 34 40 40H24c0-6 6-7.500 6-9.750S24 26.500 24 20.500z", "#e9f1ec") +
+        t("M27 24.500h10c-1 3-5 3.500-5 6-0-2.500-4-3-5-6zM25 40c1-4 5-5 7-6 2 1 6 2 7 6z", O, 'stroke-width="1"'),
+    ) +
+    drapeau(25, 14, R, 12),
   // ---- views : the same castle, from far to near
   far: FOND(CIEL) + pic(9, 27, 9, 13) + pic(39, 27, 10, 17) + SOL(27) + g("m-loin", chateau(24, 36, 0.42)),
   game: FOND(CIEL) + pic(41, 27, 11, 17) + SOL(29) + g("m-loin", chateau(22, 41, 0.86)),
@@ -387,19 +525,12 @@ export const ICONES = {
     g(
       "m-ronds",
       ...[
-        ["M4 27C2 12 16 3 29 6s18 13 14 24-17 14-26 12S5 37 4 27z", "#d8c48b"],
-        ["M11 26c-1-9 7-14 16-12s11 9 9 15-10 9-16 8-8-5-9-11z", "#bfa266"],
-        ["M18 25c0-5 4-7 9-6s5 5 4 8-5 4-8 4-5-2-5-6z", "#94734a"],
-      ].map((q) => t(q[0], q[1])),
+        ["M2 30C-1 14 9 3 21 7c5 2 6 5 11 4 9-1 15 8 14 18S38 45 25 43 4 42 2 30z", "#d9cf9a"],
+        ["M7 29C5 17 12 9 20 12c5 2 6 6 11 5 7-1 11 5 10 12s-7 11-16 9S9 38 7 29z", "#bdb468"],
+        ["M12 27c-1-7 3-12 8-10s4 7 3 11-3 7-6 6-4-3-5-7zM28 28c0-4 3-6 6-5s4 4 2 7-4 4-6 3-2-3-2-5z", "#a4834b"],
+      ].map((q) => t(q[0], q[1], 'stroke-width="1.700"')),
     ),
-  arbres:
-    FOND(CIEL) +
-    SOL(38) +
-    g(
-      "m-pousse",
-      feuillu(24, 45, 18) +
-        '<g fill="#cf4a35" stroke-width="1.200"><circle cx="15" cy="21" r="2.300"/><circle cx="26" cy="15" r="2.300"/><circle cx="33" cy="24" r="2.300"/><circle cx="23" cy="28" r="2.300"/></g>',
-    ),
+  arbres: FOND(CIEL) + SOL(38) + g("m-pousse r2", sapin(34, 44, 37)) + g("m-pousse", feuillu(16, 45, 14)),
   // ---- actions
   annule: g("m-recule", l("M13 17h16a11 11 0 010 22H18", 5) + t("M17 6v22L4 17z", E)),
   refait: g("m-avance", l("M35 17H19a11 11 0 000 22h11", 5) + t("M31 6v22l13-11z", E)),
@@ -432,7 +563,8 @@ export const ICONES = {
   chronique:
     t("M4 9c8-4 15-2 20 2 5-4 12-6 20-2v32c-8-4-15-2-20 2-5-4-12-6-20-2z", NEIGE) +
     l("M24 11v32", 1.6) +
-    lys(14, 19, 0.86, R, 1) +
+    t("M8 13.500q5-1.500 10 0v11q-5-1.500-10 0z", R, 'stroke-width="1.200"') +
+    l("M10.500 22.500L13 15l2.500 7.500M11.500 20h3", 1.5, "#ffe08a") +
     l("M9 31c4-1 7-1 10 1M9 36.500c4-1 7-1 10 1", 1.8, ROC2) +
     g(
       "m-ecrit",
@@ -457,6 +589,12 @@ export const ICONES = {
     l("M12 24h24", 3.6, O),
   roughen: FOND(PARCH) + g("m-monte", t("M-2 38l8-9 5 5 7-19 6 13 6-9 6 14 5-7 9 12V50H-2z", ROC)),
   plant: FOND(CIEL) + SOL(36) + g("m-pousse", feuillu(21, 44, 15)) + plus(39, 11),
+  change:
+    FOND(CIEL) +
+    SOL(37) +
+    g("m-pousse r2", feuillu(15, 45, 13)) +
+    g("m-pousse", sapin(35, 45, 32)) +
+    l("M10 11h16M21 6l6 5-6 5", 2.6),
   clear:
     FOND(CIEL) +
     SOL(34) +
@@ -479,21 +617,21 @@ export const ICONES = {
   open: porte(true),
   auto:
     FOND(HERBE) +
-    t("M0 6h48v12H0z", EAU) +
-    t("M0 29h48v4H0z", EAU) +
-    g("m-haut", l("M24 45V25", 5, O) + t("M16 28l8-8 8 8z", O)),
+    t("M-1 21L49 7V42L-1 28z", EAU) +
+    l("M20 24h7M30 34h8M36 17h8", 2, EAU2) +
+    g("m-haut", fleche(10, 40, 33)) +
+    croix(36, 25, 5.5),
   yes:
     FOND(HERBE) +
-    t("M0 13h48v22H0z", EAU) +
-    l("M4 20h7M15 29h6M35 20h8M31 30h6", 2, EAU2) +
-    g("m-haut", l("M24 46V18", 6, O) + t("M14 20L24 8l10 12z", O)),
+    t("M-1 13h50v20H-1z", EAU) +
+    l("M4 19h7M5 28h7M35 19h8M34 28h8", 2, EAU2) +
+    g("m-haut", fleche(24, 46, 39)),
   no:
     FOND(HERBE) +
-    t("M0 13h48v22H0z", EAU) +
-    g(
-      "m-tombe",
-      t("M13 6h22v36H13z", BOIS) + l("M13 13h22M13 20h22M13 27h22M13 34h22", 1.6) + l("M13 5v38M35 5v38", 3),
-    ),
+    t("M-1 9h50v19H-1z", EAU) +
+    l("M4 15h7M38 22h7M7 23h5M36 13h6", 2, EAU2) +
+    g("m-haut", fleche(24, 47, 14)) +
+    croix(24, 18.5, 6),
   // ---- dials
   radius:
     `<circle cx="24" cy="24" r="19" fill="#ead7a6" stroke-dasharray="5 4"/>` +
@@ -528,21 +666,25 @@ Object.assign(ICONES, {
     l("M27 0L22 13 29 24 23 35 27 48M29 24L48 19", 3.2, R),
   province:
     FOND(PARCH) +
-    t("M5 7L18 4 30 9 43 5V38L31 43 18 38 5 42z", HERBE) +
-    l("M18 4V38M30 9L31 43", 1.8, R, 'stroke-dasharray="4 3"') +
-    lys(24.5, 24, 1.1),
+    t("M5 8L17 4l14 6 12-5V38l-12 5-14-6-12 5z", "#d99b6f", 'stroke="none"') +
+    t("M5 8L17 4l3 15-6 9-9-2z", HERBE, 'stroke="none"') +
+    t("M20 19L17 4l14 6 12-5V22l-13 2z", "#e6c15b", 'stroke="none"') +
+    l("M5 26l9 2 6-9 10 5 13-2M17 4l3 15M14 28l3 9", 1.9, R, 'stroke-dasharray="4 3"') +
+    l("M5 8L17 4l14 6 12-5V38l-12 5-14-6-12 5z", 3.6) +
+    chateau(27, 37, 0.56),
   dress:
     FOND(CIEL) +
-    SOL(20) +
-    chateau(38, 21, 0.4) +
-    t("M0 26L21 19 48 27V48H0z", "#e3b64a") +
-    l("M4 48L20 21M14 48L24 21M25 48L28 21M37 48L33 22M47 44L38 24", 2, "#a8761f") +
+    SOL(24) +
+    t("M0 30Q24 22 48 28V48H0z", "#e3b64a") +
+    l("M2 48L14 28M14 48L21 27M27 48L29 27", 1.8, "#a8761f") +
     g(
       "m-pousse",
-      l("M13 45V29M8 45V32M18 45V32", 2, "#7a5a1c") +
-        t("M13 20q5 5 0 12-5-7 0-12zM8 24q4 4 0 10-4-6 0-10zM18 24q4 4 0 10-4-6 0-10z", O),
+      l("M10 47V22", 2.4, "#7a5a1c") +
+        t("M10 5q6 6 0 17-6-11 0-17zM5 16q6 3 5 12-7-3-5-12zM15 16q-6 3-5 12 7-3 5-12z", O),
     ) +
-    g("m-pousse r2", t("M27 45l3-9 7-3 7 5 2 7z", ROC) + l("M30 36l6 3 7-1M36 39l-1 6", 1.4)),
+    g("m-pousse r2", l("M26 47V27", 2.2, "#4b6a2c") + fleur(26, 19, 8.5, R)) +
+    t("M31 48l2-10 6-5 7 3 2 12z", ROC) +
+    l("M34 38l6 2 5-3M40 40l-1 8", 1.4),
   fields:
     FOND(CIEL) +
     SOL(16) +
@@ -553,14 +695,17 @@ Object.assign(ICONES, {
     g("m-pousse", l("M34 44V30", 2, "#7a5a1c") + t("M34 18q6 6 0 15-6-9 0-15z", O)),
   rocks:
     FOND(CIEL) +
-    SOL(35) +
+    SOL(33) +
     g(
       "m-tombe",
-      t("M9 41L13 21 26 12 38 20 42 41z", ROC) +
-        t("M26 12L38 20 42 41H28L31 25z", ROC2, 'stroke="none"') +
-        l("M13 21l11 6 7-2M24 27l-3 14M9 41L13 21 26 12 38 20 42 41z"),
+      t("M14 29L17 15 26 10 34 15 36 30z", ROC) +
+        t("M26 10l8 5 2 15H27l1-12z", ROC2, 'stroke="none"') +
+        l("M17 15l8 4 9-4M25 19l1 9M14 29L17 15l9-5 8 5 2 15z"),
     ) +
-    t("M2 45l3-7 7-1 4 8zM33 46l3-6 7 1 3 5z", ROC),
+    t("M2 45L4 32l9-5 10 5 2 13z", ROC) +
+    l("M4 32l8 3 11-3M12 35v9", 1.6) +
+    t("M22 46l3-11 9-5 10 5 2 11z", ROC2) +
+    l("M25 35l9 3 10-3M34 38l-1 8", 1.6),
   flowers:
     FOND(CIEL) +
     SOL(36) +
@@ -568,9 +713,9 @@ Object.assign(ICONES, {
       "m-pousse",
       l("M24 45V22M12 45V31M37 45V29", 2.2, "#4b6a2c") +
         t("M24 38q-8-1-8-8 7 1 8 8zM24 34q7-1 8-7-7 0-8 7z", ARBRE) +
-        lys(24, 14, 1.35, R, 1.2) +
-        lys(11, 27, 0.8, NEIGE, 1.2) +
-        lys(38, 25, 0.86, O, 1.2),
+        fleur(24, 15, 10, R) +
+        fleur(11, 28, 6.5, NEIGE) +
+        fleur(38, 26, 7, O),
     ),
   water:
     FOND(HERBE) +
@@ -594,13 +739,23 @@ Object.assign(ICONES, {
     t("M6 40c3-6 8-5 10-3 3-5 9-4 11 0 4-4 9-3 11 1 3-1 5 1 5 4-6 6-31 7-37-2z", "#f4f1e6"),
   ford:
     FOND(HERBE) +
-    t("M0 14h48v20H0z", EAU) +
-    t("M17 8h14l3 32H14z", SABLE) +
-    g("m-haut", t("M24 14l6 7h-4v11h-4V21h-4z", O)),
+    t("M-1 11h50v26H-1z", EAU) +
+    l("M3 17h6M39 19h7M4 31h7M37 32h7", 2, EAU2) +
+    g(
+      "m-tombe",
+      ...[
+        [24, 42, 7],
+        [21, 33.5, 6.5],
+        [27, 25.5, 6.2],
+        [21, 17.5, 5.8],
+        [26, 8.5, 5.4],
+      ].map(([x, y, r]) => `<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${(r * 0.56).toFixed(1)}" fill="${SABLE}"/>`),
+    ),
   dry:
     FOND(SABLE) +
-    l("M8 14l9 6-3 9 9 5M22 10l-5 10M23 34l11-6-2-10 9-6M34 28l8 8M14 29l-9 7", 2) +
-    g("m-efface", l("M12 40L38 10", 4, R)),
+    l("M3 9l9 6-4 9M45 12l-10 3M46 34l-9 3 1 9M3 35l8 3-2 9", 1.7, "#8b6236") +
+    goutte(24, 26, 1.35) +
+    g("m-efface", l("M9 41L39 8", 7, E) + l("M9 41L39 8", 4, "#d8462f")),
   beach: profil("M0 16C12 17 20 28 48 40", SABLE) + t("M22 27H48V40z", EAU) + l("M26 31q3-3 6 0t6 0 6 0", 1.8, EAU2),
   cliff: profil("M0 12H18L22 40H48", ROC) + t("M20 27H48V40H22z", EAU) + l("M26 32q3-3 6 0t6 0 6 0", 1.8, EAU2),
   marsh:
@@ -619,13 +774,15 @@ Object.assign(ICONES, {
     FOND(PARCH) +
     t("M-2 50V30l7-3 3-9 8 2 4-12 7 5 3 9 8 1 4 9 8 3v15z", ROC) +
     g("m-monte", l("M9 34l5 5 1 9M20 16l3 9-3 7 4 6M31 24l-2 8 6 6-1 8M40 34l-2 6", 1.8)),
-  edge: FOND(PARCH) + t("M4 42V14h13C27 14 27 42 44 42z", HERBE) + l("M17 8v36", 2, R, 'stroke-dasharray="3 3"'),
+  edge:
+    FOND(PARCH) +
+    `<circle cx="24" cy="24" r="20" fill="#728a37" fill-opacity=".22" stroke-width="1.400" stroke-dasharray="2 3.500"/><circle cx="24" cy="24" r="14.500" fill="#728a37" fill-opacity=".4" stroke="none"/><circle cx="24" cy="24" r="9" fill="#5f7d2c" stroke="none"/>`,
   naturel:
     FOND(CIEL) +
-    SOL(38) +
-    g("m-pousse r2", sapin(37, 42, 34)) +
-    g("m-pousse", feuillu(16, 45, 15)) +
-    t("M22 46a5 5 0 013-8 6 6 0 0111 0 5 5 0 012 8z", ARBRE),
+    t("M-1 49V41C13 40 18 15 29 15S40 31 49 34V49z", HERBE) +
+    g("m-pousse r2", sapin(25, 20, 17) + sapin(35, 25, 18)) +
+    g("m-pousse", feuillu(10, 46, 10) + feuillu(29, 46, 9)) +
+    t("M37 46a4 4 0 012.500-6.500 4.500 4.500 0 017 0A4 4 0 0149 46z", ARBRE),
   montagnes: FOND(CIEL) + SOL(42) + g("m-monte", pic(24, 46, 20, 38)),
   falaises:
     FOND(CIEL) +
@@ -640,6 +797,46 @@ Object.assign(ICONES, {
     t("M12 9h24v15c0 9-6 13-12 16-6-3-12-7-12-16z", "none", 'stroke-dasharray="3 3.500"') +
     l("M18 17l12 12M30 17L18 29", 2.6, R),
 });
+/* what a map needs whatever its people */ Object.assign(ICONES, {
+  people:
+    FOND(PARCH) +
+    g("m-pousse r2", buste(12, 30, 0.92, "#6f9150") + buste(36, 30, 0.92, BLEU)) +
+    g(
+      "m-pousse",
+      buste(24, 37, 1.12, R) + t("M17.500 24.500l-1-7 4.500 3 3-5 3 5 4.500-3-1 7z", O, 'stroke-width="1.400"'),
+    ),
+  climate:
+    FOND(CIEL) +
+    g(
+      "m-loin",
+      `<circle cx="15" cy="16" r="7.500" fill="${O}"/>` +
+        l("M15 3.500v2M3 16h1.500M6.500 7l1.500 1.500M23.500 7L22 8.500M6.500 25L8 23.500", 2.2, "#c98f22"),
+    ) +
+    t("M15 34a7 7 0 011-13.800A10 10 0 0134.500 19 7.800 7.800 0 0137 34z", NEIGE) +
+    g(
+      "m-descend",
+      l(
+        "M18 39v5M15.800 40.200l4.400 2.600M20.200 40.200l-4.400 2.600M34 39v5M31.800 40.200l4.400 2.600M36.200 40.200l-4.400 2.600",
+        1.7,
+        "#4d7fa3",
+      ) + l("M26 38l-2 7", 2.2, "#34688f"),
+    ),
+  fort:
+    FOND(CIEL) +
+    SOL(36) +
+    t("M12 44V22h24v22z", MUR) +
+    t("M26 22h10v22H26z", OMBRE, 'stroke="none"') +
+    t("M9 23v-9h5v4h4.500v-4h5v4H28v-4h5v4h1v-4h5v9z", MUR) +
+    l("M12 23v21h24V23") +
+    t("M20.500 44v-7a3.500 3.500 0 017 0v7z", E) +
+    drapeau(24, 15, R, 13),
+});
+ICONES.plainroad =
+  FOND(CIEL) +
+  SOL(16) +
+  chateau(24, 17, 0.44) +
+  t("M20.500 17h7L36 49H12z", SABLE) +
+  l("M24 20v4M24 28v6M24 38v8", 2.4, "#8b6236", 'class="m-roule"');
 ICONES.turn = ICONES.yaw;
 ICONES.grow = ICONES.scale;
 let n = 0;
@@ -659,6 +856,29 @@ export function icone(k, cls = "") {
 // ================================================================ the common signs : what every editor has is drawn the way every editor draws it, in one thin line
 const TRAITS = {
   sortir: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7",
+  revient:
+    "M8.500 9.500C10 7.500 12 6.500 14.300 6.500c3.200 0 5.700 2 7.200 5-1.500 3-4 5-7.200 5-2.300 0-4.300-1-5.800-3M14.300 9.300a2.200 2.200 0 110 4.400 2.200 2.200 0 010-4.400zM6.500 8L2.500 11.500l4 3.500M2.500 11.500h5",
+  heart:
+    "M12 20C5 15 3.500 11.500 3.500 8.800A4.300 4.300 0 0112 7.300a4.300 4.300 0 018.500 1.500C20.500 11.500 19 15 12 20z",
+  clock: "M12 3.500a8.500 8.500 0 110 17 8.500 8.500 0 010-17zM12 7.500V12l3.200 2",
+  pin: "M12 21c-4.500-5-6.500-8.300-6.500-11.200a6.500 6.500 0 0113 0C18.500 12.700 16.500 16 12 21zM12 7.500a2.300 2.300 0 110 4.600 2.300 2.300 0 010-4.600z",
+  shelf: "M4 4.500h6v6H4zM14 4.500h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  dropper:
+    "M13.500 6.500l4 4M15 5l1.300-1.300a2.300 2.300 0 013.300 0l.7.7a2.300 2.300 0 010 3.300L19 9l1 1-2 2-6-6 2-2zM12.500 8L5 15.500 4 20l4.500-1L16 11.500",
+  flame:
+    "M12 3c.5 3.500 5 5.500 5 10.500a5 5 0 01-10 0c0-2 .9-3.300 2-4.500.2 1.500.8 2.300 1.700 2.700C10.300 8.500 10.500 5.500 12 3z",
+  crown: "M4 18.500h16M4.500 15.500L3.500 7l4.700 3.700L12 5l3.800 5.700L20.500 7l-1 8.500z",
+  back: "M14.500 6l-6 6 6 6",
+  close: "M6.500 6.500l11 11M17.500 6.500l-11 11",
+  copy: "M8.500 8.500H20V20H8.500zM15.500 8.500V4H4v11.500h4.500",
+  swap: "M4 8.500h14.500M15 5l3.500 3.500L15 12M20 15.500H5.500M9 12l-3.500 3.500L9 19",
+  same: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  lock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 017 0v3M12 14.500v2",
+  unlock: "M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 016.700-1.400M12 14.500v2",
+  group: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M8.500 8.500h7v7h-7z",
+  tilt: "M12 3.500a8.500 8.500 0 110 17 8.500 8.500 0 010-17zM3.500 12c2.500 3.500 14.500 3.500 17 0M12 3.500c-3.500 2.500-3.500 14.500 0 17",
+  fall: "M12 4v12M7 11.500l5 5 5-5M4.500 20h15",
+  more: "M12 5v14M5 12h14",
   annule: "M8 5L4 9l4 4M4.500 9H14a5.500 5.500 0 010 11h-3",
   refait: "M16 5l4 4-4 4M19.500 9H10a5.500 5.500 0 000 11h3",
   calques: "M12 3.500l9 5-9 5-9-5zM3.500 12.500l8.500 4.700 8.500-4.700M3.500 16.500l8.500 4.700 8.500-4.700",
@@ -699,6 +919,7 @@ const CIRE = {
   miel: ["#f3cb74", "#c78e37", "#83541a", "#4a2a0c"],
 };
 const GLYPHE = {
+  savoir: "M24 14.500v1M20.500 21.500H24.500V32M19.500 33h10",
   plume: "M32 13C22 14 17 21 17.500 29.500M32 13C32 22 27 28 17.500 29.500M27 18.500L15 35M15 35l5-1",
   menace: "M15 14l15.500 15.500M33 14L17.500 29.500M27 33l6.500-6.500M21 33l-6.500-6.500M31 31l3 3M17 31l-3 3",
   clef: "M24 12.500a5 5 0 110 10 5 5 0 010-10zM24 22.500V35.500M24 30h5M24 35h6.500",
@@ -719,7 +940,8 @@ const GLYPHE = {
   glisse: "M20.500 18l-5.500 6 5.500 6M27.500 18l5.500 6-5.500 6",
   toi: "M15 33L31 14c2 4 0 9-3 11l-7 3M18 29l6-3",
   ia: "M18 18.500h12c0 6-2.500 8.500-5 9.500v4h3.500v3h-9v-3H23v-4c-2.500-1-5-3.500-5-9.500zM24 15v-3.500M18.500 15l-2-2.500M29.500 15l2-2.500",
-  lys: "M24 12c4 5 3 9 1.500 14h-3C21 21 20 17 24 12zM26.500 26c0-6 7-7 7.500-3 0 2-2 3-3 2M21.500 26c0-6-7-7-7.500-3 0 2 2 3 3 2M19 27.500h10M24 28v7",
+  loupe: "M22 14.500a7 7 0 110 14 7 7 0 010-14zM27 26.500L33.500 33",
+  carte: "M14.500 17l6-2.500 7 3 6-2.500v16l-6 2.500-7-3-6 2.500zM20.500 14.500v16M27.500 17.500v16",
 };
 const blob = (n, r = 21, a = 1.7) => {
   const N = 11,
@@ -751,7 +973,7 @@ const blob = (n, r = 21, a = 1.7) => {
 export function sceau(k, c = "rouge", cls = "") {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"),
     w = CIRE[c],
-    d = GLYPHE[k] || GLYPHE.lys,
+    d = GLYPHE[k] || GLYPHE.valide,
     q = (x, y, col, a = "", e = 2.5) =>
       `<path d="${d}" transform="translate(${x} ${y})" stroke="${col}" stroke-width="${e}" ${a}/>`;
   s.setAttribute("viewBox", "0 0 48 48");

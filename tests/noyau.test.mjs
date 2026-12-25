@@ -130,6 +130,16 @@ const ops = [
     radius: 3,
   },
   { op: "forest", mode: "clear", points: [[45, 25]], radius: 2 },
+  {
+    op: "forest",
+    mode: "change",
+    species: "mountain",
+    points: [
+      [50, 28],
+      [48, 27],
+    ],
+    radius: 3,
+  },
   { op: "ground", texture: "snow", points: [[60, 50]], radius: 4 },
   { op: "terrain", mode: "block", points: [[60, 50]], radius: 3 },
   {
@@ -181,6 +191,71 @@ ops.forEach((o, i) => {
   t(o.op + " " + (o.mode || ""), () => c.applique(o));
   e.push(empreinte());
 });
+{
+  const d = new Carte(sc, b),
+    P = [
+      [50, 28],
+      [48, 27],
+    ],
+    F = { op: "forest", radius: 3, points: P, exact: true },
+    vus = (k) =>
+      k.arb.filter(
+        (a) =>
+          !a.mort && !/^(shrubs|grass)_/.test(k.essences[a.e]) && P.some((p) => Math.hypot(a.x - p[0], a.z - p[1]) < 3),
+      ),
+    ou = (L) => JSON.stringify(L.map((a) => [a.x, a.z]).sort((p, q) => p[0] - q[0] || p[1] - q[1]));
+  d.applique({ ...F, id: "c1", mode: "plant", species: "lowland" });
+  const a = vus(d),
+    n = d.arb.length;
+  d.applique({ ...F, id: "c2", mode: "change", species: "mountain" });
+  const z = vus(d);
+  ok(a.length > 10 && ou(a) === ou(z), "the trees changed keep their place");
+  ok(
+    z.every((q) => /mtn|small_03/.test(d.essences[q.e])),
+    "and are all of the new kind",
+  );
+  const m = d.arb.length;
+  d.applique({ ...F, id: "c3", mode: "change", species: "mountain" });
+  ok(d.arb.length === m, "asked twice, nothing more happens");
+  console.log("trees changed", a.length);
+}
+{
+  let fait = 0;
+  for (const q of new Carte(sc, b).eau) {
+    const n = q.x.length,
+      m = q.y[0] >= q.y[n - 1] ? [6, 0] : [n - 7, n - 1];
+    if (n < 20) continue;
+    const [i, j] = m,
+      dx = q.x[j] - q.x[i],
+      dz = q.z[j] - q.z[i],
+      P = [
+        [q.x[i], q.z[i]],
+        [q.x[j] + dx * 0.3 - dz * 0.8, q.z[j] + dz * 0.3 + dx * 0.8],
+      ],
+      larg = (s) => {
+        const d = new Carte(sc, b);
+        d.applique({
+          op: "bend",
+          target: q.id,
+          points: P,
+          end: "source",
+          join: true,
+          id: "s1",
+          ...(s ? { spring: true } : {}),
+        });
+        const z = d.eau.find((o) => o.id === q.id);
+        return Math.min(z.demi[0], z.demi.at(-1));
+      };
+    try {
+      const s = larg(true),
+        u = larg(false);
+      fait++;
+      ok(s < u * 0.5, "a new source is a narrow spring: " + s.toFixed(2) + " against " + u.toFixed(2));
+    } catch {}
+  }
+  console.log("springs", fait);
+  ok(fait > 0, "at least one source was moved");
+}
 const v = [...c.inst.values()].find((i) => i.ville === "Testville");
 t("move town", () => c.applique({ id: "tm", op: "move", target: v.id, x: 52, z: 12, turn: 30 }));
 e.push(empreinte());

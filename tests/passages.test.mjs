@@ -286,6 +286,20 @@ for (const w of [0.8, 1, 1.6, 2.4]) {
         ],
       ]),
   );
+  const va = (d, r) => [28 + r * Math.cos((d * Math.PI) / 180), 14 + r * Math.sin((d * Math.PI) / 180)],
+    faux = [],
+    tus = [];
+  for (let a = 0; a < 180; a += 20)
+    for (const e of [60, 90, 120]) {
+      const route = [va(a, -8), va(a, 8)];
+      if (noeuds([route, [va(a, 0), va(a + e, 8)]])) faux.push([a, e]);
+      if (!noeuds([route, [va(a + e, -8), va(a + e, 8)]])) tus.push([a, e]);
+    }
+  ok(
+    "whatever the way they turn",
+    !faux.length && !tus.length,
+    `${faux.length} forks said, ${tus.length} crossings missed ${JSON.stringify([faux, tus]).slice(0, 200)}`,
+  );
 }
 // what the map keeps of the march ground is what a full reading gives, after every gesture, taken back and done again
 {

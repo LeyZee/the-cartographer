@@ -70,36 +70,75 @@ try {
       ev(
         `(()=>{const b=[...document.querySelectorAll("button")].find(b=>b.innerText.includes(${JSON.stringify(t)})||b.getAttribute("aria-label")===${JSON.stringify(t)});if(!b)return 0;b.click();return 1})()`,
       );
+  const cherche = async (t) => {
+      await ev(
+        `(()=>{const i=document.querySelector(".etagere .cherche");i.value=${JSON.stringify(t)};i.dispatchEvent(new Event("input"))})()`,
+      );
+      await attend(150);
+      return JSON.parse(
+        await ev(
+          `JSON.stringify([...document.querySelectorAll(".etal .objet")].map(e=>[e.dataset.m,e.querySelector(".prise").getAttribute("aria-label")]))`,
+        ),
+      );
+    },
+    prend = (m) =>
+      ev(
+        `(()=>{const e=[...document.querySelectorAll(".etal .objet")].find(e=>e.dataset.m===${JSON.stringify(m)});if(!e)return 0;e.querySelector(".prise").click();return 1})()`,
+      ),
+    dernier = () => ev(`JSON.stringify([...${C}.T.carte.inst.values()].at(-1))`).then(JSON.parse),
+    images = () =>
+      voit(`[...document.querySelectorAll(".etal img")].slice(0,12).every(i=>i.complete&&i.naturalWidth)`, 600);
   (await bouton("Place an object")) || (await bouton("Objects"));
-  ok(
-    "the tool offers more",
-    await voit(`[...document.querySelectorAll("button")].some(b=>b.innerText.includes("More from the game"))`, 50),
-  );
-  await bouton("More from the game");
-  ok("the shelf opens", await voit(`document.querySelectorAll("#boite .biblio.grande img").length>10`));
-  await voit(
-    `[...document.querySelectorAll("#boite .biblio.grande img")].slice(0,12).every(i=>i.complete&&i.naturalWidth)`,
-    600,
-  );
+  ok("the shelf opens on its kinds", await voit(`document.querySelectorAll(".etal .porte").length>=12`, 100));
+  await images();
   if (IM) await photo(join(IM, "library-1.png"));
-  await ev(
-    `(()=>{const i=document.querySelector("#boite .rayon input");i.value="ruined shack";i.dispatchEvent(new Event("input"))})()`,
-  );
   ok(
-    "a search looks everywhere",
-    await voit(`(()=>{const n=document.querySelectorAll("#boite .biblio.grande img").length;return n>2&&n<30})()`, 40),
-  );
-  await voit(`[...document.querySelectorAll("#boite .biblio.grande img")].every(i=>i.complete&&i.naturalWidth)`, 300);
-  if (IM) await photo(join(IM, "library-2.png"));
-  await ev(`globalThis.ancienne=1`);
-  ok("one is chosen", await bouton("Ruined shack 5"));
-  ok(
-    "the map opens again with it",
-    await voit(
-      `!globalThis.ancienne&&document.documentElement.dataset.pret==="1"&&!!${C}.T.carte.sc.modeles[${JSON.stringify(RUINE)}]`,
+    "nothing overflows its door",
+    await ev(
+      `[...document.querySelectorAll(".porte")].every(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)`,
     ),
   );
-  await attend(800);
+  {
+    const a = await cherche("wheet feild");
+    ok(
+      "a misspelt search finds",
+      a.some((q) => /Wheat field/.test(q[1])),
+      a
+        .slice(0, 3)
+        .map((q) => q[1])
+        .join(", "),
+    );
+    ok(
+      "a French one too",
+      (await cherche("cimeti\u00e8re")).some((q) => /grave|cairn|crypt/.test(q[0])),
+    );
+    ok(
+      "nothing is said plainly",
+      (await cherche("zzzzqq")).length === 0 && (await ev(`!!document.querySelector(".etal .vide")`)),
+    );
+  }
+  const l1 = await cherche("ruined cottage 5");
+  ok(
+    "a search looks everywhere",
+    l1.some((q) => q[0] === RUINE),
+    l1.length,
+  );
+  await images();
+  if (IM) await photo(join(IM, "library-2.png"));
+  await ev(`globalThis.ancienne=1;${C}.but.l`);
+  ok("one is chosen", await prend(RUINE));
+  ok(
+    "it comes into the hand",
+    await voit(`${C}.val.place.model===${JSON.stringify(RUINE)}&&!!${C}.T.carte.sc.modeles[${JSON.stringify(RUINE)}]`),
+  );
+  ok("without opening the map again", await ev("globalThis.ancienne===1"));
+  await attend(300);
+  ok(
+    "a heart keeps it",
+    await ev(
+      `(()=>{const e=[...document.querySelectorAll(".etal .objet")].find(e=>e.dataset.m===${JSON.stringify(RUINE)});e.querySelector(".aime").click();return JSON.parse(localStorage.getItem("cartographer-favourites"))[0]===${JSON.stringify(RUINE)}})()`,
+    ),
+  );
   const s1 = await scene();
   ok(
     "the map holds it",
@@ -131,7 +170,117 @@ try {
   );
   await attend(700);
   if (IM) await photo(join(IM, "library-3.png"));
+  ok(
+    "it is among the recent ones",
+    await ev(`JSON.parse(localStorage.getItem("cartographer-recent"))[0]===${JSON.stringify(RUINE)}`),
+  );
+  // selected, then held by its handles : each pull is one gesture, and one step back
+  await touche("Escape");
+  await ev(`${C}.choisitOutil(${C}.OUTILS.find(o=>o.id==="look"));1`);
+  {
+    const i = await dernier();
+    await ev(`Object.assign(${C}.but,{x:${i.p[0]},z:${i.p[2]},l:12});1`);
+    await attend(1500);
+    const p = await ev(
+      `(()=>{const C=${C},i=[...C.T.carte.inst.values()].at(-1),r=document.querySelector("#toile").getBoundingClientRect(),p=C.R.projette(C.V.cam,i.p[0],C.T.carte.yDe(i)+C.T.carte.hauteurObjet(i)*.4,i.p[2]);return [r.left+p[0]*r.width,r.top+p[1]*r.height]})()`,
+    );
+    await clic(...p);
+    ok("a click selects it, its handles come", await voit(`!!document.querySelector("#poignees.on .lift.on")`, 30));
+  }
+  const tire = async (sel, dx, dy) => {
+    const n = await ev(`${C}.T.carte.passe.length`),
+      p = await ev(
+        `(()=>{const e=document.querySelector("#poignees ${sel} .prise"),r=e.getBoundingClientRect();if(e.tagName==="path"){const q=e.getPointAtLength(e.getTotalLength()*.75),s=document.querySelector("#poignees").getBoundingClientRect();return [s.left+q.x,s.top+q.y]}return [r.left+r.width/2,r.top+r.height/2]})()`,
+      );
+    await N.glisse([p, [p[0] + dx, p[1] + dy]]);
+    await attend(400);
+    return [(await dernier()).t, (await ev(`${C}.T.carte.passe.length`)) - n];
+  };
+  {
+    let [t, n] = await tire(".lift", 0, -60);
+    ok("the arrow raises it, in one gesture", t.lift > 0.3 && n === 1, t.lift);
+    [t, n] = await tire(".yaw", 40, 0);
+    ok("the ring turns it", Math.abs(t.rot[1]) > 5 && n === 1 && t.lift > 0.3, t.rot.join(" "));
+    [t, n] = await tire(".size", 25, 12);
+    ok("the knob makes it larger", t.size[0] > 1.1 && n === 1, t.size[0]);
+    if (IM) await photo(join(IM, "library-4.png"));
+    await bouton("Every angle, every side");
+    await attend(300);
+    [t, n] = await tire(".roll", 30, 0);
+    ok("a ring tips it to one side", Math.abs(t.rot[2]) > 5 && t.rot[0] === 0 && n === 1, t.rot.join(" "));
+    [t, n] = await tire(".pitch", 0, 30);
+    ok("another tips it over", Math.abs(t.rot[0]) > 5 && n === 1, t.rot.join(" "));
+    await ev(`${C}.T.annule?.();1`);
+  }
+  {
+    await bouton("Put it down");
+    await attend(300);
+    const t = (await dernier()).t;
+    ok("put down: on the ground, straight", t.lift === 0 && t.rot[0] === 0 && t.rot[2] === 0);
+    await bouton("Lock");
+    await attend(200);
+    ok("locked, the handles leave", !(await ev(`!!document.querySelector("#poignees.on")`)));
+    await touche("Delete");
+    await attend(200);
+    ok("and it is not removed", (await dernier()).t?.lock === true);
+    await bouton("Unlock");
+    await attend(200);
+    await bouton("Copy");
+    await attend(300);
+    ok("copied", await ev(`${C}.T.carte.inst.size===${n0}+2`));
+  }
   ok("no error in the page", !N.erreurs.length, N.erreurs.join(" / "));
+  // all of a kind, then another in their place
+  {
+    const de = (m) => ev(`[...${C}.T.carte.inst.values()].filter(i=>i.m===${JSON.stringify(m)}).length`),
+      n0 = await de(RUINE);
+    await bouton("Select all like it");
+    await attend(300);
+    ok("all of a kind are selected", n0 > 1 && (await ev(`${C}.R.choisi.size`)) === n0, n0);
+    if (IM) await photo(join(IM, "library-5.png"));
+    await bouton("Replace them all");
+    await attend(400);
+    ok(
+      "the shelf says what it waits for",
+      /takes the place of these \d+ objects/.test(await ev(`document.querySelector("#reglages").innerText`)),
+    );
+    if (IM) {
+      await images();
+      await photo(join(IM, "library-6.png"));
+    }
+    const l = await cherche("stone house 3"),
+      P = l[0][0];
+    await prend(P);
+    ok(
+      "the other stands in their place",
+      (await voit(`[...${C}.T.carte.inst.values()].filter(i=>i.m===${JSON.stringify(P)}).length>=${n0}`, 200)) &&
+        (await de(RUINE)) === 0,
+    );
+    await attend(500);
+    ok(
+      "still in the hand of the Select tool",
+      (await ev(`document.querySelector(".o[aria-pressed=true]").getAttribute("aria-label")`).then((t) =>
+        /select/i.test(t),
+      )) && (await ev(`${C}.R.choisi.size`)) === n0,
+    );
+    if (IM) await photo(join(IM, "library-7.png"));
+    ok(
+      "told in words",
+      await ev(`document.querySelector("#dit").textContent`).then((t) => /objects are now: Stone house 3/.test(t)),
+      await ev(`document.querySelector("#dit").textContent`),
+    );
+    await ev(`${C}.T.annule()`);
+    await attend(300);
+    ok("one step back", (await de(RUINE)) === n0 && (await de(P)) === 0);
+    await bouton("Replace them all");
+    await touche("Escape");
+    await attend(200);
+    ok(
+      "Escape keeps the old",
+      (await de(RUINE)) === n0 && !/takes the place of/.test(await ev(`document.querySelector("#reglages").innerText`)),
+    );
+  }
+
   // the AI, in one go
   const m = spawn(process.execPath, [join(ICI, "mcp.mjs")], { env, stdio: ["pipe", "pipe", "inherit"] }),
     att = new Map();
@@ -156,16 +305,49 @@ try {
     tx = (r) => r.content.map((c) => c.text || "").join("\n");
   await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
   let r = await outil("list_library", { whole_game: true });
-  ok("the AI sees the families", /Bretonnia \(\d+\)/.test(tx(r)), tx(r).slice(0, 90));
-  r = await outil("list_library", { whole_game: true, search: "tower", family: "Bretonnia" });
+  ok("the AI sees the kinds", /wall \(Towers and walls, \d+\)/.test(tx(r)), tx(r).slice(0, 90));
+  r = await outil("list_library", { whole_game: true, search: "tower wall", people: "Bretonnia", limit: 200 });
   ok("and searches them", tx(r).includes(TOUR));
   r = await outil("see_objects", { models: [TOUR] });
   ok(
     "and looks at one",
     r.content.some((c) => c.type === "image"),
   );
+  {
+    const q = await outil("replace_objects", {
+      like: RUINE,
+      model: "rigidmodels/campaign/generic_props/shacks/gen_shack_wood_02.rigid_model_v2",
+      picture: false,
+    });
+    ok("and replaces all of a kind", !q.isError, tx(q));
+  }
   r = await outil("place_object", { model: TOUR, at: [60, 50], picture: false });
   ok("and places it, brought by itself", !r.isError && /done/.test(tx(r)), tx(r).slice(0, 140));
+  {
+    r = await outil("place_object", {
+      model: TOUR,
+      at: [64, 50],
+      facing: 40,
+      pitch: 10,
+      stretch: [1, 2, 1],
+      height: 1.5,
+      picture: false,
+    });
+    const v = await outil("inspect", { at: [64, 50], radius: 3 }),
+      id = tx(v).match(/^(\S+)  .*raised 1\.5/m)?.[1];
+    ok("the AI raises and stretches", !!id, tx(v).split("\n").slice(1, 4).join(" / "));
+    r = await outil("move_object", { id, facing: 90, raise: 0.5, picture: false });
+    const o = await (await fetch(U + "/api/carte/example/objet?id=" + id)).json();
+    ok(
+      "and turns without losing the rest",
+      o.rot?.join() === "10,90,0" && o.lift === 2 && o.size[1] === 2,
+      JSON.stringify(o),
+    );
+    r = await outil("copy_objects", { ids: [id], by: [4, 2], picture: false });
+    ok("and copies", !r.isError, tx(r).slice(0, 100));
+    r = await outil("move_object", { ids: [id, id], pitch: 4, picture: false });
+    ok("and is told what several cannot do", r.isError);
+  }
   r = await outil("place_object", { model: MONT, at: [30, 20], picture: false });
   ok("a mountain is a mountain", !r.isError && (await scene()).modeles[MONT]?.sorte === "mont", tx(r).slice(0, 140));
   r = await outil("place_object", {
@@ -176,8 +358,8 @@ try {
   ok("nothing else gets in", /no such object/.test(tx(r)), tx(r).slice(0, 80));
   m.stdin.end();
   ok(
-    "all three are in the files of the map",
-    Object.values((await scene()).modeles).filter((q) => q.plus).length === 3,
+    "all of them are in the files of the map",
+    Object.values((await scene()).modeles).filter((q) => q.plus).length === 5,
   );
 } catch (e) {
   rates++;

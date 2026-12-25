@@ -66,6 +66,53 @@ export async function chargeBase(nom, dit = () => {}) {
   }
   return b;
 }
+/** objects joined the map since it was opened : only what was written after the rest is fetched. Gives false when the files do not follow on */
+export async function completeBase(nom, b) {
+  const u = (f) => `/cartes/${nom}/base/${f}`,
+    sc = await (await fetch(u("scene.json"), { cache: "no-store" })).json(),
+    n0 = b.sc.matieres.length;
+  if (sc.matieres.length < n0 || sc.couches < b.sc.couches) return false;
+  for (const n in sc.arbres) b.sc.arbres[n] ||= sc.arbres[n];
+  if (sc.bois) b.sc.bois = sc.bois;
+  if (Object.keys(sc.modeles).every((m) => b.sc.modeles[m])) return true;
+  const suite = await Promise.all(
+    [
+      ["sommets", 1],
+      ["indices", 4],
+      ["textures", 1],
+      ["teintes", 1],
+    ].map(async ([k, t]) => {
+      if (!b[k]) return null;
+      const r = await fetch(u(k + ".bin"), { headers: { range: `bytes=${b[k].length * t}-` }, cache: "no-store" });
+      if (r.status === 416) return null;
+      if (r.status !== 206) throw Error("The new object could not be read");
+      const a = new b[k].constructor(await r.arrayBuffer()),
+        z = new b[k].constructor(b[k].length + a.length);
+      z.set(b[k]);
+      z.set(a, b[k].length);
+      return [k, z];
+    }),
+  );
+  if (sc.roches !== b.sc.roches && sc.roches)
+    b.roches = await Promise.all(
+      Array.from({ length: sc.roches * 2 }, async (_, i) =>
+        createImageBitmap(await (await fetch(u(`roche-${i >> 1}-${"cn"[i & 1]}.png`), { cache: "no-store" })).blob(), {
+          colorSpaceConversion: "none",
+          premultiplyAlpha: "none",
+        }),
+      ),
+    ).catch(() => b.roches);
+  for (const q of suite) if (q) b[q[0]] = q[1];
+  b.sc.matieres.forEach((m, i) => {
+    if (sc.matieres[i].roche == null) delete m.roche;
+    else m.roche = sc.matieres[i].roche;
+  });
+  b.sc.matieres.push(...sc.matieres.slice(n0));
+  b.sc.couches = sc.couches;
+  b.sc.roches = sc.roches;
+  for (const m in sc.modeles) b.sc.modeles[m] ||= sc.modeles[m];
+  return true;
+}
 export class Table {
   constructor(nom, b) {
     this.nom = nom;
@@ -94,7 +141,11 @@ export class Table {
     };
   }
   async rejoint() {
-    const j = await fetch(`/api/carte/${this.nom}/journal`).then((r) => r.json());
+    const lit = (n = 3) =>
+        fetch(`/api/carte/${this.nom}/journal`)
+          .then((r) => r.json())
+          .catch((e) => (n > 0 ? new Promise((r) => setTimeout(r, 300)).then(() => lit(n - 1)) : Promise.reject(e))),
+      j = await lit();
     for (const op of j.ops) this.carte.applique(op);
     this.seq = j.seq;
     this.run = j.run;
@@ -146,6 +197,28 @@ export class Table {
       }
       if (m.type === "unsaved" || m.type === "saved") return this.quand.ecrit(m);
       if (m.type === "reload") return this.quand.reload();
+      if (m.type === "models") {
+        this.livre = (this.livre || Promise.resolve())
+          .then(() => completeBase(this.nom, this.b))
+          .then(
+            (v) =>
+              v
+                ? (Object.keys(this.b.sc.arbres).forEach(
+                    (n) => this.carte.essences.includes(n) || this.carte.essences.push(n),
+                  ),
+                  this.quand.modeles?.(m.models))
+                : this.quand.reload(),
+            () => this.quand.reload(),
+          );
+        const l = this.livre;
+        l.then(() => {
+          if (this.livre === l) {
+            this.livre = null;
+            if (!this.occupe) this.rend();
+          }
+        });
+        return;
+      }
       if (m.type === "aside") {
         this.apart = m.aside;
         return this.quand.regle?.();
@@ -155,7 +228,7 @@ export class Table {
         if (o) delete o.op.alert;
         return this.quand.regle?.();
       }
-      this.occupe && m.type !== "image" ? this.retenu.push(m) : this.recoit(m);
+      (this.occupe || this.livre) && m.type !== "image" ? this.retenu.push(m) : this.recoit(m);
     };
     this.flux.onerror = () => this.quand.etat(false);
     await new Promise((r) => {
@@ -168,6 +241,7 @@ export class Table {
   }
   rend() {
     this.occupe = false;
+    if (this.livre) return;
     const l = this.retenu;
     this.retenu = [];
     l.forEach((m) => this.recoit(m));

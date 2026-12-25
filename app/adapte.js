@@ -1,6 +1,6 @@
 // adapte.js - the land answers what one does to it : a river keeps its bed when the ground moves around it. The same work in the window, on the server and in what is exported.
 // It is worked out dab by dab from the map as it stands, so that a stroke replayed gives the same land to the bit ; undo gives everything back.
-import { borne, bruit, lacEn, lisse } from "./noyau.js";
+import { borne, bruit, DU, lacEn, lisse } from "./noyau.js";
 export const MARCHE = 0.6,
   GORGE = 3.2; // deeper than this between its two walls, nobody believes in the river any more
 const lits = (c) => [c.cl.riviere, c.cl.riviere_infranchissable, c.cl.fleuve_navigable],
@@ -84,7 +84,10 @@ function creuse(c, e, i0, i1) {
       return;
     }
     const haut =
-      y + 0.14 + Math.max(0, u - 0.12) * 1.45 * (1 + 0.3 * bruit(x / 1.3, z / 1.3, 61)) + (u > 2.8 ? (u - 2.8) * 9 : 0);
+      y +
+      0.14 +
+      Math.max(0, u - 0.12) * 1.45 * (1 + 0.3 * bruit((x - DU[0]) / 1.3, (z - DU[1]) / 1.3, 61)) +
+      (u > 2.8 ? (u - 2.8) * 9 : 0);
     if (H[i] > haut) H[i] = haut;
     else if (u < 1.6 && t > 0.02 && t < P.length - 1.02 && !L.includes(v)) {
       const bas = y + 0.05 - Math.max(0, u - 0.6) * 1.3;
@@ -237,7 +240,7 @@ function comble(c, e, i0, i1) {
       q = d / W;
     if (q >= 1 || retenue(c, x, z)) return;
     const s = (x - O[k][0]) * v.u + (z - O[k][1]) * v.w >= 0 ? 1 : -1,
-      h = B[k][1] + ((B[k][0] - B[k][1]) * (s * q + 1)) / 2 + 0.05 * bruit(x * 1.4, z * 1.4, 41);
+      h = B[k][1] + ((B[k][0] - B[k][1]) * (s * q + 1)) / 2 + 0.05 * bruit((x - DU[0]) * 1.4, (z - DU[1]) * 1.4, 41);
     if (h > H[i] && libre(x, z, 0.9)) H[i] += (h - H[i]) * (1 - lisse((q - 0.75) / 0.25));
   });
   c.long("T", O, m * 1.4 + 0.35, (i, d, t, x, z) => {
@@ -472,6 +475,22 @@ function reveil(c) {
       ...(chutes.length ? { chutes } : {}),
       ...(A && suite.apres ? { apres: suite.apres } : {}),
     };
+    let e0 = 1e9,
+      e1 = -1;
+    {
+      const Y = r.y,
+        N = Y.length,
+        up = Y[N - 1] > Y[0],
+        d = up ? -1 : 1;
+      for (let i = up ? N - 1 : 0, p = Y[i]; i >= 0 && i < N; i += d) {
+        if (Y[i] > p) {
+          Y[i] = p;
+          e0 = Math.min(e0, i);
+          e1 = Math.max(e1, i);
+        }
+        p = Y[i];
+      }
+    } // one side was worn while it slept : from the source on, the water never climbs back
     c.eau = c.eau.flatMap((q) => (q === (A || B) ? [r] : q === B ? [] : [q]));
     c.sale.eau = c.sale.noms = true;
     const P = S.x.map((x, k) => [x, S.z[k]]),
@@ -484,7 +503,7 @@ function reveil(c) {
       if (d < d_(t_) + 0.05 && !retenue(c, x, z)) T[i] = t;
     });
     c.long("S", P, m + 0.6, (i, d, t_, x, z) => {
-      if (d < d_(t_) + 0.25 + 0.14 * bruit(x * 2, z * 2, 12) && !c.val("R", x, z))
+      if (d < d_(t_) + 0.25 + 0.14 * bruit((x - DU[0]) * 2, (z - DU[1]) * 2, 12) && !c.val("R", x, z))
         c.C.S.a[i] = c.sol("sand_rocky", x, z);
     });
     c.coupe((x, z) => {
@@ -492,7 +511,7 @@ function reveil(c) {
       return d < d_(k) + 0.35;
     });
     const k0 = A ? A.x.length : 0;
-    creuse(c, r, k0, k0 + n - 1);
+    creuse(c, r, Math.min(k0, e0), Math.max(k0 + n - 1, e1));
     o.push({ kind: "wake", id: r.id, nom: r.nom || "The river", x: S.x[n >> 1], z: S.z[n >> 1] });
   }
   return o;
@@ -593,7 +612,9 @@ function marches(c, id, a, b, plie) {
 }
 /** what the water did, in words : for the window and for the AI */
 export const raconteEau = (q) => {
+  if (typeof q === "string") return q;
   if (q.kind === "tied") return q.nom;
+  if (q.kind === "steep") return `This way climbs at ${q.angle} degrees, too steep for a cart: give it bends`;
   const n = q.nom === "The river" ? "the river" : q.nom;
   return {
     around: `${q.nom} goes round the hill now`,

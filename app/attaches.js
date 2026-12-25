@@ -4,6 +4,8 @@ import { prise } from "./adapte.js";
 import { courbe, lacEn } from "./noyau.js";
 import { cases, noeuds, surLeSol } from "./voies.js";
 import { grille } from "./fils.js";
+import { joints } from "./raccords.js";
+import { portes } from "./sentiers.js";
 const nomE = (r) => (/^(new )?river$/i.test(r.nom || "river") ? "this river" : "the " + r.nom.replace(/^the /i, "")),
   aval = (r) => (r.y.at(-1) > r.y[0] + 0.01 ? -1 : 1);
 const surLaRoute = (c, x, z) => x > 0 && z > 0 && x < c.LX && z < c.LZ && c.val("R", x, z);
@@ -123,9 +125,15 @@ export function accroches(c, type, [x, z], r, sauf) {
     ].sort((p, q) => p[0] - q[0])[0];
     if (B[0] < Math.min(r, 1.6)) met("edge", B[1], B[2], B[0], "Runs off the map");
   } else {
+    if (type === "foot")
+      for (const j of portes(c, x, z, loin)) {
+        const d = Math.hypot(j.x - x, j.z - z);
+        met("gate", j.x, j.z, d, `Reaches the ${j.name} of ${j.town}`, r * 0.8);
+      }
     for (const v of c.villes) {
       const d = Math.hypot(v.x - x, v.z - z);
-      if (d < loin) met("town", v.x, v.z, Math.max(0, d - 1.4), `Leads to ${v.en || v.nom}`, r * 0.3);
+      if (d < loin && !(type === "foot" && joints(c, v).length))
+        met("town", v.x, v.z, Math.max(0, d - 1.4), `Leads to ${v.en || v.nom}`, r * 0.3);
     }
     for (const l of c.lieux) {
       const d = Math.hypot(l.x - x, l.z - z);
@@ -204,7 +212,19 @@ export function raccorde(c, pts, demi, garde) {
     niv = (p, a) => (a ? a.y : (lacEn(c, ...p)?.y ?? c.haut(...p) - 0.14));
   let A = tient(P[0]),
     B = tient(P.at(-1));
-  const force = B?.bout === "source" || A?.bout === "mouth" ? 1 : A?.bout === "source" || B?.bout === "mouth" ? -1 : 0;
+  const mer = (p) => c.val("T", ...p) === c.cl.mer,
+    sm = mer(P[0]),
+    em = mer(P.at(-1));
+  const force =
+    B?.bout === "source" || A?.bout === "mouth"
+      ? 1
+      : A?.bout === "source" || B?.bout === "mouth"
+        ? -1
+        : em && !sm
+          ? 1
+          : sm && !em
+            ? -1
+            : 0;
   let yA = niv(P[0], A),
     yB = niv(P.at(-1), B);
   if (force ? force < 0 : !garde && yA < yB - (B && !A ? -0.25 : A && !B ? 0.25 : 0)) {

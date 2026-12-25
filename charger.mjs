@@ -2,6 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { regionsDe } from "./app/regions.js";
+import { dessus } from "./app/detours.js";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,6 +17,19 @@ export async function exemple(racine = join(ICI, "maps")) {
     if (r.status) throw Error("The example map could not be drawn");
   }
   return d;
+}
+/** the upper side of every mountain model of a map : the shapes are read, measured and let go */
+export async function dessusMonts(sc, d, deja = new Map()) {
+  const L = Object.entries(sc.modeles).filter(([n, m]) => m.sorte === "mont" && !deja.has(n));
+  if (!L.length || !existsSync(join(d, "sommets.bin"))) return deja;
+  const lit = async (f) => {
+      const q = await readFile(join(d, f));
+      return q.buffer.slice(q.byteOffset, q.byteOffset + q.byteLength);
+    },
+    F = new Uint8Array(await lit("sommets.bin")),
+    I = new Uint32Array(await lit("indices.bin"));
+  for (const [n, m] of L) deja.set(n, dessus(m, F, I));
+  return deja;
 }
 export async function charge(nom, racine = join(ICI, "maps")) {
   const d = join(racine, nom, "base"),
@@ -34,5 +48,5 @@ export async function charge(nom, racine = join(ICI, "maps")) {
   const rg = existsSync(join(d, "regions.json"))
     ? regionsDe(JSON.parse(await readFile(join(d, "regions.json"), "utf8")), sc.hex)
     : {};
-  return { sc, b: { relief, sols, classes, routes, arbres, ...rg } };
+  return { sc, b: { relief, sols, classes, routes, arbres, dessus: await dessusMonts(sc, d), ...rg } };
 }

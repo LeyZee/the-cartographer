@@ -60,7 +60,7 @@ for (let r = 0; r < 180; r += 30)
           [-1, -0.4, 0, 0.4, 1].map((s) => [x + s * l * Math.cos(g / 57.2958), z + s * l * Math.sin(g / 57.2958)]);
       c.applique({ op: "river", id: "r", points: L(r, 9), width: w, crossable: true });
       const sec = lit(c);
-      c.applique({ op: "road", id: "c", points: L(a, 9), square: true });
+      c.applique({ op: "road", id: "c", points: L(a, 9), square: 2 });
       n++;
       if (lit(c) > sec) secs.push(`river ${r} road ${a} width ${w}: ${lit(c) - sec}`);
       const S = cases(c),
@@ -211,5 +211,124 @@ for (const [mot, d] of [
     square: true,
   });
   ok("a road without water gets no bridge", ![...c.inst.values()].some(estPont));
+}
+{
+  const pose = (sq) => {
+      const c = neuve(),
+        x = c.LX / 2,
+        z = c.LZ / 2;
+      c.applique({
+        op: "river",
+        id: "r",
+        points: [
+          [x, z - 12],
+          [x + 0.3, z],
+          [x, z + 12],
+        ],
+        width: 1,
+        crossable: true,
+      });
+      c.applique({
+        op: "road",
+        id: "c",
+        points: [
+          [x - 6, z],
+          [x - 2, z],
+          [x + 2, z + 1],
+          [x + 2.6, z - 3],
+          [x + 3, z - 6],
+          [x + 8, z - 7],
+        ],
+        square: sq,
+      });
+      const Q = c.chemins.at(-1).P;
+      return { loin: Math.min(...Q.map((p) => Math.hypot(p[0] - x - 3, p[1] - z + 6))), M: mesurePonts(c, cases(c)) };
+    },
+    a = pose(true),
+    b = pose(2);
+  {
+    const c = neuve(),
+      x = c.LX / 2,
+      z = c.LZ / 2;
+    c.applique({
+      op: "river",
+      id: "r",
+      points: [
+        [x, z - 12],
+        [x + 0.3, z],
+        [x, z + 12],
+      ],
+      width: 1,
+      crossable: true,
+    });
+    c.applique({
+      op: "road",
+      id: "c",
+      points: [
+        [x - 2.6, z - 2.4],
+        [x - 2.7, z],
+        [x - 1.8, z + 0.6],
+        [x + 2, z - 1],
+        [x + 8, z - 2],
+      ],
+      square: 2,
+    });
+    const M = mesurePonts(c, cases(c));
+    ok(
+      "and so does one that begins on the bank",
+      M.length === 1 && M[0].gap < 0.12 && M[0].turn < 8,
+      M.map((m) => `${m.gap.toFixed(2)} u, ${m.turn.toFixed(0)} deg`).join(),
+    );
+  }
+  ok(
+    "a road that turns along the bank after its bridge still goes where it was led",
+    b.loin < 0.5 && b.M.length === 1,
+    `${b.loin.toFixed(2)} u, ${b.M.length} bridge`,
+  );
+  ok("and an older gesture comes back as it was drawn", a.loin > 1, a.loin.toFixed(2));
+}
+{
+  const c = neuve(),
+    x = c.LX / 2,
+    z = c.LZ / 2,
+    lis = () => {
+      const l = [];
+      alertesPonts(c, (t, n, x, z, texte, fix) => l.push({ t, fix }), cases(c));
+      return l.filter((q) => q.t === "road_wet");
+    };
+  c.applique({
+    op: "road",
+    id: "c",
+    points: [
+      [x - 8, z - 1],
+      [x, z],
+      [x + 8, z + 1],
+    ],
+    square: 2,
+  });
+  ok("a dry road is left alone", !lis().length);
+  c.applique({
+    op: "river",
+    id: "r",
+    points: [
+      [x, z - 12],
+      [x + 0.3, z],
+      [x, z + 12],
+    ],
+    width: 1,
+    crossable: true,
+  });
+  for (const i of [...c.inst.values()]) if (estPont(i)) c.inst.delete(i.id);
+  const l = lis();
+  ok("a road through the water is said once", l.length === 1 && l[0].fix, l.length);
+  if (l[0]?.fix) {
+    c.applique({ ...l[0].fix, id: "f" });
+    const M = mesurePonts(c, cases(c));
+    ok(
+      "and Fix it builds its bridge, in line",
+      !lis().length && M.length === 1 && M[0].gap < 0.12 && M[0].turn < 8,
+      `${lis().length} left, ${M.map((m) => m.gap.toFixed(2) + " u, " + m.turn.toFixed(0) + " deg").join()}`,
+    );
+  }
 }
 process.exit(rates ? 1 : 0);

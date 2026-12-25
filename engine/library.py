@@ -4,6 +4,8 @@
     python engine/library.py pictures <folder> <model>...   writes one small picture per model (empty when it cannot be read)
     python engine/library.py add <map> <model>...           adds models to a map: neither its land nor its gestures move
 
+A model is a file of the game, ville:<name> for a whole town, or bois:<land> for the trees of a land (app/bois.js).
+
 The server calls it. Pictures and models come from your own game: keep them on your computer, never share them."""
 
 import hashlib
@@ -75,9 +77,46 @@ def objects(packs):
     return sorted(([k, family(k)] for k in kept), key=lambda q: (q[1], os.path.basename(q[0])))
 
 
+def woods():
+    """The woods of app/bois.js: one table for the window, the AI and this."""
+    with open(os.path.join(os.path.dirname(game.HERE), "app", "bois.js"), encoding="utf-8") as file:
+        text = file.read().split("export const BOIS = ")[1].split("\n};")[0] + "\n}"
+    text = re.sub(r"(?<![\w\"])([a-z]+):", r'"\1":', text)  # the keys may be bare, and a comma may end a list
+    return json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
+
+
+def species():
+    """Tree of the game -> its model, for a land nobody dresses. The empty ones (spacers) are left out."""
+    rows = game.table("campaign_tree_variants")
+    if rows is None:
+        raise game.Missing("The Assembly Kit was not found: it says which model stands for each tree. Install it from Steam")
+    models = {}
+    for row in rows:
+        models.setdefault(row["tree_id"], {})[row["tree_type"]] = row["tree_rigid"].replace("\\", "/").lower()
+    chosen = {t: m.get("BASE") or m.get("BRETONNIA") or next(iter(m.values())) for t, m in models.items()}
+    return {tree: model for tree, model in chosen.items() if "spacer" not in model}
+
+
+def grove(library, land):
+    """A few trees of a land, side by side: its picture."""
+    known, chance, parts = species(), np.random.default_rng(4), []
+    kinds = [known[tree] for tree, _ in woods()[land]["kinds"] if tree in known]
+    places = [(0, 0), (1.5, 0.5), (-1.4, 0.7), (0.5, -1.4), (-0.9, -1.1), (1.1, 1.9), (-0.4, 1.8)]
+    for i, (x, z) in enumerate(places if kinds else []):
+        c, s = np.cos(turn := chance.random() * 6.28), np.sin(turn)
+        around, place = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]), np.array([x * 1.1, 0, z * 1.1])
+        parts += [(p[0] @ around + place, *p[1:]) for p in solid(library, kinds[i * 3 % len(kinds)])]
+    return parts
+
+
 def solid(library, name):
     """The parts of a model that can be drawn, without its water."""
-    parts = library.model(name) if name.startswith(ROOT) and name in library.packs.where else None
+    if name.startswith("ville:"):
+        parts = library.town(name[len("ville:") :])
+    elif name.startswith("bois:"):
+        parts = grove(library, name[len("bois:") :])
+    else:
+        parts = library.model(name) if name.startswith(ROOT) and name in library.packs.where else None
     return [p for p in parts or [] if len(p[2]) and p[3] != WATER]
 
 
@@ -160,7 +199,7 @@ class Base:
         self.indices = os.path.getsize(self.file("indices.bin")) // 4
         self.layers = os.path.getsize(self.file("textures.bin")) // (TEXTURE * TEXTURE * 4)
         self.shaded = os.path.exists(self.file("teintes.bin"))
-        self.stacked, self.added, self.refused = {}, {}, []
+        self.stacked, self.added, self.refused, self.changed = {}, {}, [], False
 
     def file(self, name):
         return os.path.join(self.folder, name)
@@ -180,14 +219,14 @@ class Base:
             self.layers += 1
         return self.stacked[path]
 
-    def material(self, material, mountain):
+    def material(self, material, mountain, tree=False):
         path = self.library.texture(material.texture)
         described = {
             "tex": self.layer(path),
             "alpha": int(material.cut_out),
             "teinte": tint_of(material),
             "sat": material.saturation if material.tinted else 1,
-            "feuille": int(material.cut_out and "vegetation" in path.lower()),
+            "feuille": int(material.cut_out and (tree or "vegetation" in path.lower())),
             "sous": int("gen_grass" in path.lower()),
             "mont": int(mountain),
             "gain": [1, 1, 1] if mountain else list(material.gain),
@@ -197,7 +236,24 @@ class Base:
             self.scene["matieres"].append(described)
         return self.scene["matieres"].index(described)
 
-    def add(self, name):
+    def wood(self, land):
+        """The trees of a land join the map, none of them planted yet."""
+        table, known = woods(), species()
+        wanted = [t for t, _ in table[land]["kinds"]] + table[land]["edge"] if land in table else []
+        wanted = [t for t in dict.fromkeys(wanted) if t in known]
+        trees, models = self.scene["arbres"], self.scene["modeles"]
+        for tree in wanted:
+            self.add(known[tree], tree=True)
+            if tree not in trees and (known[tree] in models or known[tree] in self.added):
+                last = sum(t["n"] for t in trees.values())
+                trees[tree] = {"m": known[tree], "d": last, "n": 0}
+        if any(t in trees for t, _ in (table[land]["kinds"] if wanted else [])):
+            self.scene["bois"] = sorted({*self.scene.get("bois", []), land})
+            self.changed = True
+        else:
+            self.refused.append(["bois:" + land, "cannot be read"])
+
+    def add(self, name, tree=False):
         name = name.replace("\\", "/").lower()
         if name in self.scene["modeles"] or name in self.added:
             return
@@ -205,7 +261,7 @@ class Base:
         if not parts:
             self.refused.append([name, "cannot be read"])
             return
-        if len(self.scene["matieres"]) + len(parts) > MOST_MATERIALS:
+        if len(self.scene["matieres"]) + len({p[3] for p in parts}) > MOST_MATERIALS:
             self.refused.append([name, "this map already holds as many kinds of objects as it can"])
             return
         first, low, high = self.indices, np.full(3, np.inf), np.full(3, -np.inf)
@@ -218,7 +274,7 @@ class Base:
             normals /= np.maximum(np.linalg.norm(normals, axis=1), 1e-9)[:, None]
             vertices = np.zeros(len(points), VERTEX)
             vertices["p"], vertices["uv"], vertices["n"] = points, uv, np.round(normals * 127)
-            vertices["m"] = self.material(material, mountain)
+            vertices["m"] = self.material(material, mountain, tree)
             self.append("sommets.bin", vertices)
             if self.shaded:
                 shades = np.tile(np.array([255, 0, 0, 0], np.uint8), (len(points), 1))
@@ -231,11 +287,12 @@ class Base:
             self.indices += triangles.size
             low, high = np.minimum(low, points.min(0)), np.maximum(high, points.max(0))
         box = {"lo": low.round(3).tolist(), "hi": high.round(3).tolist()}
-        kind = {"sorte": "mont" if mountain else "objet", "plus": 1}
+        sort = "arbre" if tree else "ville" if name.startswith("ville:") else "mont" if mountain else "objet"
+        kind = {"sorte": sort, "plus": 1}
         self.added[name] = {"d": first, "n": self.indices - first, **box, **kind}
 
     def close(self):
-        if self.added:
+        if self.added or self.changed:
             self.scene["modeles"].update(self.added)
             self.scene["couches"] = self.layers
             text = json.dumps(self.scene, ensure_ascii=False).encode("utf-8")
@@ -273,9 +330,13 @@ def main():
         maps = os.environ.get("CARTOGRAPHE_CARTES") or os.path.join(os.path.dirname(game.HERE), "maps")
         base = Base(library, os.path.join(maps, where, "base"))
         for name in names:
-            base.add(name)
+            if name.startswith("bois:"):
+                base.wood(name[len("bois:") :])
+            else:
+                base.add(name)
         base.close()
-        print(json.dumps({"models": base.added, "refused": base.refused}))
+        many = any(name.startswith("bois:") for name in names)  # a wood is many models: the server reads them in scene.json
+        print(json.dumps({"models": {} if many else base.added, "refused": base.refused[:3]}))
 
 
 if __name__ == "__main__":

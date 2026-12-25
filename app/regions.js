@@ -1,6 +1,6 @@
 // regions.js - whose land it is : every hex of land belongs to one region, every region to one town, and a province holds a few of them.
 // The layer P keeps one region number per hex, first row at the north, as the game's own files do. 0 : sea, lake, or land nobody holds yet.
-import { borne } from "./noyau.js";
+import { DU, borne, bruit } from "./noyau.js";
 const TOUR = 2.75; // in hexes : the 19 hexes of a town stay in its own region
 /** the hex under a place, as a rank in the layer, or -1. On the whole kingdom the grid is drawn square, elsewhere every other column stands half a hex higher */
 export const caseP = (c, x, z) => {
@@ -31,26 +31,31 @@ export function autour(c, k, o = []) {
   o.length = n;
   return o;
 }
-const mouille = (c) => {
-    const s = new Uint8Array(256);
-    for (const n of ["lac", "mer", "ether"]) if (c.cl[n] != null) s[c.cl[n]] = 1;
-    return s;
-  },
-  classeP = (c, k) => {
-    const T = c.C.T,
-      q = k % c.W,
-      l = (k / c.W) | 0,
-      m = T.w / c.W;
-    return T.a[
-      Math.min(T.h - 1, Math.round((l + (c.sc.royaume ? 0.5 : q & 1 ? 0 : 0.5)) * m)) * T.w + q * m + (m >> 1)
-    ];
-  };
+export const mouille = (c) => {
+  const s = new Uint8Array(256);
+  for (const n of ["lac", "mer", "ether"]) if (c.cl[n] != null) s[c.cl[n]] = 1;
+  return s;
+};
+export const classeP = (c, k) => {
+  const T = c.C.T,
+    q = k % c.W,
+    l = (k / c.W) | 0,
+    m = T.w / c.W;
+  return T.a[Math.min(T.h - 1, Math.round((l + (c.sc.royaume ? 0.5 : q & 1 ? 0 : 0.5)) * m)) * T.w + q * m + (m >> 1)];
+};
+/** the towns nobody holds : the game shows them in ruins, and so does the map */
+export const enRuine = (c) =>
+  new Set(
+    (c.regions || [])
+      .filter((r) => r.town && /^ruins?$/i.test(r.owner || ""))
+      .flatMap((r) => c.villes.filter((v) => v.nom === r.town || v.en === r.town).map((v) => v.nom)),
+  );
 export const regionDe = (c, id) => c.regions.find((r) => r.id === id),
   regionEn = (c, x, z) => {
     const k = caseP(c, x, z);
     return k < 0 ? null : regionDe(c, c.C.P.a[k]) || null;
   };
-const villeDe = (c, r) => c.villes.find((v) => v.nom === r.town || v.en === r.town),
+const villeDe = (c, r) => (r.sea ? undefined : c.villes.find((v) => v.nom === r.town || v.en === r.town)),
   siege = (c, v) => {
     const o = [],
       n = 3;
@@ -76,7 +81,7 @@ export function reclame(c, op, x, z) {
       .flatMap((v) => [...siege(c, v)]),
   );
   const a = c.C.P.a,
-    eau = mouille(c),
+    eau = regionDe(c, id)?.sea ? new Uint8Array(256).fill(1).fill(0, c.cl.mer, c.cl.mer + 1) : mouille(c),
     r = op.radius,
     q = Math.floor(x / c.UX),
     l = Math.floor(c.H - z / c.UZ),
@@ -91,7 +96,7 @@ export function reclame(c, op, x, z) {
       if (Math.hypot(X - x, Z - z) <= Math.max(r, c.UZ * 0.5) && !eau[classeP(c, k)] && !op.g.has(k)) a[k] = id;
     }
 }
-/** what a border would rather follow : leaving one hex for the next costs more over a river, on a mountain, up a slope and at the edge of a wood */
+/** what a border would rather follow : leaving one hex for the next costs more over a river, on a mountain, up a slope and at the edge of a wood. On open ground a slight unevenness keeps it from running straight */
 function prix(c) {
   const N = c.W * c.H,
     p = new Uint8Array(N),
@@ -104,12 +109,16 @@ function prix(c) {
   for (let k = 0; k < N; k++) {
     const [x, z] = lieuP(c, k),
       g = Math.hypot(c.haut(x + 0.5, z) - c.haut(x - 0.5, z), c.haut(x, z + 0.5) - c.haut(x, z - 0.5));
-    p[k] = 4 + dur[classeP(c, k)] + Math.min(16, (g * 14) | 0);
+    p[k] =
+      4 +
+      Math.round((bruit((x - DU[0]) / 2.4, (z - DU[1]) / 2.4, 71) + 1) * 1.5) +
+      dur[classeP(c, k)] +
+      Math.min(16, (g * 14) | 0);
   }
   return p;
 }
 /** shares the land among the towns : each one takes what it reaches first, so the borders fall on rivers and crests. `all` starts again from nothing, otherwise what is held stays as it is */
-function pousse(c, R, a, p) {
+function pousse(c, R, a, p, large) {
   const N = c.W * c.H,
     D = new Float64Array(N).fill(Infinity),
     Q = [],
@@ -125,7 +134,7 @@ function pousse(c, R, a, p) {
     };
   if (a)
     for (let k = 0; k < N; k++)
-      if (a[k]) {
+      if (a[k] && !large.has(a[k])) {
         met(k, 0, a[k]);
         tenu[k] = 1;
       }
@@ -186,7 +195,7 @@ function range(c) {
         return [q, l];
       }),
       tete = (chef && P.find(([, l]) => l.some((k) => chef.has(k)))) || P[0];
-    for (const p of P) if (p !== tete && p[0].a) for (const k of p[1]) a[k] = p[0].a;
+    for (const p of P) if (p !== tete && p[0].a && p[0].groupe !== tete[0].groupe) for (const k of p[1]) a[k] = p[0].a;
   }
 }
 export function partage(c, op) {
@@ -196,9 +205,10 @@ export function partage(c, op) {
     a = c.C.P.a,
     eau = mouille(c);
   let n = c.regions.reduce((m, r) => Math.max(m, r.id), 0),
-    R = c.regions.filter((r) => !op.all || villeDe(c, r));
-  const neufs = new Set(),
-    vide = !c.regions.length;
+    R = c.regions.filter((r) => !op.all || r.sea || villeDe(c, r));
+  const large = new Set(R.filter((r) => r.sea).map((r) => r.id)),
+    neufs = new Set(),
+    vide = !c.regions.some((r) => !r.sea);
   for (const v of c.villes)
     if (!v.sans && !R.some((r) => r.town === v.nom || r.town === v.en))
       neufs.add(n + 1) &&
@@ -206,51 +216,73 @@ export function partage(c, op) {
   if (n > 65000) throw Error("Too many regions");
   c.regions = R;
   c.touche("P", 0, 0, c.W, c.H);
-  if (op.all) a.fill(0);
+  if (op.all || large.size)
+    for (let k = 0; k < N; k++) if (large.has(a[k]) ? classeP(c, k) !== c.cl.mer : op.all) a[k] = 0;
   const p = prix(c);
   if (!op.all && !vide && neufs.size) {
-    const t = pousse(c, R, null, p);
+    const t = pousse(c, R, null, p, large);
     for (let k = 0; k < N; k++) if (neufs.has(t[k]) && !eau[classeP(c, k)]) a[k] = t[k];
   }
-  const o = pousse(c, R, op.all ? null : a, p);
+  const o = pousse(c, R, op.all ? null : a, p, large);
   for (let k = 0; k < N; k++)
     if (eau[classeP(c, k)]) {
-      if (op.all) a[k] = 0;
+      if (op.all && !large.has(a[k])) a[k] = 0;
     } else if (op.all || !a[k]) a[k] = o[k];
 }
-/** the climates a region can be given, as plans.py writes them for the game. Without one, the land decides */
-export const CLIMATS = {
-  plains: "Temperate plains",
-  empire: "Lowlands of the Empire",
-  mountain: "Mountains",
-  forest: "Enchanted forest",
-  marsh: "Marshes",
-  snow: "Snow",
-};
+/** the same sharing for a map whose land nobody has shared yet : what goes to the game follows the rivers too. The map itself does not change */
+export function partageSeul(c) {
+  const v = Object.create(c, {
+    regions: { value: [], writable: true },
+    C: { value: { ...c.C, P: { ...c.C.P, a: new Uint16Array(c.C.P.a.length) } } },
+    touche: { value: () => {} },
+  });
+  partage(v, { all: true });
+  return { regions: v.regions, a: v.C.P.a };
+}
 /** gives regions a province, a name, an owner, the faction of the game that plays it, a climate or a colour on the game's map. A new owner without its faction forgets the old one's */
 export function nomme(c, op) {
   const S = new Set(op.regions);
   if (!S.size || [...S].some((i) => !regionDe(c, i))) throw Error("There is no such region on this map");
+  if (
+    (op.province || op.owner || op.faction || op.climate || op.capital || op.secret || op.play) &&
+    [...S].some((i) => regionDe(c, i).sea)
+  )
+    throw Error("A sea has a name and a colour: no province, no owner, no climate");
   if (op.name != null && S.size > 1) throw Error("A name belongs to one region");
   if (op.rgb) {
     if (S.size > 1) throw Error("A colour belongs to one region: the game tells them apart by it");
     const j = c.regions.find((r) => !S.has(r.id) && r.rgb?.join() === op.rgb.join());
     if (j) throw Error(`${j.name} already has this colour: the game tells regions apart by it`);
   }
+  const P = op.capital != null && (op.province ?? regionDe(c, op.regions[0]).province);
+  if (op.capital != null) {
+    if (S.size > 1) throw Error("A province has one capital");
+    if (op.capital && !P) throw Error("Give this region a province first: a capital leads one");
+    if (op.capital && !villeDe(c, regionDe(c, op.regions[0]))) throw Error("A capital is a town: this region has none");
+  }
   c.regions = c.regions.map((r) =>
     S.has(r.id)
       ? {
           ...r,
           ...(op.province != null ? { province: op.province } : {}),
+          ...(op.capital != null
+            ? { capital: op.capital ? 1 : undefined }
+            : op.province != null && op.province !== r.province
+              ? { capital: undefined }
+              : {}),
           ...(op.name ? { name: op.name } : {}),
           ...(op.owner != null ? { owner: op.owner } : {}),
           ...(op.climate != null ? { climate: op.climate || undefined } : {}),
           ...(op.rgb ? { rgb: [...op.rgb] } : {}),
+          ...(op.secret != null ? { secret: op.secret ? 1 : undefined } : {}),
+          ...(op.play != null ? { play: op.play || undefined } : {}),
           ...(op.faction != null || (op.owner != null && op.owner !== r.owner)
             ? { faction: op.faction || undefined }
             : {}),
         }
-      : r,
+      : op.capital && r.capital && r.province === P
+        ? { ...r, capital: undefined }
+        : r,
   );
 }
 /** one pass over the land : for each region its hexes, its pieces, its neighbours and its middle, then the straight stretches of border */
@@ -258,7 +290,11 @@ export function mesureRegions(c) {
   const N = c.W * c.H,
     a = c.C.P.a,
     eau = mouille(c),
-    I = new Map(c.regions.map((r) => [r.id, { r, n: 0, x: 0, z: 0, pieces: [], voisins: new Map() }])),
+    I = new Map(
+      c.regions
+        .filter((r) => !r.sea)
+        .map((r) => [r.id, { r, n: 0, x: 0, z: 0, pieces: [], voisins: new Map(), enface: new Set() }]),
+    ),
     nus = [],
     vu = new Uint8Array(N),
     v = [],
@@ -266,15 +302,24 @@ export function mesureRegions(c) {
     franc = new Uint8Array(N),
     e = c.cl,
     F = new Set([e.riviere, e.riviere_infranchissable, e.fleuve_navigable, e.montagne, e.infranchissable]);
+  const mers = new Set(c.regions.filter((r) => r.sea).map((r) => r.id)),
+    flot = mers.size ? new Uint8Array(N) : null,
+    de = flot && new Int32Array(N).fill(-1),
+    tout = [];
   for (let k = 0; k < N; k++) {
     const t = classeP(c, k);
     terre[k] = eau[t] ? 0 : 1;
     franc[k] = F.has(t) ? 1 : 0;
+    if (flot && mers.has(a[k]) && [e.fleuve_navigable, e.riviere, e.riviere_infranchissable].includes(t)) {
+      flot[k] = 1;
+      terre[k] = 0;
+    }
   }
   for (let s = 0; s < N; s++) {
     if (vu[s] || !terre[s]) continue;
     const id = a[s],
       g = I.get(id),
+      rang = tout.length,
       p = [s],
       pres = new Map();
     vu[s] = 1;
@@ -285,6 +330,7 @@ export function mesureRegions(c) {
     while (p.length) {
       const k = p.pop();
       n++;
+      if (de) de[k] = rang;
       const [x, z] = lieuP(c, k);
       X += x;
       Z += z;
@@ -295,14 +341,25 @@ export function mesureRegions(c) {
             vu[j] = 1;
             p.push(j);
           }
-        } else if (g && a[j]) {
+        } else if (g && I.has(a[j])) {
           g.voisins.set(a[j], (g.voisins.get(a[j]) || 0) + 1);
-          pres.set(a[j], (pres.get(a[j]) || 0) + 1);
+          if (!I.get(a[j]).r.void) pres.set(a[j], (pres.get(a[j]) || 0) + 1);
         }
       }
     }
     const [x0, z0] = lieuP(c, mieux),
-      q = { n, x: X / n, z: Z / n, x0, z0, k: s, a: [...pres].sort((p, q) => q[1] - p[1])[0]?.[0] || 0 };
+      q = {
+        n,
+        x: X / n,
+        z: Z / n,
+        x0,
+        z0,
+        k: s,
+        a: [...pres].sort((p, q) => q[1] - p[1])[0]?.[0] || 0,
+        groupe: rang,
+        id,
+      };
+    tout.push(q);
     if (!g) {
       nus.push(q);
       continue;
@@ -311,6 +368,49 @@ export function mesureRegions(c) {
     g.x += X;
     g.z += Z;
     g.pieces.push(q);
+  }
+  if (flot) {
+    // from both banks the land walks over the water, one hex at a time : where two shores meet they face each other, and the two halves of one region are one
+    const tete = (i) => {
+        while (tout[i].groupe !== i) i = tout[i].groupe;
+        return i;
+      },
+      joint = (p, q) => {
+        if (p === q) return;
+        const A = tout[p],
+          B = tout[q];
+        if (A.id === B.id) {
+          const x = tete(p),
+            y = tete(q);
+          if (x !== y) tout[Math.max(x, y)].groupe = Math.min(x, y);
+        } else {
+          I.get(A.id)?.enface.add(B.id);
+          I.get(B.id)?.enface.add(A.id);
+        }
+      };
+    let file = [];
+    for (let k = 0; k < N; k++)
+      if (flot[k])
+        for (const j of autour(c, k, v))
+          if (terre[j]) {
+            if (de[k] < 0) {
+              de[k] = de[j];
+              file.push(k);
+            } else joint(de[k], de[j]);
+          }
+    for (let n = 0; n < 6 && file.length; n++) {
+      const suite = [];
+      for (const k of file)
+        for (const j of autour(c, k, v))
+          if (flot[j]) {
+            if (de[j] < 0) {
+              de[j] = de[k];
+              suite.push(j);
+            } else joint(de[k], de[j]);
+          }
+      file = suite;
+    }
+    for (let i = 0; i < tout.length; i++) tout[i].groupe = tete(i);
   }
   for (const g of I.values()) {
     if (g.n) {
@@ -366,8 +466,13 @@ export function tient(c, op) {
   }
   if (r || op.land) partage(c, {});
 }
+/** the capital of a province : the one chosen, else its first great town, else its first town */
+export const capitaleDe = (c, n) => {
+  const L = c.regions.filter((r) => r.province === n && villeDe(c, r));
+  return L.find((r) => r.capital) || L.find((r) => villeDe(c, r).rang === "majeure") || L[0] || null;
+};
 export function alertesRegions(c, dit) {
-  if (!c.regions.length) return null;
+  if (!c.regions.some((r) => !r.sea)) return null;
   const M = mesureRegions(c),
     L = [...M.regions.values()].filter((g) => !g.r.void),
     nom = (r) => r.name || `Region ${r.id}`,
@@ -416,7 +521,7 @@ export function alertesRegions(c, dit) {
         `${nom(r)} is very small: ${g.n} hexes, when half the regions have more than ${med}`,
       );
     for (const q of g.pieces.slice(1))
-      if (q.a)
+      if (q.a && q.groupe !== g.pieces[0].groupe)
         dit(
           "region_split",
           q.n > 2 ? 2 : 1,
@@ -440,7 +545,7 @@ export function alertesRegions(c, dit) {
     while (p.length) {
       const g = p.pop();
       for (const q of l)
-        if (!vus.has(q.r.id) && g.voisins.has(q.r.id)) {
+        if (!vus.has(q.r.id) && (g.voisins.has(q.r.id) || g.enface.has(q.r.id))) {
           vus.add(q.r.id);
           p.push(q);
         }
@@ -453,6 +558,16 @@ export function alertesRegions(c, dit) {
         loin[0].x,
         loin[0].z,
         `${n} is in pieces: ${loin.map((g) => nom(g.r)).join(" and ")} does not touch the rest of it`,
+      );
+    const k = l.find((g) => g.r.capital),
+      v = k && villeDe(c, k.r);
+    if (v && v.rang !== "majeure" && l.some((g) => villeDe(c, g.r)?.rang === "majeure"))
+      dit(
+        "capital_small",
+        1,
+        v.x,
+        v.z,
+        `${nom(k.r)} leads ${n}, and it is a small town beside a great one: the capital holds the most buildings`,
       );
   }
   for (const q of M.nus
@@ -477,7 +592,7 @@ export function alertesRegions(c, dit) {
     );
   return M;
 }
-/** regions.json : { regions: [{ id, name, town, province, owner }], runs: [id, length, id, length...] } row by row from the north -> what a map starts with */
+/** regions.json : { regions: [{ id, name, town, province, owner }], runs: [id, length, id, length...] } row by row from the north -> what a map starts with. closed, in the same way and with 1 for closed : hexes the campaign shuts though the ground looks open */
 export function regionsDe(j, [w, h]) {
   const a = new Uint16Array(w * h);
   let k = 0;
@@ -486,7 +601,16 @@ export function regionsDe(j, [w, h]) {
     k += j.runs[i + 1];
   }
   if (k !== w * h) throw Error("regions.json does not have the size of its map");
-  return { regions: j.regions, partage: a, sans: j.without || [] };
+  let clos = null;
+  if (j.closed) {
+    clos = new Uint8Array(w * h);
+    k = 0;
+    for (let i = 0; i < j.closed.length; i += 2) {
+      clos.fill(j.closed[i], k, k + j.closed[i + 1]);
+      k += j.closed[i + 1];
+    }
+  }
+  return { regions: j.regions, partage: a, sans: j.without || [], clos };
 }
 export function enSuites(a) {
   const o = [];
@@ -524,7 +648,7 @@ const enRVB = ([h, s, l]) =>
 export function teintes(c) {
   if (faites.has(c.regions)) return faites.get(c.regions);
   const cle = (r) => r.province || "\u0000" + r.id,
-    de = new Map(c.regions.filter((r) => !r.void).map((r) => [r.id, cle(r)])),
+    de = new Map(c.regions.filter((r) => !r.void && !r.sea).map((r) => [r.id, cle(r)])),
     P = new Map([...new Set(de.values())].map((n) => [n, new Set()])),
     a = c.C.P.a,
     vus = new Set(),
@@ -581,6 +705,15 @@ export function teintes(c) {
   for (const r of c.regions) {
     if (r.void) {
       o.set(r.id, [0.42, 0.38, 0.32]);
+      continue;
+    }
+    if (r.sea) {
+      const k = rang.get("\u0001") || 0;
+      rang.set("\u0001", k + 1);
+      o.set(
+        r.id,
+        enRVB([0.5 + 0.018 * (k % 7), 0.34 + 0.05 * (k % 3), 0.4 + 0.055 * ((k * 3) % 5) + ((k * 2e-3) % 0.02)]),
+      );
       continue;
     }
     const p = cle(r),

@@ -102,6 +102,7 @@ try {
         ["smooth", "sculpt", { mode: "smooth", radius: 6 }],
         ["trees", "forest", { mode: "plant", radius: 4 }],
         ["ground", "ground", { radius: 4 }],
+        ["bulldozer", "bulldoze", { radius: 5 }],
       ]) {
         await ev(
           `(()=>{const o=CARTOGRAPHE.OUTILS.find(o=>o.id==="${outil}");Object.assign(CARTOGRAPHE.val["${outil}"],${JSON.stringify(v)});CARTOGRAPHE.choisitOutil(o)})()`,
@@ -129,6 +130,17 @@ try {
         b[nom + " release"] = +(await ev("REL")).toFixed(1);
         b[nom + " longest block after"] = await ev("Math.round(Math.max(0,...LT))");
       }
+      b.undo = await ev(
+        "await new Promise(async r=>{const c=CARTOGRAPHE.T.carte,n=c.passe.length,t=performance.now();CARTOGRAPHE.T.annule();while(c.passe.length===n&&performance.now()-t<20000)await new Promise(q=>setTimeout(q,5));B.trame();r(Math.round(performance.now()-t))})",
+      );
+      await attend(1500);
+      b.save = await ev(
+        "await new Promise(async r=>{const t=performance.now();CARTOGRAPHE.T.fait({op:'sculpt',mode:'raise',radius:2,points:[[" +
+          (cx + 3) +
+          "," +
+          cz +
+          "]]});while(CARTOGRAPHE.T.attente.length&&performance.now()-t<20000)await new Promise(q=>setTimeout(q,5));r(Math.round(performance.now()-t))})",
+      );
       b.memory = await memoire(s.pid, N.profil);
       console.log(`\n${n}, ${b.size}, ${b.card}`);
       for (const [k, v] of Object.entries(b))
@@ -150,7 +162,7 @@ try {
       };
       for (const [k, v] of Object.entries(b))
         if (k.startsWith("travel")) juge(k, v.p95, BUT.travel);
-        else if (["raise", "smooth", "trees", "ground"].includes(k)) juge(k, v.p95, BUT.paint);
+        else if (["raise", "smooth", "trees", "ground", "bulldozer"].includes(k)) juge(k, v.p95, BUT.paint);
         else if (k.endsWith("release")) juge(k, v, BUT.release);
         else if (k.endsWith("after")) juge(k, v, BUT.block);
       if (N.erreurs.length) {

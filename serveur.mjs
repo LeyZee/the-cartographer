@@ -1,25 +1,54 @@
 // serveur.mjs - keeps the maps, the journal of gestures and the checks ; serves the window ; talks to the MCP bridge.
-// node serveur.mjs [--ouvrir] [--port 4520]      Local only (127.0.0.1). Nothing is ever written into the game or its Assembly Kit.
+// node serveur.mjs [--ouvrir] [--port 4530]      Local only (127.0.0.1). Nothing is ever written into the game or its Assembly Kit.
 import http from "node:http";
-import { spawn } from "node:child_process";
-import { createReadStream, existsSync } from "node:fs";
+import { execFile, spawn } from "node:child_process";
+import { Worker } from "node:worker_threads";
+import { createReadStream, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
-import { ICI, PREMIERE, charge, exemple } from "./charger.mjs";
+import { ICI, PREMIERE, charge, dessusMonts, exemple } from "./charger.mjs";
 import { zones } from "./zones.mjs";
 import { departs, phrase, touchees } from "./app/zones.js";
-import { manque, programme, projets } from "./reglages.mjs";
+import { manque, marqueDe, tableOuverte, programme, projets, jeuDuKit, machine, choisitJeu } from "./reglages.mjs";
 import { balaie, fermeProfil } from "./fermer.mjs";
+import {
+  adopte,
+  installe,
+  juge,
+  maison,
+  perdues,
+  pointDe,
+  points,
+  propose,
+  racine,
+  reviens,
+} from "./dossier-carte.mjs";
+import { mesureMurs } from "./app/murs.js";
+import { refus } from "./app/taille.js";
 import { factions } from "./factions.mjs";
+import { campagne, paysage } from "./app/campagne.js";
+import { perimes } from "./app/minicarte.js";
+import { rapporte } from "./minicarte.mjs";
+import { USES as IMAGES_DU_JEU } from "./retouches.mjs";
+import { feuxDe } from "./app/objets.js";
+import { pourLeJeu, vie } from "./app/vie.js";
+import { VILLES_DU_JEU } from "./app/peuples.js";
+import { BOIS } from "./app/bois.js";
 import { fichier as fichierImage, propre } from "./app/fiches.js";
 import { raconteEau } from "./app/adapte.js";
-import { CLIMATS, mesureRegions, regionEn } from "./app/regions.js";
+import { CLIMATS, climatsPeints } from "./app/climats.js";
+import { mesureMers } from "./app/mers.js";
+import { estPort, modeleDePort } from "./app/ports.js";
+import { capitaleDe, mesureRegions, partageSeul, regionEn } from "./app/regions.js";
 import {
   CALMES,
   Carte,
+  EMERGENT,
   GESTES_CONNUS,
+  RASE,
+  bilanRase,
   borne,
   controles,
   routeEn,
@@ -27,15 +56,21 @@ import {
   traversee,
   pontsDeNavires,
   bandes,
+  solDuJeu,
+  tenueDe,
 } from "./app/noyau.js";
 import { redresse, tronconEn } from "./app/voies.js";
+import { cases, ligne, places } from "./app/lecture.js";
 import { rejoue, releve, temoin } from "./app/calque.js";
+import { plan } from "./app/sentiers.js";
+import { contient, decale, ecart, pareil } from "./app/porte.js";
 
+let PORT = +(process.argv[process.argv.indexOf("--port") + 1 || 1e9] || process.env.CARTOGRAPHE_PORT || 4530),
+  essaisPort = 0;
 const arg = (n) => {
     const i = process.argv.indexOf(n);
     return i < 0 ? null : process.argv[i + 1] || true;
   },
-  PORT = +(arg("--port") || process.env.CARTOGRAPHE_PORT || 4520),
   CARTES = process.env.CARTOGRAPHE_CARTES || join(ICI, "maps"),
   ENGINE = join(ICI, "engine"),
   EDGE = programme("browser");
@@ -114,6 +149,7 @@ async function ouvre(nom) {
     await rm(av, { recursive: true, force: true });
     await rm(join(d, "journal-avant.json"), { force: true });
     k.seq = k.c.passe.length;
+    repere(k);
     return k;
   })();
   ouvertes.set(nom, p);
@@ -178,6 +214,17 @@ async function regle(k, id, quoi) {
     await rangeApart(k);
     await k.ecriture;
     return { ok: true, id: n.id };
+  }
+  if (id === "all") {
+    if (quoi !== "keep") throw erreur("All at once, they can only be kept");
+    const l = k.c.passe.map((r) => r.op).filter((o) => o.alert);
+    for (const op of l) {
+      op.was = op.alert.now;
+      delete op.alert;
+      dis(k, { type: "settled", seq: k.seq, id: op.id });
+    }
+    if (l.length) await ecris(k);
+    return { ok: true, kept: l.length };
   }
   const r = k.c.passe.find((r) => r.op.id === id),
     op = r?.op;
@@ -247,7 +294,9 @@ async function pose(k) {
   }
   for (let i = 0; ; i++)
     try {
-      return await rename(t, f);
+      await rename(t, f);
+      repere(k);
+      return;
     } catch (e) {
       if (i > 7) {
         await rm(t, { force: true });
@@ -259,6 +308,43 @@ async function pose(k) {
 const garde = (k) => {
   ecris(k).catch(() => {});
 };
+/** a return point now and then while one draws : never waited for, never two at once */
+const TOUS = 10 * 6e4,
+  journalDe = (k) => ({ base: k.sc.cree, source: k.sc.source, done: k.faits, ops: ops(k) });
+function repere(k, j = journalDe(k)) {
+  if (k.repereEn || Date.now() - (k.repereLe || 0) < TOUS || !j.ops.length) return;
+  k.repereLe = Date.now();
+  k.repereEn = pointDe(join(CARTES, k.nom), { journal: structuredClone(j) })
+    .catch((e) => console.error(k.nom, ": no return point,", e.message))
+    .finally(() => {
+      k.repereEn = null;
+    });
+}
+/** a trial table keeps its folders beside it ; that of the person puts them in Documents */
+const SIENNE = normalize(CARTES) === normalize(join(ICI, "maps")),
+  RACINE = process.env.CARTOGRAPHE_DOCUMENTS || SIENNE ? racine() : join(CARTES, ".folders");
+if (!SIENNE) process.env.CARTOGRAPHE_TABLE_ESSAI = "1";
+const jugeIci = (p) => juge(p, { jeu: machine().game?.path, ici: ICI });
+/** makes the folder of a new map when one is asked : a path, or "auto" for the usual place. Gives back what undoes it */
+async function loge(b) {
+  if (b.folder == null || b.folder === "") return null;
+  const t = (typeof b.title === "string" && b.title.trim()) || b.name,
+    v = jugeIci(b.folder === "auto" ? propose(t, RACINE) : b.folder);
+  if (v.why) throw erreur(v.why);
+  const defait = await installe(CARTES, b.name, v.path, t).catch((e) => {
+    throw erreur(
+      /EACCES|EPERM/.test(e.code) ? "Windows does not let anything be written there. Choose another place." : e.message,
+      409,
+    );
+  });
+  return {
+    path: v.path,
+    defait: async () => {
+      await rm(join(v.path, "Map", "base"), { recursive: true, force: true });
+      await defait();
+    },
+  };
+}
 const dis = (k, m) => {
   const s = `data: ${JSON.stringify({ ...m, redo: k.c.futur.length })}\n\n`;
   for (const c of k.clients.values()) c.rep.write(s);
@@ -271,14 +357,18 @@ const MODES = {
       water: ["auto", "gorge", "around", "cut"],
     },
     shape: { water: ["auto", "gorge", "around", "cut"] },
-    forest: { mode: ["plant", "clear"], species: ["auto", "lowland", "mountain", "snow", "shrubs"] },
+    forest: {
+      mode: ["plant", "change", "clear"],
+      species: ["auto", "lowland", "mountain", "snow", "shrubs", ...Object.keys(BOIS)],
+    },
     dress: { mode: ["fields", "rocks", "flowers", "clear"] },
     terrain: { mode: ["block", "open"] },
+    coast: { mode: ["beach", "cliff", "free"] },
     water: { mode: ["paint", "fill", "ford", "dry", "fall"], shore: ["beach", "cliff", "marsh"] },
     army: { kind: ["start", "invasion"] },
     bend: { end: ["source", "mouth"] },
     current: { kind: ["ford", "deep", "ships"] },
-    road: { kind: ["great", "road", "path"] },
+    road: { kind: ["great", "road", "path", "foot"] },
   },
   LIGNE = (n, P, { LX, LZ }) => {
     if (
@@ -346,6 +436,8 @@ function verifie(k, op) {
     if (op[n] != null && !l.includes(op[n])) throw erreur(`"${n}" must be one of: ${l.join(", ")}`);
   if (op.op === "claim" && !(Number.isInteger(op.region) && op.region >= 0 && op.region < 65536))
     throw erreur('This gesture needs "region", the number of a region');
+  if (op.op === "harbour" && (typeof op.town !== "string" || (op.on != null && typeof op.on !== "boolean")))
+    throw erreur('This gesture needs "town", a name ; "on" is true or false');
   if (op.op === "holding") {
     if (typeof op.town !== "string" || typeof op.land !== "boolean")
       throw erreur('This gesture needs "town", a name, and "land", true or false');
@@ -358,8 +450,18 @@ function verifie(k, op) {
       op.regions.every(Number.isInteger)
     ))
       throw erreur('This gesture needs "regions", a list of numbers');
-    if (["province", "name", "owner", "faction", "climate", "rgb"].every((n) => op[n] == null))
-      throw erreur('This gesture needs "province", "name", "owner", "faction", "climate" or "rgb"');
+    if (
+      ["province", "name", "owner", "faction", "climate", "rgb", "capital", "secret", "play"].every(
+        (n) => op[n] == null,
+      )
+    )
+      throw erreur(
+        'This gesture needs "province", "name", "owner", "faction", "climate", "rgb", "capital", "secret" or "play"',
+      );
+    if (op.play != null && !["", "yes", "no"].includes(op.play))
+      throw erreur('"play" is "yes", "no", or "" to let the map decide');
+    if (op.secret != null && typeof op.secret !== "boolean") throw erreur('"secret" is true or false');
+    if (op.capital != null && typeof op.capital !== "boolean") throw erreur('"capital" is true or false');
     if (op.faction && !(typeof op.faction === "string" && /^[a-z0-9_]{3,90}$/i.test(op.faction)))
       throw erreur('"faction" is the key of a faction of the game');
     if (op.climate && !(typeof op.climate === "string" && Object.hasOwn(CLIMATS, op.climate)))
@@ -392,6 +494,8 @@ function verifie(k, op) {
       "terrain",
       "water",
       "claim",
+      "coast",
+      "bulldoze",
     ].includes(op.op) &&
     op.points == null
   )
@@ -410,6 +514,15 @@ function verifie(k, op) {
         p[1] > LZ + 30
       )
         throw erreur("A point falls outside the map");
+  }
+  if (op.op === "bulldoze") {
+    if (op.kinds != null && !(Array.isArray(op.kinds) && op.kinds.every((q) => RASE.includes(q))))
+      throw erreur(`"kinds" is a list among: ${RASE.join(", ")}`);
+    for (const n of ["towns", "armies"])
+      if (op[n] != null && !(Array.isArray(op[n]) && op[n].length < 200 && op[n].every((q) => typeof q === "string")))
+        throw erreur(`"${n}" is a list of names`);
+    if (!(op.kinds || RASE).length && !op.towns?.length && !op.armies?.length)
+      throw erreur("Say what goes: a family, or the name of a town");
   }
   if (
     op.op === "banks" &&
@@ -440,7 +553,9 @@ function verifie(k, op) {
     ground: ["radius", ...((op.mode || "paint") === "paint" ? ["texture"] : [])],
     terrain: ["radius", "mode"],
     claim: ["radius"],
+    coast: ["radius", "mode"],
     water: ["radius"],
+    bulldoze: ["radius"],
     town: ["name", "x", "z"],
     landmark: ["name", "x", "z"],
     place: ["model", "x", "z"],
@@ -449,6 +564,16 @@ function verifie(k, op) {
     current: ["target", "kind"],
   }))
     if (g === op.op) for (const n of l) if (op[n] == null) throw erreur(`This gesture needs "${n}"`);
+  if (
+    op.op === "campaign" &&
+    op.picture &&
+    !(fichierImage(op.picture) && existsSync(join(CARTES, k.nom, "images", op.picture)))
+  )
+    throw erreur("This picture is not on the map table");
+  if (op.op === "campaign" && op.art)
+    for (const v of Object.values(op.art))
+      if (v?.image && !(fichierImage(v.image) && existsSync(join(CARTES, k.nom, "images", v.image))))
+        throw erreur("This picture is not on the map table");
   if (op.op === "sheet") {
     if (typeof op.name !== "string" || !op.name.trim())
       throw erreur('This gesture needs "name", the town or the landmark');
@@ -467,14 +592,34 @@ function verifie(k, op) {
     op.texture != null &&
     !Object.keys(k.sc.noms_sols).some((n) => n.replace(/\d$/, "") === op.texture)
   )
-    throw erreur("Unknown ground texture");
+    throw erreur(
+      "Unknown ground texture. This map has " +
+        [...new Set(Object.keys(k.sc.noms_sols).map((n) => n.replace(/\d$/, "")))].join(", "),
+    );
   if (op.name != null) op.name = String(op.name).trim().slice(0, 80);
   if (op.faction != null) op.faction = String(op.faction).trim().slice(0, 60);
   if (["town", "landmark"].includes(op.op) && !op.name) throw erreur("It needs a name");
 }
+/** what a gesture made today takes with it. One read again from an older map stays as it was */
+function frais(k, op) {
+  if (CALMES.has(op.op)) op.calm = true;
+  if (op.op === "bend") op.spring = true;
+  if (EMERGENT.has(op.op)) op.emerge ??= true;
+  if (
+    op.op === "remove" &&
+    op.ids?.length &&
+    !op.ids.some((id) => {
+      const i = k.c.inst.get(id);
+      return (i && !i.fixe) || k.c.lieux.some((l) => l.id === id) || k.c.armees.some((a) => a.id === id);
+    })
+  )
+    throw erreur(
+      "Nothing to remove under " + (op.ids.length > 1 ? "these names" : "this name") + ": inspect gives the ids",
+    );
+}
 function fais(k, op, auteur, client) {
   verifie(k, op);
-  if (op.at == null && CALMES.has(op.op)) op.calm = true;
+  if (op.at == null) frais(k, op);
   op = {
     ...op,
     id: typeof op.id === "string" && /^[\w-]{1,24}$/.test(op.id) ? op.id : "g" + randomBytes(5).toString("hex"),
@@ -492,7 +637,8 @@ function fais(k, op, auteur, client) {
   } catch (e) {
     throw e.constructor === Error ? erreur(e.message) : e;
   }
-  const tenus = [...(k.zones || []), ...departs(k.c)];
+  const sien = op.op === "harbour" && k.c.villes.find((v) => v.nom === op.town),
+    tenus = [...(k.zones || []).filter((z) => !sien || (z.name !== sien.nom && z.name !== sien.en)), ...departs(k.c)];
   if (tenus.length) {
     const z = touchees(k.c, k.c.passe.at(-1), tenus);
     if (z.refuse.size && op.op !== "region") {
@@ -507,6 +653,86 @@ function fais(k, op, auteur, client) {
   dis(k, { type: "op", seq: k.seq, op: envoi, client });
   garde(k);
   return op;
+}
+/** a rehearsal : these gestures are made and taken back in one breath, before anyone can see them. What they would bring comes back : for each one, null or why it is refused, then the warnings after them. One refused is left out and the next are tried */
+async function repete(k, L, auteur) {
+  if (!Array.isArray(L) || !L.length || L.length > 60) throw erreur("A rehearsal takes 1 to 60 gestures");
+  if (k.clos) throw erreur("This map is being prepared again: wait a moment", 409);
+  k.zones = await zones(k.sc, join(CARTES, k.nom));
+  const manque = new Map();
+  for (const [i, op] of L.entries())
+    try {
+      await villeVoulue(k, op);
+    } catch (e) {
+      if (e.constructor !== Error) throw e;
+      manque.set(i, e.message);
+    } // a town or an object that cannot be brought refuses its own gesture, not the whole list
+  const c = k.c,
+    fu = c.futur,
+    n = c.passe.length,
+    results = [],
+    quais = new Map();
+  let faits = 0,
+    vues = null,
+    bon = n;
+  /** a region shared a moment ago, in this same list, has a name before it has a number for whoever asks */
+  const num = (v) => {
+    if (typeof v !== "string") return v;
+    const s = v.toLowerCase(),
+      g = c.regions.find((g) => [g.name, g.town].some((t) => t?.toLowerCase() === s));
+    if (!g)
+      throw erreur(
+        c.regions.length
+          ? `No region called "${v}". There are: ${c.regions
+              .map((g) => g.name)
+              .slice(0, 40)
+              .join(", ")}`
+          : "This map has no region yet: share_land draws them",
+      );
+    return g.id;
+  };
+  try {
+    for (const [i, q] of L.entries())
+      try {
+        if (manque.has(i)) throw erreur(manque.get(i));
+        const op = {
+          ...structuredClone(q),
+          id: "g" + randomBytes(5).toString("hex"),
+          by: auteur || "you",
+          at: Date.now(),
+        };
+        if (op.op === "claim") op.region = num(op.region);
+        if (op.op === "province" && Array.isArray(op.regions)) op.regions = op.regions.map(num);
+        if (Array.isArray(op.points)) op.points = op.points.map((p) => quais.get(String(p)) || p); // a harbour went to its quay : the roads of the list go there too
+        verifie(k, op);
+        frais(k, op);
+        c.applique(op);
+        if (op.op === "town") {
+          const v = c.villes.findLast((v) => v.nom === op.name);
+          if (v && (v.x !== op.x || v.z !== op.z)) quais.set(String([op.x, op.z]), [v.x, v.z]);
+        }
+        const sien = op.op === "harbour" && c.villes.find((v) => v.nom === op.town),
+          t = [...(k.zones || []).filter((z) => !sien || (z.name !== sien.nom && z.name !== sien.en)), ...departs(c)],
+          z = t.length && touchees(c, c.passe.at(-1), t);
+        if (z && z.refuse.size && op.op !== "region")
+          throw erreur(
+            "Protected: this would change " + phrase(z.refuse) + ". Work around it, or with a smaller brush",
+          );
+        faits++;
+        results.push(null);
+      } catch (e) {
+        if (e.constructor !== Error) throw e;
+        while (c.passe.length > bon) c.annule();
+        results.push(e.message);
+      } finally {
+        bon = c.passe.length;
+      }
+    if (faits && !k.sc.royaume) vues = verdict(c); // a large map is copied for its worker here and now, before the gestures are taken back
+  } finally {
+    while (c.passe.length > n) c.annule();
+    c.futur = fu;
+  }
+  return { accepted: faits, refused: results.find(Boolean) || null, results, warnings: vues && (await vues).warnings };
 }
 /** each takes back their own : the last gesture of this author goes, what others did since stays */
 /** undo, redo, take back : the answer waits for the disk, and a request sent again after a cut (same rid) is not played twice */
@@ -649,6 +875,7 @@ const lance = (quoi, a, cwd, max = 6000) =>
     p.on("error", (e) => non(erreur(e.code === "ENOENT" ? manque(quoi) : e.message, 503)));
     p.on("close", (c) => (c ? non(erreur(s.slice(-900) || "failed", 500)) : bon(s)));
   });
+const TOUT = 1 << 24; // an answer to read whole : a log is cut to its end, a list never
 let file = Promise.resolve();
 async function exporte(k) {
   await ecris(k);
@@ -656,6 +883,55 @@ async function exporte(k) {
   await verse(k, join(d, "raw"));
   const s = await lance("python", ["-u", join(ENGINE, "export.py"), k.nom], ICI);
   return { folder: join(d, "output"), log: s.trim() };
+}
+/** the grounds, trees, mountains and houses of the game itself, for a map drawn from nothing : a small piece of the kingdom, cut out once and kept out of the list of maps. The richest place is taken, whatever the kingdom */
+const LOOK = ".game-look",
+  unRoyaume = async () => {
+    for (const n of existsSync(CARTES) ? await readdir(CARTES) : [])
+      if (n[0] !== ".")
+        try {
+          if (JSON.parse(await readFile(join(CARTES, n, "base", "scene.json"), "utf8")).royaume) return n;
+        } catch {}
+    return null;
+  };
+let look_ = null;
+function allureDuJeu() {
+  return (look_ ||= (async () => {
+    const D = join(CARTES, LOOK);
+    if (existsSync(join(D, "base", "scene.json"))) return LOOK;
+    const n = await unRoyaume();
+    if (!n)
+      throw erreur("The grounds of the game come from a whole kingdom, and there is none here: choose another look");
+    const g = await ouvre(n),
+      c = g.c,
+      w = Math.min(70, c.W),
+      h = Math.min(70, c.H),
+      O = [...c.inst.values()];
+    let m = null;
+    for (const v of c.villes) {
+      const x = Math.max(0, Math.min(c.W - w, Math.round(v.x / c.UX - w / 2))) & ~1,
+        l = Math.max(0, Math.min(c.H - h, Math.round(c.H - v.z / c.UZ - h / 2))),
+        q = new Set(
+          O.filter(
+            (i) =>
+              i.p[0] > x * c.UX && i.p[0] < (x + w) * c.UX && c.H - i.p[2] / c.UZ > l && c.H - i.p[2] / c.UZ < l + h,
+          ).map((i) => i.m),
+        ).size;
+      if (!m || q > m.q) m = { q, f: [x, l, w, h] };
+    }
+    if (!m) throw erreur("This kingdom has no town yet: choose another look");
+    await mkdir(D, { recursive: true });
+    try {
+      await verse(g, join(D, "brut"));
+      await lance("python", ["-u", join(ICI, "extraire.py"), LOOK, "morceau", n, ...m.f.map(String)], ICI);
+    } finally {
+      await rm(join(D, "brut"), { recursive: true, force: true });
+      if (!existsSync(join(D, "base", "scene.json"))) await rm(D, { recursive: true, force: true });
+    }
+    return LOOK;
+  })().finally(() => {
+    look_ = null;
+  }));
 }
 /** the present state of a map, layer by layer, for the Python steps */
 /** the bridges over ships a new road has just made */
@@ -683,13 +959,22 @@ async function verse(k, t) {
   await rm(t, { recursive: true, force: true });
   await mkdir(t, { recursive: true });
   const c = k.c,
-    B = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+    B = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength),
+    seul =
+      !c.regions.length && !/^neuf:/.test(k.sc.source || "") && c.villes.some((v) => !v.sans) ? partageSeul(c) : null;
   await Promise.all([
-    ...Object.entries(c.C).map(([n, q]) => writeFile(join(t, n + ".bin"), B(q.a))),
+    ...Object.entries(c.C).map(([n, q]) =>
+      writeFile(join(t, n + ".bin"), B(n === "S" ? solDuJeu(c) : n === "P" && seul ? seul.a : q.a)),
+    ),
     writeFile(
       join(t, "state.json"),
       JSON.stringify({
-        objects: [...c.inst.values()].map((i) => ({ ...i, y: c.yDe(i) })),
+        objects: [...c.inst.values()].map((i) => ({
+          ...i,
+          M: c.mDe(i),
+          y: c.yDe(i),
+          ...(i.t?.fire ? { feux: feuxDe(i.m, c.mDe(i), i.p[0], c.yDe(i), i.p[2]) } : {}),
+        })),
         trees: c.arb.filter((a) => !a.mort).map((a) => [a.x, a.z, c.essences[a.e], a.l, a.t]),
         towns: c.villes,
         landmarks: c.lieux,
@@ -740,10 +1025,19 @@ const catalogue = () =>
       catalogue_ = null;
       throw e;
     }));
+const duJeu = async (m) =>
+  m.startsWith("ville:") && estPort(m)
+    ? !!jeuDuKit() && VILLES_DU_JEU.some((v) => "ville:" + modeleDePort(v) === m)
+    : m.startsWith("bois:")
+      ? Object.hasOwn(BOIS, m.slice(5)) && !!jeuDuKit()
+      : m.startsWith("ville:")
+        ? VILLES_DU_JEU.includes(m.slice(6)) && !!jeuDuKit()
+        : (await catalogue()).some((q) => q[0] === m);
 async function vueObjet(m) {
-  if (!(await catalogue()).some((q) => q[0] === m)) throw erreur("The game has no such object", 404);
+  if (!(await duJeu(m))) throw erreur("The game has no such object", 404);
   const f = nomVue(m);
   if (!existsSync(f)) {
+    await mkdir(BIB, { recursive: true });
     aVoir.add(m);
     const t = vues.then(async () => {
       if (existsSync(f)) return;
@@ -757,11 +1051,72 @@ async function vueObjet(m) {
   }
   return f;
 }
+const titreDe = (k) => k.sc.titre || k.nom[0].toUpperCase() + k.nom.slice(1).replaceAll("-", " ");
+/** the campaign sheet as the game must receive it : what the author wrote, and the rest filled from the map */
+/** the lands of Immortal Empires seen from afar, read in the kit of this computer. Nothing of the game is given with the tool : without the kit there is no outline */
+let ombre = null;
+const silhouette = () =>
+  (ombre ||= (async () => {
+    const K = jeuDuKit();
+    if (!K) return {};
+    const d = join(K, "raw_data/EmpireDesignData/campaign_maps"),
+      n = (await readdir(d).catch(() => []))
+        .filter((q) => /^wh3_main_combi_map_\d+$/.test(q))
+        .sort()
+        .at(-1);
+    if (!n) return {};
+    try {
+      const { litHex } = await import("./projet.mjs"),
+        m = litHex(await readFile(join(d, n, "map.hex"))),
+        w = 360,
+        h = Math.round((w * m.H) / m.W);
+      let bits = "";
+      for (let j = 0; j < h; j++)
+        for (let i = 0; i < w; i++)
+          bits +=
+            m.genre[Math.floor(((h - 1 - j + 0.5) / h) * m.H) * m.W + Math.floor(((i + 0.5) / w) * m.W)] === 1 ? 0 : 1;
+      return { w, h, bits };
+    } catch {
+      return {};
+    }
+  })());
+const dateDe = (f) =>
+  stat(f).then(
+    (s) => s.mtimeMs,
+    () => 0,
+  );
+const feuilleDe = (k) => {
+  const c = k.c,
+    s = campagne({
+      written: c.campagne,
+      title: titreDe(k),
+      land: paysage(c),
+      stale: perimes(c),
+      regions: c.regions,
+      towns: c.villes,
+      armies: c.armees,
+      factions: factions() || [],
+    });
+  return {
+    name: s.name,
+    text: s.text,
+    short: s.victory.short,
+    long: s.victory.long,
+    hidden: c.campagne.hidden || [],
+    picture: s.picture ? join(CARTES, k.nom, "images", s.picture) : null,
+  };
+};
+const leBois = async (k) => {
+  const s = JSON.parse(await readFile(join(CARTES, k.nom, "base", "scene.json"), "utf8"));
+  return { models: s.modeles, trees: s.arbres, woods: s.bois || [] };
+}; // too long for the last line of a program
 async function apporte(k, m) {
-  if (k.sc.modeles[m]) return { model: m, there: true };
-  if (!(await catalogue()).some((q) => q[0] === m)) throw erreur("The game has no such object", 404);
+  const foret = m.startsWith("bois:") && m.slice(5);
+  if (foret ? k.sc.bois?.includes(foret) : k.sc.modeles[m]) return { model: m, there: true };
+  if (foret && k.sc.royaume) throw erreur("The woods of the other lands belong to a region: open one in detail first");
+  if (!(await duJeu(m))) throw erreur("The game has no such object", 404);
   if (travaux.has(k.nom)) throw erreur("This map is already being prepared", 409);
-  const t = lance("python", [join(ENGINE, "library.py"), "add", k.nom, m], ICI);
+  const t = lance("python", [join(ENGINE, "library.py"), "add", k.nom, m], ICI, TOUT);
   travaux.set(k.nom, t);
   let r;
   try {
@@ -769,10 +1124,50 @@ async function apporte(k, m) {
   } finally {
     travaux.delete(k.nom);
   }
-  if (!r.models[m]) throw erreur("This object " + (r.refused[0]?.[1] || "could not be brought"));
+  if (foret ? !(r = { ...r, ...(await leBois(k)) }).woods.includes(foret) : !r.models[m])
+    throw erreur(
+      (foret
+        ? "These trees "
+        : m.startsWith("ville:")
+          ? `The town "${m.slice(6)}" of the game `
+          : `The object "${m.split("/").at(-1)}" `) + (r.refused[0]?.[1] || "could not be brought"),
+    );
   Object.assign(k.sc.modeles, r.models);
-  dis(k, { type: "reload" });
+  await dessusMonts(k.sc, join(CARTES, k.nom, "base"), k.c.base.dessus);
+  if (foret) {
+    k.sc.bois = r.woods;
+    for (const n in r.trees)
+      if (!k.sc.arbres[n]) {
+        k.sc.arbres[n] = r.trees[n];
+        k.c.essences.push(n);
+      }
+  }
+  dis(k, { type: "models", models: foret ? [m] : Object.keys(r.models) });
   return { model: m };
+}
+
+/** the town of the game a gesture asks for, when this map has never had one */
+const villeVoulue = async (k, op) => {
+  if (
+    op?.op === "forest" &&
+    op.mode !== "clear" &&
+    Object.hasOwn(BOIS, String(op.species)) &&
+    !k.sc.bois?.includes(op.species)
+  )
+    return void (await apporte(k, "bois:" + op.species));
+  const m = op?.op === "town" && !op.unique && op.prefab ? "ville:" + op.prefab : op?.op === "model" ? op.model : null;
+  if ((op?.op === "harbour" && op.on !== false) || (op?.op === "town" && op.harbour)) {
+    const v = op.op === "town" ? op.prefab : k.c.villes.find((v) => v.nom === op.town || v.en === op.town)?.prefab,
+      p = v && !op.unique && modeleDePort(v);
+    if (p && !k.sc.modeles["ville:" + p] && (await duJeu("ville:" + p))) await apporte(k, "ville:" + p).catch(() => {});
+  }
+  if (m && String(m).startsWith("ville:") && !k.sc.modeles[m] && (await duJeu(m))) await apporte(k, m);
+};
+/** the towns made by hand, in the folder of the towns, and one of them brought to a map */
+const villesANous = async () => [];
+async function apporteVille(k, cle) {
+  const f = (await villesANous()).find((q) => q.key === cle);
+  if (!f) throw erreur("There is no such town", 404);
 }
 
 // ---- web
@@ -804,6 +1199,20 @@ async function fichier(q, r, racine, chemin, cache) {
     r.writeHead(304);
     return r.end();
   }
+  const de = +/^bytes=(\d+)-$/.exec(q.headers.range || "")?.[1];
+  if (de >= s.size) {
+    r.writeHead(416, { "content-range": `bytes */${s.size}` });
+    return r.end();
+  }
+  if (de >= 0) {
+    r.writeHead(206, {
+      "content-type": "application/octet-stream",
+      "content-length": s.size - de,
+      "content-range": `bytes ${de}-${s.size - 1}/${s.size}`,
+      "cache-control": "no-store",
+    });
+    return createReadStream(f, { start: de }).pipe(r);
+  }
   r.writeHead(200, {
     "content-type": MIME[extname(f)] || "application/octet-stream",
     "content-length": s.size,
@@ -821,12 +1230,13 @@ async function traite(q, r) {
   if (p[0] === "cartes" && nomBon(p[1] || "") && ["base", "renders", "images"].includes(p[2]))
     return fichier(q, r, join(CARTES, p[1], p[2]), p.slice(3).join("/"));
   if (p[0] !== "api") return fichier(q, r, join(ICI, "app"), u.pathname === "/" ? "index.html" : u.pathname.slice(1));
-  if (p[1] === "ping") return json(r, { ok: true, app: "cartographe", pid: process.pid });
+  if (p[1] === "arret" && q.method === "POST") return json(r, await arret());
+  if (p[1] === "ping") return json(r, { ok: true, app: "cartographe", pid: process.pid, maps: marqueDe(CARTES) });
   if (p[1] === "cartes") {
     const o = [];
     for (const n of existsSync(CARTES) ? await readdir(CARTES) : []) {
       const f = join(CARTES, n, "base", "scene.json");
-      if (!existsSync(f)) continue;
+      if (n[0] === "." || !existsSync(f)) continue;
       const k = ouvertes.has(n) ? await ouvertes.get(n) : null;
       let g = k ? k.c.passe.length : 0;
       if (!k && existsSync(join(CARTES, n, "journal.json")))
@@ -834,20 +1244,52 @@ async function traite(q, r) {
       const s = k?.sc || JSON.parse(await readFile(f, "utf8"));
       o.push({
         name: n,
+        ...(n === "example" ? { sample: true } : {}),
         ...(s.titre ? { title: s.titre } : {}),
         hexes: s.hex,
         source: s.source,
         made: s.cree,
         gestures: g,
-        towns: s.villes.map((v) => v.en),
+        towns: k ? k.c.villes.map((v) => v.en) : s.villes.map((v) => v.en),
+        changed: Math.max(await dateDe(f), await dateDe(join(CARTES, n, "journal.json"))),
+        picture: Math.round(await dateDe(join(CARTES, n, "images", "card.jpg"))),
+        ...((h) => (h ? { folder: h } : {}))(maison(CARTES, n)),
       });
     }
+    if (u.searchParams.has("lost")) return json(r, { maps: o, lost: perdues(CARTES) });
     return json(
       r,
       o.sort((a, b) => (b.name === PREMIERE) - (a.name === PREMIERE)),
     );
   }
+  if (p[1] === "dossier") {
+    const t = u.searchParams.get("title"),
+      c = u.searchParams.get("path");
+    if (c != null) return json(r, jugeIci(c));
+    const v = jugeIci(propose(t || "My map", RACINE));
+    return json(r, v);
+  }
+  if (p[1] === "adopte" && q.method === "POST") {
+    const { path } = JSON.parse(await corps(q));
+    if (typeof path !== "string" || !path.trim()) throw erreur("Which folder?");
+    return json(
+      r,
+      await adopte(CARTES, path).catch((e) => {
+        throw erreur(e.message);
+      }),
+    );
+  }
+  if (p[1] === "towns") return json(r, await villesANous());
   if (p[1] === "factions") return json(r, factions() || []);
+  if (p[1] === "machine") {
+    if (q.method !== "POST") return json(r, machine());
+    const { game } = JSON.parse(await corps(q));
+    if (typeof game !== "string") throw erreur("Which folder?");
+    const m = choisitJeu(game);
+    if (m.why) throw erreur(m.why);
+    return json(r, m);
+  }
+  if (p[1] === "silhouette") return json(r, await silhouette());
   if (p[1] === "objets") return json(r, await catalogue());
   if (p[1] === "objet") {
     const f = await vueObjet(u.searchParams.get("m") || "");
@@ -872,37 +1314,49 @@ async function traite(q, r) {
   if (p[1] === "nouvelle" && q.method === "POST") {
     const b = JSON.parse(await corps(q));
     if (!nomBon(b.name || "")) throw erreur("A map name uses letters, digits and dashes");
-    if (existsSync(join(CARTES, b.name)) && !b.refresh) throw erreur("A map with this name already exists", 409);
+    if ((existsSync(join(CARTES, b.name)) || perdues(CARTES).includes(b.name)) && !b.refresh)
+      throw erreur("A map with this name already exists", 409);
+    let chez = null;
     if (b.source === "project") {
       if (b.refresh) throw erreur("This map is a copy: open the project again, under another name, to read it anew");
       if (typeof b.path !== "string" || !b.path.trim()) throw erreur("Which folder?");
       if (b.frame && !(Array.isArray(b.frame) && b.frame.length === 4 && b.frame.every(Number.isInteger)))
         throw erreur("A frame is column, row, width, height, in whole hexes");
-      const l = b.look || "example";
-      if (!nomBon(l)) throw erreur("There is no map called " + l);
+      const l = b.look === "game" || (!b.look && (await unRoyaume())) ? await allureDuJeu() : b.look || "example";
+      if (l !== LOOK && !nomBon(l)) throw erreur("There is no map called " + l);
       if (travaux.has(b.name)) throw erreur("This map is already being prepared", 409);
+      chez = await loge(b);
       const t = lance(
         "node",
         [join(ICI, "ouvrir.mjs"), b.name, l, b.frame ? b.frame.join() : "all", b.path.trim().replace(/^"|"$/g, "")],
         ICI,
+        TOUT,
       ).catch((e) => {
         throw erreur(e.message.trim(), 400);
       });
       travaux.set(b.name, t);
       try {
-        return json(r, { ok: true, ...JSON.parse((await t).trim().split("\n").at(-1)) });
+        return json(r, {
+          ok: true,
+          ...JSON.parse((await t).trim().split("\n").at(-1)),
+          ...(chez ? { folder: chez.path } : {}),
+        });
       } finally {
         travaux.delete(b.name);
         if (!existsSync(join(CARTES, b.name, "base", "scene.json")))
-          await rm(join(CARTES, b.name), { recursive: true, force: true });
+          await (chez ? chez.defait() : rm(join(CARTES, b.name), { recursive: true, force: true }));
       }
     }
     if (b.source === "new") {
       if (b.refresh) throw erreur("A map drawn from nothing has no source to read again");
-      if (![b.width, b.height].every((v) => Number.isInteger(v) && v >= 40 && v <= 400))
-        throw erreur("A new map is 40 to 400 hexes wide and high");
+      {
+        const m = refus(b.width, b.height);
+        if (m) throw erreur(m);
+      }
       if (!["land", "island", "sea", "heights"].includes(b.start || "land"))
         throw erreur("A new map starts as land, island or sea, or from a picture of heights");
+      if (b.coast != null && !/^[nesw]{0,4}$/.test(b.coast))
+        throw erreur('"coast" says on which sides of a land the sea lies: n, e, s, w, or several of them');
       const re =
         b.start === "heights"
           ? [typeof b.path === "string" ? b.path.trim().replace(/^"|"$/g, "") : "", b.summit ?? 6, b.sea ?? 0]
@@ -912,10 +1366,11 @@ async function traite(q, r) {
         if (!(re[1] >= 1 && re[1] <= 14)) throw erreur("The highest summit is 1 to 14 units high");
         if (!(re[2] >= 0 && re[2] <= 90)) throw erreur("The sea takes 0 to 90 % of the heights");
       }
-      const l = b.look || "example";
-      if (!nomBon(l) || (l !== "example" && !existsSync(join(CARTES, l, "base", "scene.json"))))
+      const l = b.look === "game" || (!b.look && (await unRoyaume())) ? await allureDuJeu() : b.look || "example";
+      if ((l !== LOOK && !nomBon(l)) || (l !== "example" && !existsSync(join(CARTES, l, "base", "scene.json"))))
         throw erreur("There is no map called " + l + " to take the grounds and models from");
       if (travaux.has(b.name)) throw erreur("This map is already being prepared", 409);
+      chez = await loge(b);
       const t = lance(
         "node",
         [
@@ -923,7 +1378,7 @@ async function traite(q, r) {
           b.name,
           b.width,
           b.height,
-          b.start || "land",
+          (b.start || "land") + ((b.start || "land") === "land" && b.coast ? "-" + b.coast : ""),
           l,
           typeof b.title === "string" ? b.title.replace(/[\r\n"]/g, " ").trim() : "",
           ...re,
@@ -934,11 +1389,11 @@ async function traite(q, r) {
       });
       travaux.set(b.name, t);
       try {
-        return json(r, { ok: true, log: await t });
+        return json(r, { ok: true, log: await t, ...(chez ? { folder: chez.path } : {}) });
       } finally {
         travaux.delete(b.name);
         if (!existsSync(join(CARTES, b.name, "base", "scene.json")))
-          await rm(join(CARTES, b.name), { recursive: true, force: true });
+          await (chez ? chez.defait() : rm(join(CARTES, b.name), { recursive: true, force: true }));
       }
     }
     throw erreur("Unknown source");
@@ -947,12 +1402,23 @@ async function traite(q, r) {
   const k = await ouvre(p[2] || ""),
     c = k.c,
     a = p[3];
+  if (a === "towns" && q.method === "POST") {
+    const { key } = JSON.parse(await corps(q));
+    if (typeof key !== "string") throw erreur("Which town?");
+    return json(r, await apporteVille(k, key));
+  }
   if (a === "objets" && q.method === "POST") {
     const { model } = JSON.parse(await corps(q));
     if (typeof model !== "string") throw erreur("Which object?");
     return json(r, await apporte(k, model));
   }
   if (q.method === "GET") {
+    if (a === "points")
+      return json(r, {
+        points: await points(join(CARTES, k.nom)),
+        gestures: k.c.passe.length,
+        folder: maison(CARTES, k.nom),
+      });
     if (a === "journal")
       return json(r, {
         run: RUN,
@@ -967,13 +1433,24 @@ async function traite(q, r) {
     if (a === "regions")
       return json(
         r,
-        [...mesureRegions(c).regions.values()].map((g) => ({
-          ...g.r,
-          hexes: g.n,
-          pieces: g.pieces.length,
-          middle: g.n ? [g.x, g.z] : null,
-          neighbours: [...g.voisins].sort((p, q) => q[1] - p[1]).map((q) => q[0]),
-        })),
+        [...mesureRegions(c).regions.values()]
+          .map((g) => ({
+            ...g.r,
+            hexes: g.n,
+            pieces: g.pieces.length,
+            middle: g.n ? [g.x, g.z] : null,
+            neighbours: [...g.voisins].sort((p, q) => q[1] - p[1]).map((q) => q[0]),
+            ...(g.r.province && capitaleDe(c, g.r.province) === g.r ? { capital: 1 } : {}),
+          }))
+          .concat(
+            [...mesureMers(c).mers.values()].map((g) => ({
+              ...g.r,
+              hexes: g.n,
+              pieces: 1,
+              middle: g.ici,
+              neighbours: [...g.terres, ...g.mers],
+            })),
+          ),
       );
     if (a === "controles") return json(r, await controle(k));
     if (a === "etat")
@@ -985,6 +1462,10 @@ async function traite(q, r) {
         landmarks: c.lieux,
         regions: c.regions,
         sheets: Object.values(c.fiches),
+        campaign: c.campagne,
+        stale: perimes(c),
+        title: titreDe(k),
+        land: paysage(c),
         armies: c.armees,
         lakes: c.lacs.map((l) => ({ id: l.id, name: l.nom, level: l.y, cells: l.s.size })),
         rivers: c.eau.map((e) => ({
@@ -1031,6 +1512,57 @@ async function traite(q, r) {
           : {}),
       });
     }
+    if (a === "objet") {
+      const i = c.inst.get(u.searchParams.get("id"));
+      if (!i || i.fixe) throw Error("No object under this name");
+      const t = tenueDe(c, i);
+      return json(r, {
+        id: i.id,
+        model: i.m,
+        town: i.ville,
+        x: i.p[0],
+        z: i.p[2],
+        rot: t.rot,
+        size: t.size,
+        lift: t.lift,
+        hold: t.hold,
+        ...(t.on ? { on: t.on } : {}),
+        lean: t.lean || 0,
+        group: t.group,
+        lock: !!t.lock,
+        lit: !!t.fire,
+      });
+    }
+    if (a === "murs") {
+      const d = join(CARTES, k.nom, "base"),
+        lit = async (f, T) => {
+          const q = await readFile(join(d, f));
+          return new T(q.buffer, q.byteOffset, q.byteLength / T.BYTES_PER_ELEMENT);
+        };
+      return json(
+        r,
+        mesureMurs(
+          c,
+          { sommets: await lit("sommets.bin", Uint8Array), indices: await lit("indices.bin", Uint32Array) },
+          u.searchParams.get("town"),
+        ),
+      );
+    }
+    if (a === "cases" || a === "places") {
+      const F = (u.searchParams.get("frame") || "").split(",").map(Number),
+        n = (q) => (u.searchParams.has(q) ? Number(u.searchParams.get(q)) : undefined);
+      if (F.length !== 4 || !F.every(Number.isFinite)) throw erreur("A frame is column, row, width, height, in hexes");
+      try {
+        return json(
+          r,
+          a === "cases"
+            ? cases(c, F, u.searchParams.get("layer") || "terrain", n("every"))
+            : places(c, F, { apart: n("apart"), limit: n("limit") }),
+        );
+      } catch (e) {
+        throw e.constructor === Error ? erreur(e.message) : e;
+      }
+    }
     if (a === "point") {
       const x = +u.searchParams.get("x"),
         z = +u.searchParams.get("z"),
@@ -1057,6 +1589,22 @@ async function traite(q, r) {
             id: i.id,
             model: i.m,
             town: i.ville,
+            held: i.t
+              ? [
+                  i.t.hold === "fixed"
+                    ? "hung at " + i.t.lift
+                    : i.t.hold === "on"
+                      ? "on " + i.t.on
+                      : i.t.lift
+                        ? "raised " + i.t.lift
+                        : "",
+                  i.t.group ? "group " + i.t.group : "",
+                  i.t.lock ? "locked" : "",
+                  i.t.fire ? "lit" : "",
+                ]
+                  .filter(Boolean)
+                  .join(", ") || undefined
+              : undefined,
             distance: +Math.hypot(i.p[0] - x, i.p[2] - z).toFixed(1),
             x: +i.p[0].toFixed(2),
             z: +i.p[2].toFixed(2),
@@ -1091,6 +1639,62 @@ async function traite(q, r) {
       if (w) q.headers["content-type"] === "image/png" ? w.bon(b) : w.non(b.toString().slice(0, 400));
       return json(r, { ok: !!w });
     }
+    if (a === "return") {
+      const { id } = JSON.parse(await corps(q));
+      if (k.clos) throw erreur("This map is being prepared again: wait a moment", 409);
+      k.clos = true;
+      try {
+        await ecris(k);
+        await k.repereEn;
+        const n = await reviens(join(CARTES, k.nom), String(id), k.sc.cree, journalDe(k)).catch((e) => {
+          throw erreur(e.message, 409);
+        });
+        clearTimeout(k.reprise);
+        ouvertes.delete(k.nom);
+        dis(k, { type: "reload" });
+        return json(r, { ok: true, gestures: n.gestures });
+      } catch (e) {
+        k.clos = false;
+        throw e;
+      }
+    }
+    if (a === "card") {
+      const b = await corps(q, 2e6),
+        d = join(CARTES, k.nom, "images");
+      if (b.subarray(0, 3).toString("hex") !== "ffd8ff") throw erreur("The picture of a map is a JPEG");
+      await mkdir(d, { recursive: true });
+      await writeFile(join(d, "card.jpg"), b);
+      return json(r, { ok: true });
+    }
+    if (a === "art") {
+      // a picture for the game, brought by its author : raw from the window, by its path from an AI
+      let use = u.searchParams.get("use"),
+        how = u.searchParams.get("how"),
+        b = await corps(q, 1e8);
+      if (/json/.test(q.headers["content-type"] || "")) {
+        const d = JSON.parse(b.toString() || "{}");
+        use = d.use;
+        how = d.how;
+        if (typeof d.path !== "string" || !d.path.trim()) throw erreur("Which picture? Give its path");
+        b = await readFile(d.path.trim().replace(/^"|"$/g, "")).catch(() => {
+          throw erreur("This picture was not found");
+        });
+      }
+      if (!Object.hasOwn(IMAGES_DU_JEU, use || "")) throw erreur('"use" is minimap or zoomed');
+      if (!["over", "whole"].includes(how))
+        throw erreur('"how" is over, your strokes on the drawing, or whole, your picture in its place');
+      const d = join(CARTES, k.nom, "images");
+      let p;
+      try {
+        p = await rapporte(c, use, b, how, join(CARTES, k.nom, "export", "minimap", use + "-layers"), d);
+      } catch (e) {
+        throw e.code === 400 ? erreur(e.message) : e;
+      }
+      const n = createHash("sha256").update(p.picture).digest("hex").slice(0, 16) + ".png";
+      await mkdir(d, { recursive: true });
+      if (!existsSync(join(d, n))) await writeFile(join(d, n), p.picture);
+      return json(r, { ok: true, image: n, how: p.how, notes: p.notes, ...(p.changed ? { changed: p.changed } : {}) });
+    }
     if (a === "picture") {
       const b = await corps(q, 1e7),
         t =
@@ -1109,6 +1713,19 @@ async function traite(q, r) {
       return json(r, { ok: true, image: n });
     }
     const b = JSON.parse((await corps(q)).toString() || "{}");
+    if (a === "layers") {
+      if (!Object.hasOwn(IMAGES_DU_JEU, b.use || "")) throw erreur('"use" is minimap or zoomed');
+      await ecris(k);
+      return json(r, {
+        ok: true,
+        ...JSON.parse(
+          (await lance("node", [join(ICI, "minicarte.mjs"), k.nom, "", CARTES, "--layers", b.use], ICI))
+            .trim()
+            .split("\n")
+            .at(-1),
+        ),
+      });
+    }
     if (a === "voit") {
       const w = k.clients.get(b.client);
       if (w) w.voit = true;
@@ -1117,15 +1734,29 @@ async function traite(q, r) {
     if (a === "op") {
       k.zones = await zones(k.sc, join(CARTES, k.nom));
       if (b.op?.note != null) b.op.note = note(b.op.note);
+      await villeVoulue(k, b.op);
       const op = fais(k, b.op, b.by, b.client);
       await k.ecriture.catch(() => {});
       const v =
         ["river", "bend", "current"].includes(op.op) &&
         k.c.eau.find((q) => q.id === (op.op === "river" ? op.id : op.target));
+      const rase =
+        op.op === "bulldoze" &&
+        bilanRase(
+          k.c,
+          k.c.passe.find((r) => r.op.id === op.id),
+        );
       return json(r, {
         ok: true,
         seq: k.seq,
         id: op.id,
+        ...(rase
+          ? {
+              gone: rase.gone,
+              ...(rase.towns.length ? { towns_left: rase.towns } : {}),
+              ...(rase.armies.length ? { armies_left: rase.armies } : {}),
+            }
+          : {}),
         ...(op.touches ? { touches: op.touches } : {}),
         ...(v ? { crossing: traversee(k.c, v).text } : {}),
         ...(k.c.passe.at(-1)?.op.id === op.id && (k.c.passe.at(-1).dit || k.c.passe.at(-1).noue)?.length
@@ -1140,6 +1771,21 @@ async function traite(q, r) {
     }
     if (a === "annuler") return json(r, await tient(k, b.rid, "undone", () => recule(k, borne1(b.n), b.by, b.force)));
     if (a === "refaire") return json(r, await tient(k, b.rid, "redone", () => avance(k, borne1(b.n))));
+    if (a === "repete") return json(r, await repete(k, b.ops, b.by));
+    if (a === "ligne") {
+      if (
+        !Array.isArray(b.points) ||
+        !b.points.length ||
+        b.points.length > 400 ||
+        !b.points.every((p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite))
+      )
+        throw erreur("points must be a list of positions");
+      try {
+        return json(r, ligne(c, b.points));
+      } catch (e) {
+        throw e.constructor === Error ? erreur(e.message) : e;
+      }
+    }
     if (a === "noter") {
       const o = c.passe.find((q) => q.op.id === b.id)?.op;
       if (!o) throw erreur("This gesture is no longer on the map", 404);
@@ -1177,7 +1823,31 @@ async function traite(q, r) {
   }
   return json(r, { error: "Not found" }, 404);
 }
-const controle = (k) => controles(k.c);
+const fil = (d) =>
+  new Promise((bon, non) => {
+    const w = new Worker(new URL("./controleur.mjs", import.meta.url), { workerData: d });
+    w.once("message", bon);
+    w.once("error", non);
+  });
+/** the checks of a region as it stands at this instant : at once when it is small, else on a copy, in a worker */
+const verdict = (c) => {
+  if (c.W * c.H < 12000) return controles(c);
+  const { passe, futur, rec, sale, marchable, ...tout } = c;
+  return fil({ carte: tout });
+};
+/** a large map takes seconds : another thread works it out, once per state, while the map keeps answering */
+function controle(k) {
+  const n = k.seq,
+    c = k.c;
+  if (c.W * c.H < 12000) return controles(c);
+  if (k.vu?.seq === n) return k.vu.p; // a small map is checked at once ; a large one beside, so that its gestures never wait
+  const p = verdict(c);
+  p.catch(() => {
+    if (k.vu?.p === p) k.vu = null;
+  });
+  k.vu = { seq: n, p };
+  return p;
+}
 const borne1 = (n) => Math.max(1, Math.min(500, n | 0 || 1));
 let vu = Date.now();
 if (arg("--repos"))
@@ -1203,21 +1873,30 @@ const S = http.createServer((q, r) =>
         );
   }),
 );
+S.keepAliveTimeout = 75000; // longer than any browser keeps a quiet line, so that a gesture never leaves on one that is being closed
 S.on("error", (e) => {
-  if (e.code === "EADDRINUSE") {
-    console.log(`Already running on http://127.0.0.1:${PORT}`);
-    arg("--ouvrir") && fenetre();
-    setTimeout(() => process.exit(0), 300);
-  } else throw e;
+  if (e.code !== "EADDRINUSE") throw e;
+  fetch(`http://127.0.0.1:${PORT}/api/ping`, { signal: AbortSignal.timeout(2500) })
+    .then((r) => r.json())
+    .catch(() => ({}))
+    .then((r) => {
+      if (r.maps !== marqueDe(CARTES) && essaisPort++ < 40) {
+        PORT++;
+        return ecoute();
+      } // the place is taken by other maps, or by another program : the next one
+      console.log(`Already running on http://127.0.0.1:${PORT}`);
+      arg("--ouvrir") && fenetre();
+      setTimeout(() => process.exit(0), 300);
+    });
 });
 // its own profile, so that Windows gives this window the strong graphics card
-const fenetre = () =>
+const fenetre = (port = PORT) =>
   !EDGE
-    ? console.log(manque("browser") + ` You can also open http://127.0.0.1:${PORT} in the browser of your choice.`)
+    ? console.log(manque("browser") + ` You can also open http://127.0.0.1:${port} in the browser of your choice.`)
     : spawn(
         EDGE,
         [
-          `--app=http://127.0.0.1:${PORT}/${arg("--map") ? "?map=" + encodeURIComponent(arg("--map")) : ""}`,
+          `--app=http://127.0.0.1:${port}/${arg("--map") ? "?map=" + encodeURIComponent(arg("--map")) : "home.html"}`,
           "--window-size=1680,1000",
           "--force_high_performance_gpu",
           "--no-first-run",
@@ -1226,13 +1905,39 @@ const fenetre = () =>
         ],
         { detached: true, stdio: "ignore" },
       ).unref();
-if (!(existsSync(CARTES) && (await readdir(CARTES)).some((n) => existsSync(join(CARTES, n, "base", "scene.json")))))
+if (!(
+  existsSync(CARTES) &&
+  (await readdir(CARTES)).some((n) => n[0] !== "." && existsSync(join(CARTES, n, "base", "scene.json")))
+))
   await exemple(CARTES);
-S.listen(PORT, "127.0.0.1", () => {
+const CLE = join(CARTES, ".open.json"),
+  autre = await tableOuverte(CARTES);
+if (autre) {
+  console.log(`These maps are already open: http://127.0.0.1:${autre.port}`);
+  arg("--ouvrir") && fenetre(autre.port);
+  await new Promise((r) => setTimeout(r, 300));
+  process.exit(0);
+}
+const ecoute = () => S.listen(PORT, "127.0.0.1");
+S.once("listening", () => {
+  writeFileSync(CLE, JSON.stringify({ port: PORT, pid: process.pid }));
   setTimeout(balaie, 1500);
+  if (existsSync(join(ICI, "ecus.py")))
+    lance("python", [join(ICI, "ecus.py"), "--if-old"], ICI).catch((e) =>
+      console.error("The banners were not refreshed:", e.message.trim().split("\n").pop()),
+    ); // the workshop's own table of banners : what it changed is copied at each start
   console.log(`The map table is ready: http://127.0.0.1:${PORT}`);
   arg("--ouvrir") && fenetre();
 });
+ecoute();
+/** asked by whoever started it, from the command line. A person who has the window open keeps it */
+const arret = async () => {
+  const l = await Promise.all(ouvertes.values());
+  if (l.some((k) => [...k.clients.keys()].some((c) => !c.startsWith("oeil"))))
+    throw erreur("The window is open on these maps: close it first. Nothing was stopped", 409);
+  setTimeout(fin, 60);
+  return { text: "The map server is stopped, with its hidden browser. Every map is saved." };
+};
 const fin = async () => {
   fermeOeil();
   for (const p of ouvertes.values()) {
@@ -1243,4 +1948,9 @@ const fin = async () => {
 };
 for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(s, fin);
 process.on("unhandledRejection", (e) => console.error("Unhandled:", e));
-process.on("exit", fermeOeil);
+process.on("exit", () => {
+  fermeOeil();
+  try {
+    if (JSON.parse(readFileSync(CLE, "utf8")).pid === process.pid) unlinkSync(CLE);
+  } catch {}
+});

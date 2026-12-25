@@ -73,23 +73,37 @@ export function temoin(c, op) {
     ...(o.length ? { o } : {}),
   };
 }
-/** a new terrain numbers its objects anew : the same model, less than a hex away, is the same object. False when nothing is left to act on */
+/** a new terrain numbers its objects anew : the same model, less than a hex away, is the same object ; and for a mountain any other peak standing there, since the round may have changed its shape. False when nothing is left to act on */
 function retrouve(c, op) {
   const O = op.was?.o;
   if (!O) return true;
   const la = new Map();
-  for (const [id, m, x, z] of O) {
+  const pres = (x, z, dit) => {
     let d = c.UX,
       k = null;
     for (const i of c.inst.values()) {
-      if (i.m !== m || i.fixe) continue;
+      if (i.fixe || !dit(i)) continue;
       const q = Math.hypot(i.p[0] - x, i.p[2] - z);
       if (q < d) {
         d = q;
         k = i.id;
       }
     }
-    la.set(id, k);
+    return k;
+  };
+  for (const [id, m, x, z] of O)
+    la.set(
+      id,
+      pres(x, z, (i) => i.m === m),
+    );
+  {
+    const pris = new Set(la.values());
+    for (const [id, m, x, z] of O)
+      if (!la.get(id) && /\/mountains\//.test(m)) {
+        const k = pres(x, z, (i) => i.s === "mont" && !pris.has(i.id));
+        la.set(id, k);
+        pris.add(k);
+      }
   }
   if (op.target && la.has(op.target)) {
     if (!la.get(op.target)) return false;
@@ -102,7 +116,7 @@ function retrouve(c, op) {
   for (const q of O) q[0] = la.get(q[0]) || q[0];
   return true;
 }
-const PAPIERS = new Set(["claim", "regions", "province", "holding"]); // borders lie on the map, not in the ground
+const PAPIERS = new Set(["claim", "regions", "seas", "province", "holding"]); // borders lie on the map, not in the ground
 const NIVEAU = (op) =>
   op.op === "river" ||
   op.op === "bend" ||

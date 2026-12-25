@@ -58,15 +58,37 @@ export function cases(c, cadre) {
       } // every hex the band touches : a narrow road that slants misses the middle of some
   return mince(c, new Set(S.keys()), S);
 }
+/** the hexes a deck covers : the road the game lays must be there and not on the hex beside it, painted water or not */
+const sousTablier = (c) => {
+  const o = new Set();
+  for (const i of c.inst?.values?.() || [])
+    if (/\/bridges\//.test(i.m) && i.p && i.M) {
+      const l = Math.hypot(i.M[0], i.M[2]) || 1,
+        u = [i.M[0] / l, i.M[2] / l],
+        n = Math.ceil((5.7 * l) / 0.2),
+        x = i.p[0] + 0.3 * i.M[6],
+        z = i.p[2] + 0.3 * i.M[8];
+      for (let s = -n; s <= n; s++) {
+        const X = x + u[0] * s * 0.2,
+          Z = z + u[1] * s * 0.2,
+          k = ici(c, X, Z);
+        if (k == null) continue;
+        const [a, b] = centreDe(c, k % c.W, (k / c.W) | 0);
+        if (Math.abs((a - x) * u[1] - (b - z) * u[0]) < 0.2) o.add(k);
+      }
+    }
+  return o;
+};
 /** a painted band read hex by hex is thick here and there : what joins nothing goes, the least covered first, and the network is never cut (the rule of the relief's own amincir.py) */
 function mince(c, S, plein) {
   const { W, H } = c,
     G = grille(W, H),
-    eau = mouillee(c);
+    eau = mouillee(c),
+    pont = sousTablier(c);
   let F = [...S].filter((k) => G.dans(k, S).length > 1);
   while (F.length) {
     const suite = new Set();
-    F = F.map((k) => [k, plein.get(k) + (eau(k) ? 100 : 0)])
+    F = F.map((k) => [k, plein.get(k) + (pont.has(k) ? 200 : eau(k) ? 100 : 0)])
       .sort((a, b) => a[1] - b[1] || a[0] - b[0])
       .map((p) => p[0]);
     for (const k of F) {
@@ -510,7 +532,12 @@ export function alertesRoutes(c, dit, S = cases(c)) {
   }
 }
 /** the ground of a road, by its rank : a great road is wide and beaten, a path is a trace in the grass */
-export const RANGS_ROUTE = { great: { width: 0.95 }, road: { width: 0.6 }, path: { width: 0.42 } },
+export const RANGS_ROUTE = {
+    great: { width: 0.95 },
+    road: { width: 0.6 },
+    path: { width: 0.42 },
+    foot: { width: 0.2 },
+  },
   trace = (rang, x, z) => rang !== "path" || bruit(x * 2.3, z * 2.3, 19) > -0.25;
 /** the ends and the crossroads of the roads around a place, and marks along them */
 export function noeuds(c, x, z, m) {

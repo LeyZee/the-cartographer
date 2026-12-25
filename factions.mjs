@@ -2,36 +2,9 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { jeuDuKit } from "./reglages.mjs";
+import { PEUPLES, peupleDeCle } from "./app/peuples.js";
 const EMPIRES = "wh3_main_combi",
   BALISES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-const PEUPLES = {
-  brt: "Bretonnia",
-  emp: "The Empire",
-  dwf: "Dwarfs",
-  grn: "Greenskins",
-  vmp: "Vampire Counts",
-  wef: "Wood Elves",
-  hef: "High Elves",
-  def: "Dark Elves",
-  skv: "Skaven",
-  nor: "Norsca",
-  bst: "Beastmen",
-  chs: "Warriors of Chaos",
-  ksl: "Kislev",
-  lzd: "Lizardmen",
-  tmb: "Tomb Kings",
-  ogr: "Ogre Kingdoms",
-  cst: "Vampire Coast",
-  chd: "Chaos Dwarfs",
-  cth: "Grand Cathay",
-  teb: "Southern Realms",
-  kho: "Khorne",
-  nur: "Nurgle",
-  sla: "Slaanesh",
-  tze: "Tzeentch",
-  dae: "Daemons of Chaos",
-  rogue: "Rogue armies",
-};
 /** the rows of a table of the kit, with only the columns asked for */
 export function lignes(xml, table, colonnes) {
   const o = [],
@@ -45,7 +18,18 @@ export function lignes(xml, table, colonnes) {
     );
   return o;
 }
-export const peupleDe = (cle) => PEUPLES[Object.keys(PEUPLES).find((p) => cle.split("_").includes(p))] || "Others";
+/** a faction belongs to the people of its subculture, which the game always names ; its own key does not always say it (the Narj are Norscans) */
+export const peupleDe = (cle, sous) =>
+  PEUPLES[peupleDeCle(sous) || peupleDeCle(cle)]?.people || (cle.includes("rogue") ? "Rogue armies" : "Others");
+/** what the game keeps for its own machinery : doubles for the multiplayer mode, holders of vassals */
+const MACHINE = /_mp$|_vassal_owner$|_confederation_owner$|_summoned_/;
+/** the colour of a faction : the column in hexadecimal is filled for all of them, the three others are black for some sixty. Which one the game reads is not proven yet */
+const teinteDe = (f) => {
+  const h = /^#?(?:[0-9a-f]{2})?([0-9a-f]{6})$/i.exec((f.primary_colour || "").trim());
+  return h
+    ? [0, 2, 4].map((i) => parseInt(h[1].slice(i, i + 2), 16))
+    : ["r", "g", "b"].map((c) => Math.min(255, +f["primary_colour_" + c] || 0));
+};
 /** [{ key, name, people, colour, start, playable }] : start says that the Immortal Empires give it a lord, which a new campaign can copy */
 export function factionsDe(F, D, P) {
   const camp = new Map(D.filter((r) => r.campaign === EMPIRES).map((r) => [r.ID, r])),
@@ -54,12 +38,12 @@ export function factionsDe(F, D, P) {
     o = [];
   for (const [id, r] of camp) vus.set(r.faction, { start: chefs.has(id), playable: r.playable === "1" });
   for (const f of F)
-    if (f.key && f.is_rebel !== "1" && f.is_quest_faction !== "1")
+    if (f.key && f.is_rebel !== "1" && f.is_quest_faction !== "1" && !MACHINE.test(f.key))
       o.push({
         key: f.key,
         name: f.screen_name.trim() || f.key,
-        people: peupleDe(f.key),
-        colour: ["r", "g", "b"].map((c) => Math.min(255, +f["primary_colour_" + c] || 0)),
+        people: peupleDe(f.key, f.subculture),
+        colour: teinteDe(f),
         start: false,
         playable: false,
         ...vus.get(f.key),
@@ -87,6 +71,8 @@ export function factions(base = jeuDuKit()) {
       "screen_name",
       "is_rebel",
       "is_quest_faction",
+      "subculture",
+      "primary_colour",
       "primary_colour_r",
       "primary_colour_g",
       "primary_colour_b",

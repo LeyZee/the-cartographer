@@ -245,5 +245,35 @@ ok(fait > 0, fait + " confluences laid");
   }
   ok(vu, vu + " towns moved");
 }
+{
+  const { sc: s2, b: b2 } = await charge(process.argv[2] || "example"),
+    k = new Carte(s2, b2),
+    x = k.LX * 0.4,
+    zz = k.LZ * 0.55;
+  let q = null;
+  const val = k.val.bind(k);
+  k.val = (n, X, Z) => (n === "T" && Math.hypot(X - x - 9, Z - zz) < 3 ? k.cl.mer : val(n, X, Z));
+  if (k.cl.mer != null) {
+    const { raccorde } = await import("../app/attaches.js");
+    const h = k.haut.bind(k);
+    k.haut = (X, Z) => (X > x + 5 ? 0.7 : 0.4);
+    for (const P of [
+      [
+        [x, zz],
+        [x + 9, zz],
+      ],
+      [
+        [x + 9, zz],
+        [x, zz],
+      ],
+    ]) {
+      q = raccorde(k, P, 0.4);
+      ok(
+        Math.abs(q.P.at(-1)[0] - x - 9) < 0.01,
+        "the end laid in the sea stays the mouth, whichever way it was drawn and however low its spring",
+      );
+    }
+  }
+}
 console.log(rate ? rate + " FAILED" : "all good");
 process.exit(rate ? 1 : 0);

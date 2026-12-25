@@ -78,6 +78,22 @@ try {
     await attend(2200);
     await N.photo(process.argv[2]);
   }
+  const torche = await ev(`Object.keys(CARTOGRAPHE.T.carte.sc.modeles).find(m=>/gen_torch_/.test(m))`);
+  if (torche)
+    await poste("op", {
+      op: {
+        op: "place",
+        model: torche,
+        x: 40,
+        z: 40,
+        hold: "ground",
+        rot: [0, 30, 0],
+        size: 0.62,
+        lift: 1,
+        fire: true,
+      },
+      by: "you",
+    });
   const e = await poste("exporter");
   ok("the map is exported", e.folder, e.error || e.log?.split("\n").at(-1));
   const x = await readFile(join(e.folder, "objects.layer"), "utf8"),
@@ -87,6 +103,22 @@ try {
         .match(new RegExp(`${n}="(\\S+) (\\S+) (\\S+)"`))
         .slice(1)
         .map(Number);
+  if (torche) {
+    const L = [...x.matchAll(/<entity [\s\S]*?<\/entity>/g)].map((m) => m[0]),
+      i = L.findIndex((m) => m.includes('vfx="wh_main_campaign_brazier_fire"')),
+      a = i > 0 && v(L[i - 1], "position"),
+      b = i > 0 && v(L[i], "position");
+    ok(
+      "a lit torch goes to the game with its flame and its glow",
+      i > 0 &&
+        L[i - 1].includes(torche) &&
+        Math.abs(b[1] - a[1] - 0.667 * 0.62) < 0.001 &&
+        Math.abs(b[0] - a[0]) < 0.001 &&
+        Math.abs(b[2] - a[2]) < 0.001 &&
+        L[i + 1].includes("torch_flicker_light"),
+      i > 0 ? (b[1] - a[1]).toFixed(3) : "no flame",
+    );
+  } else console.log("  --  this map has no torch to try");
   ok(
     "two models, spray at the lip, foam and mist at the pool",
     E.length === 12 &&
@@ -108,6 +140,10 @@ try {
   ok("every object keeps its own name", new Set(id).size === id.length, id.length);
   const n = await ev(`document.querySelector("#reglages").textContent`);
   await poste("annuler", { by: "you" });
+  if (torche) {
+    await attend(300);
+    await poste("annuler", { by: "you" });
+  }
   await attend(500);
   ok("undone, the river is whole again", !(await ev(`CARTOGRAPHE.T.carte.eau.at(-1).chutes?.length||0`)), n.length);
   ok("no error in the window", !N.erreurs.length, N.erreurs.join(" | "));

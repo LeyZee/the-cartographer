@@ -88,9 +88,8 @@ try {
     await dedans("#boite, #boite button"),
   );
   await ecrit(`document.querySelector("#boite input[type=text]")`, "First Evening");
-  await presse(dans("#boite button", "Small"));
   await presse(dans("#boite button", "Land"));
-  await presse(dans("#boite button", "Begin this map"));
+  await presse(dans("#boite button", "Begin"));
   await attend(600);
   const t = await voit(`${C}.T.nom==="first-evening"&&document.documentElement.dataset.pret==="1"`, 60000);
   ok("a new map opens", t, t + " ms");

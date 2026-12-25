@@ -368,3 +368,78 @@ export function limites(c) {
       fix: { op: "ground", mode: "blend", exact: true, radius: 1.9, points },
     }));
 }
+/** what each kind of land is made of : the grounds of the game are never one texture, several live together. The grounds of one family (third number) gather in wide drifts, a few hexes long, inside which the spots are finer : scattered evenly they made a camouflage */
+const MELANGES = {
+  herbe: [
+    ["grass_wet1", 50],
+    ["grass_wet2", 12],
+    ["grass_dry0", 16, 1],
+    ["grass_dry1", 6, 1],
+    ["grass_flowers0", 14, 2],
+    ["grass_flowers2", 2, 2],
+  ],
+  fleurs: [
+    ["grass_flowers0", 62],
+    ["grass_flowers2", 8],
+    ["grass_wet1", 30],
+  ],
+  sec: [
+    ["grass_dry1", 40],
+    ["grass_dry0", 38],
+    ["grass_dry2", 12],
+    ["grass_wet1", 10],
+  ],
+  sable: [
+    ["sand_rocky1", 40],
+    ["sand_rocky2", 34],
+    ["sand_rocky3", 14],
+    ["mud_dry1", 12],
+  ],
+  roc: [
+    ["scree_mountain1", 36],
+    ["scree_mountain2", 38],
+    ["scree_mountain3", 26],
+  ],
+  pierre: [
+    ["scree_mountain1", 26],
+    ["scree_mountain2", 18],
+    ["grass_dry1", 34],
+    ["grass_dry0", 22],
+  ],
+  bois: [
+    ["underlay_forest0", 50],
+    ["underlay_forest1", 50],
+  ],
+  marais: [
+    ["marsh1", 45],
+    ["mud_wet1", 25],
+    ["grass_wet2", 30],
+  ],
+};
+/** the ground of one kind of land at one place, as the game mixes it : natural spots, never squares. noms : the names of the grounds of the map ; a ground it does not have leaves its share to the others */
+export function tacheter(noms, sorte) {
+  let L = MELANGES[sorte].filter(([n]) => noms[n] != null);
+  if (!L.length)
+    L = MELANGES[sorte]
+      .map(([n, w]) => [n.replace(/\d$/, ""), w])
+      .filter(([n]) => noms[n] != null || noms[n + "0"] != null)
+      .map(([n, w]) => [noms[n] != null ? n : n + "0", w]);
+  if (!L.length) L = [[Object.keys(noms)[0], 1]];
+  const s = L.reduce((q, [, w]) => q + w, 0),
+    G = L.map(([n, w, f], k) => [noms[n], 0.42 * Math.log(w / s), 300 + k * 17, f || 0]);
+  return (x, z) => {
+    const a = x + 0.16 * bruit(x * 3.1, z * 3.1, 291),
+      b = z + 0.16 * bruit(x * 3.1, z * 3.1, 292);
+    const F = [0, 1.5 * bruit(a / 4.6, b / 4.6, 511), 1.7 * bruit(a / 3.4, b / 3.4, 523)];
+    let m = -1e9,
+      o = G[0][0];
+    for (const [id, w, q, f] of G) {
+      const v = w + F[f] + 0.7 * bruit(a / 0.95, b / 0.95, q);
+      if (v > m) {
+        m = v;
+        o = id;
+      }
+    }
+    return o;
+  };
+}

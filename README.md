@@ -1,62 +1,58 @@
 <h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/cartographer-readme-dark.svg"><img src="images/cartographer-readme-light.svg" alt="The Cartographer" width="560"></picture></h1>
 
-<p align="center"><i>Draw a campaign map by hand, in 3D, alone or side by side with an AI.<br>Made for Total War: WARHAMMER III first, and meant for any world.</i></p>
-
-> [!IMPORTANT]
-> **Early prototype, December 2026.** You can draw a whole map with it today. It does not replace CAIME, Terry or BOB yet: it is the place where you
-> compose a map before them. [What works, what does not](#what-works-what-does-not) says exactly what has been seen in the game and what has not.
-
-[What it is](#what-it-is) · [Install](#install) · [First steps](#first-steps) · [The tools](#the-tools) · [Working with an AI](#working-with-an-ai) ·
-[What works, what does not](#what-works-what-does-not) · [Roadmap](#roadmap) · [Contributing](#contributing) · [Credits](#credits) · [Licence](#licence)
+<p align="center"><b>Draw campaign maps for Total War: WARHAMMER III with your mouse, in 3D.</b><br><i>For modders, and for anyone who has never made a mod. Draw a line, and a mountain range rises. No code, no painting hex by hex.</i></p>
 
 <p align="center"><img src="images/window.jpg" alt="The window of The Cartographer on its example map: mountains, a lake, a river, a castle, and the tools around them" width="900"></p>
+
+<p align="center"><b>Free and open source</b> · <b>Windows</b> · <b>The game is not needed to draw</b> · <b>English and French</b></p>
+
+> [!IMPORTANT]
+> **Early version, December 2026.** You can draw a whole map today, but you cannot play it yet with this repository alone: we are
+> still building that part. [What works, what does not](#what-works-what-does-not) tells you exactly where we are.
+
+**New here?** [Install](#install), then draw [your first map in ten minutes](#first-steps).
+
+[What works](#what-works-what-does-not) · [Questions](#questions) · [Every tool](#the-tools) · [Going further](#going-further) ·
+[Working with an AI](#working-with-an-ai) · [How it is built](#how-it-is-built) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
 <a name="what-it-is"></a>
 
 ## <img src="images/title-what-it-is.svg" alt="What it is" width="100%">
 
-The Cartographer opens a campaign map as a 3D table that you shape with your mouse. You trace a crest, and a mountain range rises. You trace a river,
-and it digs its own bed. You found a town, and the ground is levelled for it.
+A *campaign map* is the big map where armies march from town to town, between battles. The Cartographer shows it in 3D, like a model on a table, and you
+shape it with your mouse.
 
-- **You see the map as the player will.** One view is close to the campaign camera. A parchment map shows the whole land.
-- **It knows the rules of a campaign map.** It warns you about a pass that is too narrow, a town that no army can reach, a road that leads nowhere.
-- **It counts in turns.** Measure a march between two towns, and see the narrowest point on the way.
-- **Nothing is ever lost.** The map is a list of gestures. Each one is saved as you go, and can be undone.
-- **An AI can sit at the same table.** It has the same gestures as you, on the same map. Yours bear a red seal, its own a blue one.
+- **You draw lines, it shapes the ground.** Draw a river, and it digs its bed down to the sea. Found a town, and the ground is levelled for it.
+- **It knows the rules.** It warns you about a pass too narrow for an army, a town that nobody can reach, a road that leads nowhere.
+- **It counts in turns.** Click two towns, and read how many turns an army needs, more or less, to go from one to the other.
+- **Nothing is lost.** Every gesture is saved as you go, and every gesture can be undone.
+- **An AI assistant can edit the same map**, if you want one. The Cartographer does not need it.
 
-### Is it for me?
-
-| You are | What you can do with it |
+| You are | What you can do with it today |
 |---|---|
-| **New to modding** | Draw your first map without any other tool, and learn what makes a map playable from the warnings |
-| **A modder with a CAIME or Terry project** | Open a copy of it, look at it in 3D, try ideas and measure marches. Your project is only read, never changed |
-| **A writer or a game master** | Draw a land of your own, and take home the 3D pictures and the parchment map |
-| **A developer** | Drive it from an AI through [MCP](#working-with-an-ai), or read the exported files in your own scripts |
-
-### Where it stands among the other tools
-
-A campaign map of WARHAMMER III goes through several programs. If you have never met them, here is who does what:
-
-| Tool | Its job | And The Cartographer? |
-|---|---|---|
-| **CAIME** | Says what each hex is: land or sea, region, road, climate. Writes the map data that the game reads | Draws land, water, roads and regions. It does not write the map data |
-| **Terry** (Assembly Kit) | Shapes and paints the ground, places objects, lights and effects | Shapes, paints and places objects. No fire, smoke, sound or lighting yet |
-| **BOB** (Assembly Kit) | Compiles everything for the game | Does not replace it, and is not meant to |
+| **New to modding** | Draw a first map without any other modding tool, and learn from the warnings what makes a map playable |
+| **A modder with a CAIME or Terry project** | Open a copy, look at it in 3D, try ideas, measure marches. Your project is only read, never changed |
+| **A writer or a game master** | Draw a land of your own, and keep the 3D pictures and the parchment map |
+| **A developer** | Drive it from an AI or a script, and read the exported files |
 
 <details>
-<summary><b>Ten words to know</b></summary>
+<summary><b>Fourteen words to know</b></summary>
 
 | Word | Meaning |
 |---|---|
-| **Hex** | One cell of the map. Armies walk from hex to hex. Everything here is measured in hexes |
+| **Hex** | One cell of the map. Armies walk from hex to hex, and everything here is measured in hexes |
 | **Town** | A settlement. It takes 19 hexes: its own, and two rings around it |
 | **Region** | The land that belongs to one town |
-| **Province** | A few regions side by side, four at most here |
+| **Province** | A few regions side by side, four at most |
 | **Pass** | A way through the mountains. An army needs at least 3 hexes |
 | **Ford** | A place where armies wade a river |
-| **March** | The way of an army between two places, counted in turns |
-| **Gesture** | One thing you did: a range, a road, a forest. It can be undone alone |
-| **Assembly Kit** | The free modding tools of Creative Assembly, on Steam |
+| **March** | An army's route between two places, counted in turns |
+| **Gesture** | One thing you did: a range, a road, a forest. The map is the list of your gestures |
+| **Assembly Kit** | The free modding tools of Creative Assembly, the makers of the game. They are on Steam |
+| **Terry** | The program of the kit that shapes the land |
+| **BOB** | The program of the kit that turns a project into files for the game |
+| **CAIME** | A free tool made by modders. It writes the map data that the game reads: hexes, regions, climates |
+| **Pack** | The file that holds a mod. One day, The Cartographer will write yours |
 | **MCP** | The common language that lets an AI use a program. See [Working with an AI](#working-with-an-ai) |
 
 </details>
@@ -65,54 +61,46 @@ A campaign map of WARHAMMER III goes through several programs. If you have never
 
 ## <img src="images/title-install.svg" alt="Install" width="100%">
 
-You need **Windows** and about ten minutes. You do not need the game to begin.
+You need **Windows 10 or 11**. It takes a few minutes, and you do not need the game.
 
-1. **Install [Node.js](https://nodejs.org)**, version 22 or later. It runs the program. Keep every choice as proposed.
-2. **Install [Python](https://www.python.org) 3.12.** It writes the exports. On its first screen, tick **Add python.exe to PATH**.
-3. **Download The Cartographer.** At the top of this page, click the green **Code** button, then **Download ZIP**. Unzip it where you like.
-4. **Open a terminal in that folder**: right-click inside it, then **Open in Terminal**. Paste this line and press Enter:
+1. **Install [Node.js](https://nodejs.org)**, the version marked **LTS** (22 or later). It is the engine that runs the program. Click **Next** each time: there is
+   nothing to change.
+2. **Download The Cartographer.** At the top of this page, click the green **Code** button, then **Download ZIP**. Right-click the file, choose **Extract All**,
+   and pick a folder that will stay there.
+3. **Open that folder** until you see `The Cartographer.cmd` (Windows may show it as `The Cartographer`), and double-click it. The first time, Windows may
+   ask you to confirm, because the file comes from the internet.
 
-   ```
-   pip install -r requirements.txt
-   ```
+The home page opens in Microsoft Edge, which Windows already has, or in Google Chrome. If it is not in English, press the flag at the top. You are ready to draw.
 
-5. **Double-click `lancer.cmd`.** The window opens on the example map.
-
-You also need a browser with WebGL2, such as Microsoft Edge, which Windows already has.
-
-The program answers on your own computer only, at `http://127.0.0.1:4520`. It stops by itself after twenty minutes without use.
-
-| Only for some steps | For what |
-|---|---|
-| WARHAMMER III and its Assembly Kit | Seeing your map with the game's own models |
-| [Blender](https://www.blender.org) | The *Fine render* picture |
+A small black window also waits in the taskbar. It is the program itself: leave it there while you draw. After you close the map, it stops by itself within
+twenty minutes or so. Your work is saved as you go: double-click `The Cartographer.cmd` to come back to it.
 
 <details>
 <summary><b>Something does not start?</b></summary>
 
-The window says which program is missing and what it is for. Write its path in `settings.json`, a small file created on the first start:
+- **Nothing opens.** Look at the small black window: it says which program is missing. Then look at step 1 again.
+- **A program is installed, but not found.** Write its path in `settings.json`, a small file that appears beside `The Cartographer.cmd` after the first start. Use `/` in the path, and leave a
+  line empty to let the program look in the usual places:
 
-```json
-{ "browser": "", "python": "", "blender": "", "game": "" }
-```
+  ```json
+  { "browser": "", "python": "", "blender": "", "game": "" }
+  ```
 
-Leave a line empty to let the program look in the usual folders. Write paths with `/`, and give the folder of WARHAMMER III for `game`.
-
-Still stuck? Open an issue with the bug form. A beginner's question is a good question.
+- **Still stuck?** [Tell us](https://github.com/LeyZee/the-cartographer/issues/new/choose). A beginner's question is a good question.
 
 </details>
 
 <details>
-<summary><b>See the map with the game's own models</b></summary>
+<summary><b>Update it, or remove it</b></summary>
 
-The example is drawn with simple shapes of our own. To see it with the models, trees and grounds of your game:
+**Where your maps are.** In `Documents\Cartographer Maps`, away from the program. If OneDrive keeps your Documents, they are in `Cartographer Maps` in your user folder
+instead. The *New map* page shows the exact place under *Where it is kept*.
 
-1. In the window, click **Export**.
-2. In the folder of the tool, run `python engine/extract.py my-map maps/example/export/output`. It takes about half a minute.
-3. Open `my-map` with `Ctrl+O`.
+**To update**, close the map and the small black window, download the new ZIP and extract it to a new folder. The new copy does not know your maps yet: on the
+home page, choose **Open a map** and give it the folder of each one, once.
 
-This only reads the game. **No game file comes with this repository**: they belong to Creative Assembly, so they are read from your own installation.
-The new map holds some of them, so keep your `maps` folder to yourself. To share a map, share its export folder.
+**To remove The Cartographer**, delete its folder. It writes nothing in the game. One exception to know: a map made [with the game's own models](#game-models) is inside
+the program, in its `maps` folder. Copy it first if you want to keep it.
 
 </details>
 
@@ -120,116 +108,330 @@ The new map holds some of them, so keep your `maps` folder to yourself. To share
 
 ## <img src="images/title-first-steps.svg" alt="First steps" width="100%">
 
-### Your first valley, in ten minutes
+### Your first map, in ten minutes
 
-1. **Look around.** Drag to travel, use the wheel to move closer, hold the right button to turn.
-2. **Raise a range.** Press `3`, click a few points along the crest, then double-click.
-3. **Open a way through.** Press `4`, and draw the pass from one valley to the other. Keep it at least 3 hexes wide.
-4. **Draw a river, then a road.** A road builds its own bridges, so the river comes first.
-5. **Found a town**, and link it with a road.
-6. **Plant a forest** at the foot of the mountains.
-7. **Read the Warnings** on the right. Some have a **Fix it** button.
-8. **Compare** with `C`: the map before, the map now, and a line to drag between them.
+You will draw a small country: a wall of mountains, one pass, two towns, and the sea to the south. At the end, it looks like this:
 
-Not happy with something? `Ctrl+Z`. Your work is saved as you go.
+<p align="center"><img src="images/first-map.jpg" alt="The finished map: a range from edge to edge, a road through its only pass, two towns, a river running to the sea. The panel reads: March 2.7 turns, narrowest place 3.7 hexes" width="900"></p>
+
+1. **Begin a map.** On the home page, press **New map**. Give it a name, and a size of 120 by 90 hexes: about six turns to cross. Under
+   *Start from*, a small drawing of the land has four buttons around it, N, E, S and W: click **S** to put the sea to the south. North is at the top. Then click **Begin**.
+2. **Look around.** Drag to move the view, turn the wheel to move closer, hold the right button to turn. **Whole map**, at the top, shows everything again. Once you hold a tool, dragging works with that tool: hold `Space` and drag to move the view.
+3. **Raise the mountains.** Choose **Mountains** on the left, or press `3`. Click a few points from the west edge to the east edge, about a third of
+   the way down, so that a town fits to the north. Press `Enter` to finish. Go from edge to edge: if you leave a gap, armies walk around the mountains.
+4. **Open the pass.** Choose **Pass**, or press `4`. Click north of the range, in the middle of it, then south of it, and press `Enter`.
+5. **Draw a river.** Choose **River**. Click at the foot of the mountains, a few points on the way, then in the sea, and press `Enter`.
+6. **Found two towns.** Choose **Town**. On the right, type a name, and keep the people proposed or choose another. Click north of the range. Then type a
+   second name, and click in the south. Without the game's Assembly Kit, Bretonnia is the only people in the list.
+7. **Join them by a road.** Choose **Road**. Click the first town, a point at each end of the pass, then the second town, and press `Enter`.
+8. **Plant a forest.** Choose **Forest**, and drag the mouse along the foot of the mountains.
+9. **Share the land.** Choose **Borders**, and press **Share the land**. Each town gets its region, and the border settles on the crest.
+10. **Read the Warnings**, on the right. Warnings that are alike share one line: press it to open them. Some have a **Fix it** button, and the tool repairs the small problem for you. `Ctrl+Z` takes
+    the repair back. A red number is a real problem. A golden one is only advice: *Bare land* means that a place is still empty.
+11. **March.** Choose **Measure**. Press **Whole map**, click one town, then the other. On our map: **2.7 turns, 3.7 hexes at the narrowest**. Yours will differ. What
+    matters is that an army gets through, and that the narrowest place is 3 hexes or more.
+
+**You have made a map.** Press `C` and drag the line, to see the bare land you began with. Press `M` for the parchment map. Something you dislike? `Ctrl+Z`.
 
 **Three habits of a good map**
 
-- Draw in the order of nature: relief, water, roads, towns, forests, then details.
+- Work in this order: relief, water, towns, roads, forests, then details.
 - Join mountains into ranges, and let the passes decide where armies meet.
-- Look from the **Game** camera often. What is lovely from above can be hidden from the player.
-
-### Then a map of your own
-
-| In the File menu | You begin with |
-|---|---|
-| **New map** | Bare land, an island, or the open sea to raise land from |
-| **New map**, *Real relief* | The heights of a picture: a grey image, or a GeoTIFF of the real Earth |
-| **Open a CAIME or Terry project** | A copy of a map made with those tools, whole or in part, up to 480 hexes a side |
-
-<p align="center"><img src="images/parchment.jpg" alt="The parchment map of the example" width="640"></p>
+- Look from the **Game** camera often. It shows what the player will see, and a place that looks good from above may be hidden from there.
 
 <details>
-<summary><b>Around the window</b></summary>
+<summary><b>Other ways to begin</b></summary>
 
-| Where | What you find |
+| On the home page or in the File menu | You begin with |
 |---|---|
-| Menus | **File** (new, open, save, picture, fine render, export), **Edit** (undo, redo, delete, compare), **View** (camera, layers, parchment), **Help** |
-| Bar under the menus | Undo, redo, compare, camera, **Layers**, picture, full view, help |
-| Left | The tools, by family: Select, Terrain, Water and roads, Nature, Towns, Check |
-| Right | The settings of the tool, then **Warnings**, **History** and **Marches** |
+| **New map**, *Land* | Bare land, with the sea on the sides you choose |
+| **New map**, *Island* or *Open sea* | A coast all round, or water to raise land from |
+| **New map**, *Real relief* | The heights of a picture: a grey image, or a GeoTIFF of the real Earth |
+| **Open a map** | One of your maps. On the home page, the same button also opens a CAIME or Terry project |
+| **Open a CAIME or Terry project**, in the File menu | A copy of a map made with those tools. If the project is larger than 480 hexes a side, you choose the part to open |
+
+</details>
+
+<a name="what-works-what-does-not"></a>
+
+## <img src="images/title-what-works-what-does-not.svg" alt="What works, what does not" width="100%">
+
+You can draw, check and export a map today. The step after that, from the export to the game, is the part we are building.
+
+*Seen in the game* means that we saw it ourselves, on one computer. We used our own scripts to prepare the maps, and they are not in this repository yet. These
+were small maps drawn from nothing in the tool, islands most of all, and one piece of a larger map.
+
+| | Seen in the game | Done, not seen in the game yet | Planned |
+|---|---|---|---|
+| **The whole map** | A few small maps: they load, and an army marches. One island was played to its third turn. **Not a full campaign** | Sieges. Large maps made with the tool | Your map to the game, by yourself |
+| **Land** | Hills and mountains stand where they were drawn | Real heights from a GeoTIFF, tried with files we made | Painted snow, light region by region |
+| **Rivers** | They flow where they were drawn. An army stops at a closed river, and wades an open one. **At the sea, the end was cut square** | Lakes and rivers that adjust when you change the land around them | Ships that sail on rivers |
+| **Waterfalls** | In the right place, **but too pale** | | A better look |
+| **Coasts** | The sea, a harbour town and its quays. **Ships sat half under water, square holes showed near the harbour, and an army could not land** | Beaches in a gentle slope, corrected since. Cliffs | |
+| **Roads** | Roads, bridges and a ford. The game lays roads hex by hex, so small differences remain | An army on a bridge over a closed river. Speed on a road, compared with open ground | |
+| **Towns** | Towns of the game, in their place | Most of the 26 peoples | |
+| **Regions** | Regions shared out by the tool. **A border cut across a river** instead of following it | Borders pushed by hand, provinces, owners, named seas, secret regions | |
+| **Life** | | Fires, smoke, lights and sounds. Objects tilted, grouped, replaced. Armies you place | One library for every tree, ground and object |
+| **Campaign sheet** | Its text and its victories. **The picture in the menu was wrong** | | |
+| **Minimap** | | It draws itself after each gesture. Your own picture, or your strokes over ours. Colours for each faction | |
+| **Projects** | | A CAIME or Terry project, opened as a copy | |
+
+**Known limits**
+
+- Without the game and its Assembly Kit, the window offers only the towns of Bretonnia. An AI can name another people, but the town still wears Bretonnian walls.
+- **From this repository, a map stops at the export.** To play it, you still need CAIME, then BOB, and work by hand. There is no guide for those steps
+  here yet.
+- **Nobody but us has tried it yet.** It has only run on our own computer. If it fails on yours, that is worth telling us.
+- The tool does not choose the battlefields of your map. Battles and sieges on a map drawn here are not proven.
+- A river marked for ships is only closed to armies. Ships do not sail on it.
+- The turns of a march are an estimate. Only the price of a ford has been measured in the game.
+- Windows only.
+- When the foot of a mountain covers a road, **Fix it** makes the mountain smaller. If there is no button, choose **Select** and pull the mountain back.
+
+<a name="questions"></a>
+
+## <img src="images/title-questions-modders-ask.svg" alt="Questions modders ask" width="100%">
+
+| Question | Short answer |
+|---|---|
+| **Do I have to code?** | No. You draw lines, and you use brushes for forests, fields and water |
+| **Does it cost anything?** | No. It is free, and its code is open, under the GPL-3.0 licence |
+| **Do I need the game?** | Not to draw. It lets you see your map with the game's own models, and you will need it to play |
+| **When will I be able to play my map?** | No date yet. It is the first thing on the [roadmap](#roadmap) |
+| **Does it replace Terry, CAIME and BOB?** | You can draw your whole map without opening Terry or CAIME. On the way to the game, CAIME and BOB are still needed today |
+| **Can I open a map that exists already?** | A CAIME or Terry project, yes, as a copy. The finished maps inside the game, such as Immortal Empires, no |
+| **How large can a map be?** | The tool accepts up to 2,048 × 2,047 hexes. In the game, we have only seen small maps made with it. [The details](#sizes) |
+| **Can it harm my game or my saves?** | It only reads the game. It has no button that writes there |
+| **Can I undo a mistake?** | Yes, every gesture. You can also go back to an earlier day of the map |
+| **Can I share a map?** | Yes: share its folder. If it holds models of the game, share its [export](#export) instead |
+| **Does it work offline?** | Yes, once it is installed. An AI assistant, if you use one, has its own needs |
+| **Can an AI use it?** | Yes, and [you do not need one](#working-with-an-ai) |
+| **Is it only for Warhammer?** | Today, yes: its rules are those of WARHAMMER III. Your land and your stories can be your own |
+
+<a name="the-tools"></a>
+
+## <img src="images/title-the-tools.svg" alt="The tools" width="100%">
+
+Nineteen tools in six families, on the left of the window. Rest the mouse on a tool, and its picture moves to show what it does. **Press a line below to open
+it.** The small letter or number beside a name is its key. On another
+keyboard, the window shows the right one.
+
+<details>
+<summary><b>Select</b>: move or take away what is there</summary>
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Tool | What it does | Good to know |
+|---|---|---|---|
+| <img src="images/tools/select.svg" alt="" width="36"> | **Select** <kbd>1</kbd> | Pick a mountain, a town, a river or a road, then drag it | Pull a river, and its old bed closes. `Shift` + click takes several objects, to copy, group, lock, tilt or replace them |
+| <img src="images/tools/bulldozer.svg" alt="" width="36"> | **Bulldozer** <kbd>G</kbd> | Take away everything under the brush | Everything shown in red goes when you click. One undo brings it all back |
+
+</details>
+
+<details>
+<summary><b>Terrain</b>: mountains, passes, slopes</summary>
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Tool | What it does | Good to know |
+|---|---|---|---|
+| <img src="images/tools/sculpt.svg" alt="" width="36"> | **Sculpt** <kbd>2</kbd> | Raise, lower, flatten or smooth the land, soften slopes, break it into rock | `Shift` does the opposite |
+| <img src="images/tools/mountains.svg" alt="" width="36"> | **Mountains** <kbd>3</kbd> | Raise a whole range from its crest line | Foothills, rock and peaks follow. The rock is closed to armies |
+| <img src="images/tools/pass.svg" alt="" width="36"> | **Pass** <kbd>4</kbd> | Carve a way through | An army needs at least 3 hexes, and 5 is comfortable |
+| <img src="images/tools/ramp.svg" alt="" width="36"> | **Ramp** <kbd>U</kbd> | Climb evenly from one point to another | Leads an army up to a plateau |
+
+</details>
+
+<details>
+<summary><b>Water and roads</b>: rivers, lakes, seas, coasts, bridges</summary>
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Tool | What it does | Good to know |
+|---|---|---|---|
+| <img src="images/tools/river.svg" alt="" width="36"> | **River** <kbd>5</kbd> | Draw a river that digs its bed and never climbs | It joins the river, lake or sea it meets. You choose who crosses it: armies on foot, or armies by its bridges only. To keep it for ships, select it once it is drawn. Ships do not sail on it yet |
+| <img src="images/tools/water.svg" alt="" width="36"> | **Water** <kbd>V</kbd> | Paint lakes, seas and marshes, fill a hollow, open a ford, make a waterfall | `Shift` dries it up |
+| <img src="images/tools/coast.svg" alt="" width="36"> | **Coast** <kbd>,</kbd> | Say where a fleet can land: beach or cliff | Beaches come down to the water in a gentle slope |
+| <img src="images/tools/road.svg" alt="" width="36"> | **Road** <kbd>6</kbd> | Draw a road or a footpath that evens the ground and clears the trees | It builds its own bridges. *Find the way* leads it round the hills for you |
+
+</details>
+
+<details>
+<summary><b>Nature</b>: forests, grounds, fields</summary>
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Tool | What it does | Good to know |
+|---|---|---|---|
+| <img src="images/tools/forest.svg" alt="" width="36"> | **Forest** <kbd>7</kbd> | Plant, change or clear trees | *Natural* picks the right trees for each height. *Change* keeps every tree in its place, and gives it another kind |
+| <img src="images/tools/ground.svg" alt="" width="36"> | **Ground** <kbd>8</kbd> | Lay meadow, earth, stones and rock by the slope, or paint one ground | It also softens the edge between two grounds |
+| <img src="images/tools/fields.svg" alt="" width="36"> | **Fields** <kbd>T</kbd> | Paint fields, rocks or flowers | They keep off roads and water |
+
+</details>
+
+<details>
+<summary><b>Towns</b>: peoples, regions, provinces, owners, objects</summary>
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Tool | What it does | Good to know |
+|---|---|---|---|
+| <img src="images/tools/town.svg" alt="" width="36"> | **Town** <kbd>9</kbd> | Found a town or a castle, with a harbour if you wish | The ring shows its 19 hexes. With the Assembly Kit, choose among 26 peoples |
+| <img src="images/tools/borders.svg" alt="" width="36"> | **Borders** <kbd>X</kbd> | Share the land among the towns, push a border with the mouse, name provinces and seas, say who holds each region | New borders follow rivers and crests. With the Assembly Kit, choose the owner among the factions of the game |
+| <img src="images/tools/objects.svg" alt="" width="36"> | **Objects** <kbd>0</kbd> | Place a house, a ruin, a tower, a fire, a light or a sound | With the game and its kit, search some 2,600 objects |
+
+**A region can be secret.** It never appears on the minimap, nor on the pictures made for the game: keep a lair as a surprise. We have not checked this in the game yet.
+
+**Towns and landmarks can have a sheet.** Click one, then **Write about it**: your text, a picture, and lines of your own such as *Population* or *Ruler*.
+
+</details>
+
+<details>
+<summary><b>Check</b>: where armies go, and how fast</summary>
+
+| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Tool | What it does | Good to know |
+|---|---|---|---|
+| <img src="images/tools/passage.svg" alt="" width="36"> | **Passage** <kbd>-</kbd> | Close or open the ground to armies | Red is closed, gold is a road, blue is deep water |
+| <img src="images/tools/measure.svg" alt="" width="36"> | **Measure** <kbd>=</kbd> | Count the turns between two places | It shows the narrowest point |
+| <img src="images/tools/armies.svg" alt="" width="36"> | **Armies** <kbd>B</kbd> | Place a lord or an army, on the first turn or as a later invasion | It tells you what is wrong with the ground |
+
+<p align="center"><img src="images/army-view.jpg" alt="The army view: roads in gold, the pass open between closed rock in red" width="820"><br><i>The army view (<code>J</code>): the road in gold, the closed rock in red.</i></p>
+
+</details>
+
+<details>
+<summary><b>Around the map</b>: minimap, campaign sheet, pictures, return points</summary>
+
+| What | Where | What it does |
+|---|---|---|
+| **Warnings** | On the right | Lists what would trouble a player or the game. Some have a **Fix it** button |
+| **History** and **Marches** | On the right | Every gesture, with who made it, and the turns between towns |
+| **Minimap** | In the corner of the map | A parchment minimap that draws itself, and follows each gesture. It is coloured by province or by owner, and only where an army can go. **File**, **Minimap**: make it bolder or lighter, paint over it in any painting program, or bring your own picture |
+| **Parchment map** | `M` | The whole land as an old map |
+| **Compare** | `C` | The map before, the map now, and a line to drag between them |
+| **Campaign sheet** | File | What a player reads in the menu of the game: name, text, picture, lords, victories. It fills itself from your map |
+| **Return points** | File | The map as it was at earlier dates. One is kept every ten minutes of drawing |
+| **Size of this map** | File | An estimate of what this size will cost: weight, memory, waiting time between turns |
+| **Save a picture** | `P` | The view, as an image |
+| **Fine render** | File | The same view painted by [Blender](https://www.blender.org), a free program, with softer light. It also needs Python |
+| **Export** | Red button | Your map as files. [What is inside](#export) |
+| **English, Français** | The flag, at the top | The language of the window |
+
+<p align="center"><img src="images/parchment.jpg" alt="The parchment map of the example" width="640"></p>
 
 </details>
 
 <details>
 <summary><b>Every key</b></summary>
 
-| Gesture | Keys |
+| To do this | Press |
 |---|---|
 | Travel | Drag, arrows, or `W` `A` `S` `D` (`Z` `Q` `S` `D` on a French keyboard) |
-| Turn and tilt | Right-drag, `Q` and `E` |
+| Turn and tilt | Right-drag, `Q` and `E` (`A` and `E` on a French keyboard) |
 | Move closer | Wheel |
 | Travel with any tool | `Space` or middle-drag |
-| Choose a tool | `1` to `=`, and `U`, `V`, `T`, `X`, `B` |
-| Brush size | `Shift` + wheel, or `[` and `]` |
+| Choose a tool | The key beside its name, in the tables above |
+| Brush size, with a brush | `Shift` + wheel, or `[` and `]` |
 | Brush strength | `Ctrl` + wheel |
-| Turn what you place | `R`, or `Shift` + wheel |
-| The opposite gesture | `Shift` while painting |
+| Turn a town or an object before you place it | `R`, or `Shift` + wheel |
+| Do the opposite | `Shift` while painting |
 | Finish a line | Double-click or `Enter` |
 | Take back a point | `Backspace` |
 | Undo, redo | `Ctrl+Z`, `Ctrl+Y` |
+| Select several, copy, group | `Shift` + click, `Ctrl+D`, `Ctrl+G` |
 | Delete the selected object | `Del` |
-| Open a map, save, save a picture | `Ctrl+O`, `Ctrl+S`, `P` |
-| Compare | `C` |
-| Parchment map | `M` |
-| Names, army view, contours, trees, light | `N`, `J`, `K`, `L`, `I` |
-| Full view | `F` |
+| Place the same object as the one under the mouse | `O` |
+| Open a map, save now, save a picture | `Ctrl+O`, `Ctrl+S`, `P` |
+| Compare, parchment map, full view | `C`, `M`, `F` |
+| Names, lords and armies, army view | `N`, `Y`, `J` |
+| Contours, trees, light | `K`, `L`, `I` |
 | Help | `H` |
 | Leave, cancel | `Esc` |
 
 </details>
 
-<a name="the-tools"></a>
+<a name="going-further"></a>
 
-## <img src="images/title-the-tools.svg" alt="The tools" width="100%">
+## <img src="images/title-going-further.svg" alt="Going further" width="100%">
 
-Rest the mouse on a tool, and its picture moves to show what it does to the land.
+Nothing here is needed for a first map. Come back when you are curious.
 
-| | Tool | What it does | Good to know |
-|---|---|---|---|
-| <img src="images/tools/select.svg" alt="" width="36"> | **Select** | Pick a mountain, a town, a river or a road, then drag it | Pull a river and its old bed closes |
-| <img src="images/tools/sculpt.svg" alt="" width="36"> | **Sculpt** | Raise, lower, flatten or smooth the land, soften slopes, break it into rock | `Shift` does the opposite |
-| <img src="images/tools/mountains.svg" alt="" width="36"> | **Mountains** | Raise a whole range from its crest line | Foothills, rock and peaks follow |
-| <img src="images/tools/pass.svg" alt="" width="36"> | **Pass** | Carve a way through | An army needs at least 3 hexes, and 5 is comfortable |
-| <img src="images/tools/ramp.svg" alt="" width="36"> | **Ramp** | Climb evenly from one point to another | Leads an army up to a plateau |
-| <img src="images/tools/river.svg" alt="" width="36"> | **River** | Draw a river that digs its bed and never climbs | It joins the river or lake it meets. You say who crosses it: on foot, or only by its bridges |
-| <img src="images/tools/water.svg" alt="" width="36"> | **Water** | Paint lakes, seas and marshes, fill a hollow, open a ford, make a waterfall | `Shift` dries it up |
-| <img src="images/tools/road.svg" alt="" width="36"> | **Road** | Draw a road that evens the ground and clears the trees | It builds its bridges, and shows how the marches change as you draw |
-| <img src="images/tools/forest.svg" alt="" width="36"> | **Forest** | Plant or clear trees | *Natural* picks the right trees for each height |
-| <img src="images/tools/ground.svg" alt="" width="36"> | **Ground** | Lay meadow, earth, stones and rock by the slope, or paint one ground | Softens the border between two grounds |
-| <img src="images/tools/fields.svg" alt="" width="36"> | **Fields** | Paint fields, rocks or flowers | They keep off roads and water |
-| <img src="images/tools/town.svg" alt="" width="36"> | **Town** | Found a town or a castle on levelled ground | The ring shows its 19 hexes |
-| <img src="images/tools/borders.svg" alt="" width="36"> | **Borders** | Share the land among the towns, push a border with the mouse, and say who holds each region | New borders follow rivers and crests. With the Assembly Kit, choose the owner among the factions of the game |
-| <img src="images/tools/objects.svg" alt="" width="36"> | **Objects** | Place a house, a ruin, a tower | With the game installed, search some 2,600 of its campaign objects |
-| <img src="images/tools/passage.svg" alt="" width="36"> | **Passage** | Close or open the ground to armies | Red is closed, gold is a road, blue is deep water |
-| <img src="images/tools/measure.svg" alt="" width="36"> | **Measure** | Count the turns between two places | It shows the narrowest point |
-| <img src="images/tools/armies.svg" alt="" width="36"> | **Armies** | Place a lord or an army, and drag its banner | It tells what is wrong with the ground |
+| To do this | You also need |
+|---|---|
+| Take your map out as files | Python |
+| See it with the game's own models | Python, WARHAMMER III and its Assembly Kit |
+| Search some 2,600 objects of the game | WARHAMMER III, its Assembly Kit and Python |
+| Choose among the peoples and factions of the game | Its Assembly Kit |
+| Paint the *Fine render* picture | Python and Blender |
 
-Click a town or a landmark and choose **Write about it** to keep a sheet: your text, a picture, and lines of your own such as *Population* or *Ruler*.
+The Assembly Kit is free, in the *Tools* of your Steam library. The Cartographer looks for the game and its kit by itself, and the home page tells you whether it
+found them. If your game is not in the usual Steam folder on `C:`, open the line of the game there, press **Choose the folder by hand** and give its folder, even if the
+page says that it is ready: the export tools do not search the other disks yet.
 
-<p align="center"><img src="images/army-view.jpg" alt="The army view: roads in gold, the pass open between closed rock in red" width="820"><br><i>The army view (<code>J</code>): the road in gold, the closed rock in red.</i></p>
+**Install Python once:**
+
+1. Install **[Python 3.12](https://www.python.org/downloads/release/python-31210/)**: at the bottom of that page, take the *Windows installer (64-bit)*. On its first screen, tick
+   **Add python.exe to PATH**.
+2. Open the folder of The Cartographer, right-click inside it, and choose **Open in Terminal**. Paste this line and press Enter:
+
+   ```
+   pip install -r requirements.txt
+   ```
+
+   It ends with a line that begins with *Successfully installed*.
+
+<a name="export"></a>
+
+### Your map as files
+
+Press the red **Export** button. When it is done, the window shows you a folder. These are open formats: any painting program or script can read them.
+
+| File | What it holds |
+|---|---|
+| `heights_8px_per_hex.png` | The height of the land, in 16 bits, 8 points for each hex |
+| `ground_8px_per_hex.png` | The ground at each point, by its number in Terry |
+| `terrain_4px_per_hex.png` | What each place is: open land, forest, water, closed rock |
+| `roads_2px_per_hex.png` | The roads |
+| `objects.layer` | Mountains, houses, bridges and rocks, as a layer for Terry |
+| `trees_2px_per_hex.png` | The forests, in the colours of Terry. Only with the Assembly Kit |
+| `map.json` | The rest: size, towns, regions, rivers, lakes, armies, trees, names |
+
+Row 0 of every picture is the north edge. The export holds no file of the game, so you can share it.
+
+<a name="game-models"></a>
+
+### Your map with the game's own models
+
+Out of the box, houses, trees and mountains are simple shapes of our own. With the game, its kit and Python installed, you can see the real ones:
+
+1. Export your map, and copy the folder that the window shows. It ends with `export\output`.
+2. Open a terminal in the folder of The Cartographer, as above. Run this line, with your own folder between the quotes. `my-map` is the name of the new
+   map: choose any, without spaces.
+
+   ```
+   python engine/extract.py my-map "PASTE YOUR FOLDER HERE"
+   ```
+
+3. When it has finished, press `Ctrl+O` in the window, and open `my-map`. It begins as finished land: its regions and its list of gestures do not come with it, so press
+   **Share the land** again.
+
+This only reads the game. **No game file comes with this repository**: they belong to Creative Assembly, so they are read from your own installation. The
+new map holds some of them, so keep that one to yourself.
+
+<a name="sizes"></a>
+
+### How large can a map be?
+
+| Map | Hexes | What we know |
+|---|---|---|
+| Your first map, above | 120 × 90 | About 6 turns to cross |
+| The size proposed for a new map | 320 × 240 | About 16 turns to cross, 22 to 33 regions |
+| Immortal Empires | 1,440 × 970 | The largest map of the game |
+| The largest we have opened and worked on here | 1,599 × 1,959 | In the tool, not in the game |
+| The largest terrain we have loaded in the game | 1,600 × 2,040 | Two turns, on nearly bare land with few factions, prepared by other scripts than this tool |
+| The largest the tool accepts | 2,048 × 2,047 | Read from the formats of the game. **Never tried in the game** |
+
+The larger the map, the longer each preparation. Begin small: a good small map teaches more than an empty large one.
 
 <a name="working-with-an-ai"></a>
 
 ## <img src="images/title-working-with-an-ai.svg" alt="Working with an AI" width="100%">
 
-You do not need an AI to use The Cartographer. If you have one, it can draw with you: you describe a place in plain words, it draws it, you correct it
-with your mouse, and it carries on from there.
-
-**What it is good for**
+**You do not need an AI to use The Cartographer.** If you have one, it can draw with you. You describe a place in plain words, and the AI draws it. You correct
+it with your mouse, and the AI goes on from your version. Your gestures are marked in red, its own in blue.
 
 - **A first draft.** *"Close the north with a range, leave one pass, and guard it with a village."*
-- **Dull work.** *"Soften every border the warnings complain about."*
+- **Dull work.** *"Soften every hard edge the warnings complain about."*
 - **A second look.** *"Which towns are too far from each other? Show me the weakest pass."*
 - **Learning.** *"Why does this road have a warning, and what would you do?"*
 
@@ -237,21 +439,22 @@ with your mouse, and it carries on from there.
 
 An assistant such as Claude can write, but it cannot move your mouse inside a program. **MCP**, the
 [Model Context Protocol](https://modelcontextprotocol.io), is a common language that programs use to say: *here are the things I can do, ask me*. The
-Cartographer speaks it. It offers your assistant about fifty actions, such as *raise mountains*, *draw a river*, *look* or *check*.
+Cartographer speaks it, and offers your assistant about seventy actions, such as *raise mountains*, *draw a river*, *look* or *check*.
 
 <p align="center"><img src="images/ai-how-it-works.svg" alt="You talk to your assistant. The assistant uses the MCP server. The server and the window share one map on your computer." width="880"></p>
 
-Each time the AI draws, it gets back two things: **a picture** of the place, and **the new warnings** it has caused. So it can look, see that a road
-leads nowhere, and mend it. If your window is open, you see its gestures arrive under a blue seal.
+Each time the AI draws, it gets back **a picture** of the place and **the new warnings** it has caused. So it can look, see that a road leads nowhere, and
+mend it. If your window is open, you watch its gestures arrive.
 
-### Connect it
+<details>
+<summary><b>Connect it, in two minutes</b></summary>
 
 You need an assistant that can start an MCP server on your own computer. Replace `C:/path/to/the-cartographer` with your own folder, and keep the `/`.
 
 **Claude Code**: run this line in a terminal, then open a new session.
 
 ```
-claude mcp add cartographer -- node C:/path/to/the-cartographer/mcp.mjs
+claude mcp add --scope user cartographer -- node "C:/path/to/the-cartographer/mcp.mjs"
 ```
 
 **Claude Desktop, and most others**: add this to the MCP settings of the assistant, then restart it. In Claude Desktop, they are under **Settings**,
@@ -265,61 +468,71 @@ claude mcp add cartographer -- node C:/path/to/the-cartographer/mcp.mjs
 }
 ```
 
-To check, ask: *"Give me an overview of the map in The Cartographer."* It should answer with the towns, the rivers and a parchment map. The program starts
-by itself, even if the window is closed. We have used it with Claude Code only: tell us how it goes with yours.
+To check, ask: *"Give me an overview of the example map in The Cartographer."* The program starts by itself, even if the window is closed. We have used it
+with Claude Code only: tell us how it goes with yours.
 
-### An example, from bare land
+</details>
 
-This valley was drawn through MCP alone, with nobody at the mouse. The request would be:
+### A real example, from bare land
 
-> *Make a new map of 100 by 72 hexes. Close the north and the east with mountains, and leave one pass to the north, guarded by a village. A stream feeds
-> a lake, and a river runs from the lake to the west. Add a second village to the south, with a road from one end to the other.*
+This land was drawn through these actions alone, with nobody at the mouse. In plain words, the request would be:
 
-<p align="center"><img src="images/ai-before-and-now.jpg" alt="Before: bare land. Now: two mountain ranges, a pass, a lake, a river, two villages, forests and fields" width="900"></p>
+> *Make a small country with the sea to the west. A broken range closes the east, with one pass through it. Put a harbour on the coast, two villages
+> inland, and a dwarf hold behind the pass. A stream runs from the mountains to the sea. Add roads, woods, fields and regions.*
 
-Behind that sentence, the AI sends gestures like these, all in one call named `draw_many`:
+<p align="center"><img src="images/ai-before-and-now.jpg" alt="Before: bare land by the sea. Now: a mountain range with a pass, a stream, four towns, forests and fields" width="900"></p>
+
+Behind that sentence are 43 gestures, sent in one call named `draw_many`. Three of them:
 
 ```json
 [
-  { "tool": "raise_mountains", "args": { "points": [[0,16],[28,15],[56,14],[99,11]], "height": 5, "width": 15 } },
-  { "tool": "carve_pass", "args": { "points": [[50,1],[49,10],[52,18],[50,27]], "width": 5, "road": true } },
-  { "tool": "place_town", "args": { "name": "Passwatch", "at": [50,33] } }
+  { "tool": "raise_mountains", "args": { "points": [[76,2],[69,9],[72,19],[65,28]], "height": 6, "width": 17 } },
+  { "tool": "carve_pass", "args": { "points": [[53,44],[60,42],[67,41],[73,40],[80,42]], "width": 6.5 } },
+  { "tool": "place_town", "args": { "name": "Oakford", "at": [34,16], "people": "Empire", "owner": "Hochland" } }
 ]
 ```
 
-And this is what it reads in return:
+Some seconds later, the assistant reads: **0 serious and 16 minor warnings**. Each one says where it is, and some name the action that repairs them.
 
-```
-draw_river was refused: Hex -1, 56 is off the map, which is 100 columns by 72 rows
-! This road leads nowhere: take it on to a town or a landmark, or wipe off its end (hex 50, 25)
-```
+One call to `fix_warnings` brought the sixteen down to nine: eight about bare land, and one about a border that is too straight. Then
+`measure_march` gave the answer that matters to a player: **2.6 turns from the harbour to the dwarf hold, 6.4 hexes at the narrowest.**
 
-The river had left the map by one hex, and the road stopped short of the village. Both were put right in the next call. Then `measure_march` gave the
-answer that matters to a player: **2.4 turns from the southern village to the far side of the pass, 4.3 hexes at its narrowest.**
+<p align="center"><img src="images/ai-parchment.jpg" alt="The parchment map of the same land" width="560"></p>
 
-<p align="center"><img src="images/ai-parchment.jpg" alt="The parchment map of the same valley" width="560"></p>
+Try it: ask your assistant to open the `guide` of The Cartographer. The whole example is inside, ready to run on a new map.
 
-### Ask well, get a better map
+<details>
+<summary><b>Ask well, get a better map</b></summary>
 
 1. **Give a place and a purpose**, not only a shape: *"a pass that three armies would fight for"*.
 2. **Ask for one area at a time**, then look at it together.
 3. **Ask it to look and to check** before it says that it has finished.
 4. **Mend with your mouse** what is quicker to show than to say.
 
+It can also **work without pictures**, reading the land as text, and **rehearse**: with `dry_run`, it learns which gestures would be refused before it
+touches your map.
+
+</details>
+
 <details>
-<summary><b>What the AI can do, by family</b></summary>
+<summary><b>Every action, by family</b></summary>
 
 | Family | Actions |
 |---|---|
+| Learn the tool | `guide` |
 | Read the map | `map_overview`, `look`, `parchment`, `inspect`, `check`, `measure_march`, `list_regions`, `history` |
+| Read it as text | `read_area`, `read_line`, `find_places` |
 | Land | `raise_mountains`, `carve_pass`, `build_ramp`, `shape_land`, `smooth_land` |
 | Water | `draw_river`, `bend_river`, `set_river`, `draw_water` |
+| Coasts | `shape_coast`, `set_harbour` |
+| Take away | `bulldoze` |
 | Roads | `draw_road`, `move_road`, `smooth_road`, `erase_road`, `fix_bridge` |
 | Nature and ground | `forest`, `dress`, `natural_ground`, `soften_border`, `paint_ground` |
-| Towns, regions, armies | `place_town`, `set_holding`, `share_land`, `claim_land`, `set_province`, `list_factions`, `place_army`, `set_passable` |
-| Objects and texts | `list_library`, `see_objects`, `place_object`, `move_object`, `remove_objects`, `name_landmark`, `write_sheet`, `read_sheet` |
-| Maps | `list_maps`, `new_map`, `open_project`, `final_render`, `export_map` |
-| All together | `draw_many`, `undo`, `redo` |
+| Towns, regions, armies | `place_town`, `set_town_model`, `check_walls`, `set_holding`, `share_land`, `claim_land`, `set_province`, `list_factions`, `place_army`, `set_passable` |
+| Objects and texts | `list_library`, `see_objects`, `place_object`, `move_object`, `copy_objects`, `replace_objects`, `remove_objects`, `name_landmark`, `write_sheet`, `read_sheet` |
+| Campaign and minimap | `campaign_sheet`, `edit_campaign`, `start_sheet`, `minimap_layers`, `set_minimap` |
+| Maps | `list_maps`, `new_map`, `open_project`, `return_points`, `final_render`, `export_map`, `this_computer` |
+| All together | `draw_many`, `undo`, `redo`, `fix_warnings`, `settle_gesture` |
 
 A good session follows this order: `map_overview` to read, `draw_many` to compose, `look` to judge, `check` before the end.
 
@@ -327,63 +540,83 @@ Positions are `[column, row]` in hexes. **Row 0 is the north edge**, and rows gr
 
 </details>
 
-### Good to know
+<details>
+<summary><b>Without an assistant: the command line</b></summary>
+
+Every action also works from a terminal, for your own scripts or for an AI that writes commands. In the folder of The Cartographer:
+
+```
+node mcp.mjs guide
+node mcp.mjs run my-gestures.json --map my-test
+node mcp.mjs stop
+```
+
+Start with the first line: it prints a single page with every action, how to call it, and the example above from start to end. The second plays a file of
+gestures on the map named `my-test`. Make that map first, in the window or with `new_map`: a map called *My Test* is named `my-test` here. The file holds a list written like the one above, and the run stops at the first gesture that is refused. The third
+stops the map server, unless The Cartographer is still open in a window.
+
+The program does not remember the last map you used, so name it every time, with `--map` or with `"map"` in the file. For the details of one action, ask for it by name:
+`node mcp.mjs help draw_road`.
+
+The gestures you run are kept. To try a list first, put it in a file as `{ "map": "my-test", "dry_run": true, "gestures": [ ... ] }` and play it with
+`node mcp.mjs draw_many "@my-trial.json"`. The answer lists every refusal at once, and the map does not change.
+
+Pictures are drawn by a browser that stays hidden. It closes with `stop`, or by itself after five quiet minutes. The map server waits twenty.
+
+</details>
+
+**Good to know**
 
 - **You stay the author.** By default, `undo` takes back the AI's own gestures and leaves yours in place.
-- **It cannot reach your game.** The AI has no action that starts WARHAMMER III, writes into it or publishes anything.
+- **It leaves your game alone.** None of these actions starts WARHAMMER III, writes into it or publishes anything. What else your assistant can do depends on its
+  own settings.
 - **Your map stays on your computer**, but what the AI reads and the pictures it looks at go to the company behind your assistant, like the rest of your
   conversation.
-- **It makes mistakes**, above all of taste: straight rivers, even forests, empty corners. The warnings catch what breaks a map, not what makes it dull.
-- **It can invent lore.** Check names and stories before you share them.
+- **It makes mistakes**, above all of taste: straight rivers, even forests, empty corners. It can also invent lore. Check before you share.
 
-<a name="what-works-what-does-not"></a>
+<a name="how-it-is-built"></a>
 
-## <img src="images/title-what-works-what-does-not.svg" alt="What works, what does not" width="100%">
+## <img src="images/title-how-it-is-built.svg" alt="How it is built" width="100%">
 
-A pretty picture in a tool proves nothing about the game, so we keep the two apart.
+*For developers, and for the curious.*
 
-### ⚔️ Seen in the game
+**A map is a list of gestures.** The Cartographer does not save a finished landscape. It keeps the land you began with, and everything you did to it, in order: *a range
+through these points, a road from here to there*. Opening a map plays that list again. This is why every gesture can be undone, why the history shows who did what,
+and why you and an AI can draw on one map without writing over each other.
 
-Checked in WARHAMMER III on **one test map, on one computer**, with preparation scripts that are not in this repository yet.
+| Part | Made with | What it does |
+|---|---|---|
+| **The window** (`app/`) | Plain JavaScript and WebGL 2 | Shows the map and takes your gestures. The 3D view is our own |
+| **The core** (`app/noyau.js`) | Plain JavaScript | Every gesture and most of the rules. The same file runs in the window and in the server, so both reach the same result |
+| **The server** (`serveur.mjs`) | Node.js | Keeps the maps, puts the gestures in order, checks the rules, and tells every open window what changed |
+| **The bridge for AIs** (`mcp.mjs`) | Node.js | Offers the same gestures through MCP, or from a terminal |
+| **The engine** (`engine/`) | Python: numpy, scipy, opencv, pillow, zstandard | Writes the export, reads the models of your own game |
 
-- Hills, lakes, rivers and forests stand where they were drawn. Single trees may move.
-- A river pulled to another course flows without a gap, and its old bed is grass.
-- An army stops at the bank of a closed river. It wades an open one, at the price the tool had announced.
-- Roads and bridges meet on both sides. The game lays roads hex by hex, so small differences remain.
-- Waterfalls fall in the right place, **but too pale**: they still look like a sloping river.
+- **No build step.** The window and the server use no outside library: change a file, start again, and see.
+- **A map is a folder**: a small `.cartographer` file that you open, the map itself in `Map\`, with its gestures in `journal.json`, and a place for your own files.
+- **It stays on your computer.** The server answers on your own computer only, at `http://127.0.0.1:4530`, or at the next free number if that one is taken. It refuses calls from elsewhere. The Cartographer sends nothing out.
+- **Its rules come from the game**: the size of a town, the width of a pass, the price of each kind of ground. What we could not measure is a guess,
+  and the code says so: the length of a turn, for one, has never been timed in the game.
+- **It has over sixty test files.** `npm test` runs them in a few minutes, without the game, but with Edge or Chrome. Today, three of them still report small faults that we
+  know: a word left in English in the French window, two AI tools that no test calls, and an export that does not reopen exactly as it was. On a busy or slow computer, the
+  tests that measure time can fail too.
 
-### 🧭 Works in the tool, not seen in the game yet
-
-- **Lines that hold together.** A river or a road snaps to what it meets, with a true confluence or crossroads. Hold `Alt` to stay free.
-- **A land that answers.** Raise the ground over a river, and it digs, goes round, stops or falls.
-- **Regions, provinces, borders, and who holds them.** They are not sent to the game.
-- The objects searched in the whole game library, and the armies you add.
-- A CAIME or Terry project opened as a copy.
-- A map from real heights. Tried with files we made, not with a real piece of the Earth.
-- Times of march. The price of a ford was measured in the game; the length of a turn is our own estimate.
-- A river marked for ships is only closed to armies. **Ships do not sail on it.**
-
-### 🔨 Not there yet
-
-- **From your map to the game, by yourself.** You still need CAIME and its Map Data export first, then BOB. The last steps only work for our test map.
-- **One library for every tree, ground and object of the game.** Today you can only search its campaign objects by name, with the game installed.
-- Fires, smoke, sounds, lighting by region, painted snow.
-- Ports and landing beaches.
-- Tilting an object, or copying a group of them.
-- Anything other than Windows.
+Where each file is, and the few house rules, are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 <a name="roadmap"></a>
 
 ## <img src="images/title-roadmap.svg" alt="Roadmap" width="100%">
 
-These are directions, not promises, and the order is open to discussion.
+These are directions, not promises. There are no dates, and the order is open to discussion. **The campaign map comes first.**
 
-1. **Any region to the game.** Regions, owners, first armies and borders sent from your map, with Terry and CAIME no longer needed for that road. The
-   compilers of Creative Assembly stay.
-2. **The full palette.** One library for every tree, ground and object of the game, with favourites, and the colour of the water, river by river.
-3. **An AI that can write a small program**, in a closed sandbox, to shape a whole land and look at the result without the window.
-4. **Other worlds.** The rules of WARHAMMER III move to a file of their own, so that another game, or no game at all, can have its own.
-5. **A land from nothing.** A random map with believable coasts, rivers and climates, which you then make yours.
+1. **Your map in the game, by yourself.** One button that takes your map to a mod you can play. Today our own scripts do it, on our own computer.
+2. **Less to install.** Everything The Cartographer needs comes with it. The goal: the game, its Assembly Kit, The Cartographer, and nothing else.
+3. **Proof, on many maps.** Islands, long coasts, wide rivers, large sizes. Then several turns, sieges, sailing and landings, played in the game.
+4. **A richer land.** One library for every tree, ground and object of the game, with favourites. Small footpaths up to a castle gate, painted snow, a light for each
+   region.
+5. **Sharing.** Help to publish a map on the Steam Workshop, and to work with the factions of other mods.
+6. **Battle maps.** Once campaign maps are solid, battle maps follow, with the same mouse and the same brushes. Nothing is built yet.
+7. **Other worlds.** The rules of WARHAMMER III move to a file of their own, so that another game, or no game at all, can have its own.
 
 <a name="contributing"></a>
 
@@ -407,7 +640,7 @@ trademark of Games Workshop, and Total War is a trademark of Creative Assembly.
 
 <a name="licence"></a>
 
-## Licence
+## <img src="images/title-licence.svg" alt="Licence" width="100%">
 
 Copyright © 2026 LeyZee and contributors. The Cartographer is free software under the [GNU General Public License, version 3](LICENSE).
 

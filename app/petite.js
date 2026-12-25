@@ -1,18 +1,51 @@
 // petite.js - draws the small parchment in a worker, so that the hand never waits for it. What it needs of the map comes in each message.
 import { Carte } from "./noyau.js";
-import { peintCarte } from "./parchemin.js";
+import { dessine } from "./minicarte.js";
+import { routesHex } from "./jouable.js";
 let fixe = null;
+const vues = new Map();
+/** the picture of the author, read once */
+const lue = (u) => {
+  if (!vues.has(u)) {
+    if (vues.size > 3) vues.clear();
+    vues.set(
+      u,
+      (async () => {
+        const r = await fetch(u);
+        if (!r.ok) throw Error("The picture you brought is no longer there");
+        const b = await createImageBitmap(await r.blob()),
+          cv = new OffscreenCanvas(b.width, b.height),
+          x = cv.getContext("2d");
+        x.drawImage(b, 0, 0);
+        return { w: b.width, h: b.height, a: x.getImageData(0, 0, b.width, b.height).data };
+      })().catch((e) => {
+        vues.delete(u);
+        console.error(e);
+        return null;
+      }),
+    );
+  }
+  return vues.get(u);
+};
 if (typeof WorkerGlobalScope !== "undefined")
-  onmessage = ({ data: d }) => {
+  onmessage = async ({ data: d }) => {
     if (d.sc) {
       fixe = d.sc;
       return;
     }
+    const dessus = d.o.dessus ? await lue(d.o.dessus) : null;
     const c = Object.create(Carte.prototype),
       n = d.arb.length / 3,
       cv = new OffscreenCanvas(d.w, d.h);
     Object.assign(c, {
       sc: fixe,
+      W: fixe.hex[0],
+      H: fixe.hex[1],
+      UX: fixe.UX,
+      UZ: fixe.UZ,
+      regions: d.regions,
+      routeHex: d.route,
+      clos: d.clos,
       LX: fixe.u[0],
       LZ: fixe.u[1],
       cl: fixe.classes,
@@ -30,7 +63,28 @@ if (typeof WorkerGlobalScope !== "undefined")
         mort: 0,
       })),
     });
-    peintCarte(cv, c, d.o);
+    const x = cv.getContext("2d"),
+      e = d.w / c.LX;
+    x.putImageData(
+      new ImageData(
+        dessine(c, d.w, d.h, {
+          couleurs: d.o.couleurs,
+          cadre: d.o.cadre,
+          leger: d.o.leger,
+          gras: d.o.gras,
+          forces: d.o.forces,
+          dessus,
+        }),
+        d.w,
+        d.h,
+      ),
+      0,
+      0,
+    );
+    x.setLineDash([6, 4]);
+    x.lineWidth = 1.6;
+    x.strokeStyle = "#761e16";
+    for (const r of d.o.cadres || []) x.strokeRect(r.x0 * e, d.h - r.z1 * e, (r.x1 - r.x0) * e, (r.z1 - r.z0) * e);
     const im = cv.transferToImageBitmap();
     postMessage({ n: d.n, im, C: d.C }, [im, ...Object.values(d.C).map((q) => q.a.buffer)]);
   };
@@ -55,7 +109,7 @@ export async function colis(c, w, h, n, o, perime = () => false) {
       reserve = { ...vieux, ...C };
       return null;
     };
-  for (const k of ["H", "T", "R"]) {
+  for (const k of ["H", "T", "P"]) {
     const { a, w: l, h: m } = c.C[k],
       b =
         vieux[k]?.a.length === a.length && vieux[k].a.constructor === a.constructor
@@ -76,6 +130,7 @@ export async function colis(c, w, h, n, o, perime = () => false) {
     arb[3 * i + 2] = a.e;
     if (!(i & 16383) && !(await souffle())) return laisse();
   }
+  const route = routesHex(c);
   return [
     {
       n,
@@ -90,7 +145,10 @@ export async function colis(c, w, h, n, o, perime = () => false) {
       lieux: c.lieux,
       armees: c.armees,
       eau: c.eau,
+      regions: c.regions,
+      route,
+      clos: c.clos,
     },
-    [C.H.a.buffer, C.T.a.buffer, C.R.a.buffer, arb.buffer],
+    [route.buffer, C.H.a.buffer, C.T.a.buffer, C.P.a.buffer, arb.buffer],
   ];
 }

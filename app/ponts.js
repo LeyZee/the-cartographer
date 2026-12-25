@@ -2,6 +2,7 @@
 // The rule : the deck lies along one of the three ways the grid runs, over the middles of its hexes, and the road keeps that way for one more hex past each end. Seen in the photographs of 22.12.2026.
 import { centreDe, courbe, hexDe } from "./noyau.js";
 import { tronconEn } from "./voies.js";
+import { grille } from "./fils.js";
 export const PONT = "rigidmodels/campaign/generic_props/bridges/bridge_stone.rigid_model_v2";
 const BOUT = 5.7,
   SEUIL = 1.38,
@@ -116,7 +117,8 @@ function tablier(c, q, dir) {
   return m;
 }
 /** the line of a road, straightened over every river it crosses, with the decks to lay. A crossing where nothing fits is left as it was drawn */
-export function carre(c, P) {
+export function carre(c, P, tourne) {
+  // tourne : a road that turns along the bank keeps its bends ; before, it leapt to its last point (asked for by square: 2, so that older gestures come back as they were drawn)
   const D = [];
   let fin = -1;
   for (const q of croisements(c, P)) {
@@ -137,7 +139,35 @@ export function carre(c, P) {
       j = q.i + 1;
     while (i > fin + 1 && i > 0 && d(P[i]) > ra) i--;
     while (j < P.length - 1 && d(P[j]) < rb) j++;
-    D.push({ ...t, i, j });
+    let va = false,
+      vb = false;
+    if (tourne) {
+      const bout = (sens, lim, hex) => {
+          const k0 = sens < 0 ? q.i : q.i + 1,
+            but = Math.abs(lim - d([q.x, q.z])),
+            pres = Math.abs(d(hex) - d([q.x, q.z]));
+          let s = Math.hypot(P[k0][0] - q.x, P[k0][1] - q.z),
+            tot = null;
+          for (let n = k0; P[n]; n += sens) {
+            if (n !== k0) s += Math.hypot(P[n][0] - P[n - sens][0], P[n][1] - P[n - sens][1]);
+            if ((d(P[n]) - lim) * sens >= 0) return null;
+            if (tot === null && s > pres + 0.6 && Math.hypot(P[n][0] - hex[0], P[n][1] - hex[1]) > 0.8) tot = n;
+            if (s > but * 1.6) return tot;
+          }
+          return tot;
+        },
+        x = bout(-1, ra, t.a2),
+        y = bout(1, rb, t.b2);
+      if (x !== null && x > fin) {
+        i = x;
+        va = true;
+      }
+      if (y !== null) {
+        j = y;
+        vb = true;
+      }
+    }
+    D.push({ ...t, i, j, va, vb });
     fin = j;
   }
   if (!D.length) return { P, D };
@@ -153,10 +183,10 @@ export function carre(c, P) {
     const L = [
         avant.at(-5) || null,
         a,
-        s(a) < s(t.a2) - 0.3 ? t.a2 : null,
-        s(a) < s(t.a1) - 0.3 ? t.a1 : null,
-        s(b) > s(t.b1) + 0.3 ? t.b1 : null,
-        s(b) > s(t.b2) + 0.3 ? t.b2 : null,
+        t.va || s(a) < s(t.a2) - 0.3 ? t.a2 : null,
+        t.va || s(a) < s(t.a1) - 0.3 ? t.a1 : null,
+        t.vb || s(b) > s(t.b1) + 0.3 ? t.b1 : null,
+        t.vb || s(b) > s(t.b2) + 0.3 ? t.b2 : null,
         b,
         suite[4] || null,
       ].filter(Boolean),
@@ -262,8 +292,83 @@ export function mesurePonts(c, S) {
   return o;
 }
 /** the bridges that do not carry on their road, with the gesture that mends them */
+/** the places where a road runs through the water one sees, with no deck over it : one for each crossing */
+export function sansPont(c, S) {
+  const B = new Map(),
+    cle = (x, z) => Math.floor(x / 2) * 65536 + Math.floor(z / 2);
+  for (const r of c.eau)
+    r.x.forEach((x, k) => {
+      const q = [x, r.z[k], r.demi[k] * 0.9],
+        n = Math.ceil(q[2] / 2);
+      for (let a = -n; a <= n; a++)
+        for (let b = -n; b <= n; b++) {
+          const i = cle(x + 2 * a, r.z[k] + 2 * b);
+          B.has(i) ? B.get(i).push(q) : B.set(i, [q]);
+        }
+    });
+  if (!B.size) return [];
+  const D = [...c.inst.values()].filter(estPont),
+    G = grille(c.W, c.H),
+    lieu = (k) => centreDe(c, k % c.W, (k / c.W) | 0),
+    o = [];
+  for (const k of S) {
+    const a = lieu(k);
+    if (!B.has(cle(...a))) continue;
+    for (const n of G.dans(k, S)) {
+      if (n < k) continue;
+      const b = lieu(n);
+      let m = 0,
+        x = 0,
+        z = 0;
+      for (let s = 0; s <= 8; s++) {
+        const X = a[0] + ((b[0] - a[0]) * s) / 8,
+          Z = a[1] + ((b[1] - a[1]) * s) / 8;
+        if (
+          (B.get(cle(X, Z)) || []).some((q) => Math.hypot(q[0] - X, q[1] - Z) < q[2]) &&
+          !D.some((i) => Math.hypot(i.p[0] - X, i.p[2] - Z) < 2)
+        ) {
+          m++;
+          x += X;
+          z += Z;
+        }
+      }
+      if (m > 2 && !o.some((q) => Math.hypot(q[0] - x / m, q[1] - z / m) < 3)) o.push([x / m, z / m]);
+    }
+  }
+  return o;
+}
+const recoud = (c, x, z, titre) => {
+  const r3 = (p) => p.map((v) => +v.toFixed(3)),
+    t = tronconEn(c, x, z, 2.2);
+  if (!t) return;
+  const n = t.sol.length,
+    e = (k) => Math.hypot(t.P[k][0] - x, t.P[k][1] - z);
+  let m = 0;
+  for (let k = 1; k < n; k++) if (e(k) < e(m)) m = k;
+  const i = Math.max(0, m - 6),
+    j = Math.min(n, m + 7);
+  if (j - i > 3)
+    return {
+      op: "reroute",
+      old: t.sol.slice(i, j).map(r3),
+      points: t.P.slice(i, j).map(r3),
+      width: 0.6,
+      free: true,
+      clean: true,
+      square: 2,
+      note: { title: titre },
+    };
+};
 export function alertesPonts(c, dit, S) {
-  const r3 = (p) => p.map((v) => +v.toFixed(3));
+  for (const [x, z] of sansPont(c, S))
+    dit(
+      "road_wet",
+      1,
+      x,
+      z,
+      "This road goes through the water without a bridge",
+      recoud(c, x, z, "Built the bridge of a road"),
+    );
   for (const b of mesurePonts(c, S)) {
     if (!b.road) {
       dit("bridge_off", 1, b.x, b.z, "No road leads onto this bridge: draw one over it, or take it away");
@@ -271,27 +376,7 @@ export function alertesPonts(c, dit, S) {
     }
     const marche = Math.abs(b.step) > 0.2;
     if (b.gap <= 0.3 && b.turn <= 20 && !marche) continue;
-    const t = tronconEn(c, b.x, b.z, 2.2);
-    let fix;
-    if (t) {
-      const n = t.sol.length;
-      let m = 0;
-      for (let k = 1; k < n; k++)
-        if (Math.hypot(t.P[k][0] - b.x, t.P[k][1] - b.z) < Math.hypot(t.P[m][0] - b.x, t.P[m][1] - b.z)) m = k;
-      const i = Math.max(0, m - 6),
-        j = Math.min(n, m + 7);
-      if (j - i > 3)
-        fix = {
-          op: "reroute",
-          old: t.sol.slice(i, j).map(r3),
-          points: t.P.slice(i, j).map(r3),
-          width: 0.6,
-          free: true,
-          clean: true,
-          square: true,
-          note: { title: "Joined a road to its bridge" },
-        };
-    }
+    const fix = recoud(c, b.x, b.z, "Joined a road to its bridge");
     dit(
       "bridge_off",
       2,

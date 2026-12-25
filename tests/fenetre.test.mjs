@@ -83,8 +83,11 @@ try {
   // two lights : the game's is cold, the neutral one white ; the choice is kept
   const froid = () =>
     ev(
-      `(()=>{const c=${C}.R.image(${C}.V,{x:58,z:20,d:24,h:18,cap:0},160,90,{lumiere:localStorage.getItem("cartographer-light")||"game"}),d=c.getContext("2d").getImageData(0,45,160,45).data;let r=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];b+=d[i+2]}return b/r})()`,
+      `(()=>{const c=${C}.R.image(${C}.V,{x:58,z:20,d:24,h:18,cap:0},160,90,{lumiere:localStorage.getItem("cartographer-light")||"neutral"}),d=c.getContext("2d").getImageData(0,45,160,45).data;let r=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];b+=d[i+2]}return b/r})()`,
     );
+  ok("a new map opens in a neutral light", !(await ev(`localStorage.getItem("cartographer-light")`)));
+  await touche("i", "KeyI");
+  await attend(200);
   const f0 = await froid();
   await touche("i", "KeyI");
   await attend(200);
@@ -223,7 +226,11 @@ try {
   await outil("0");
   await attend(1500);
   await P("t-objects");
-  await ev(`document.querySelectorAll(".biblio button")[3].click()`);
+  for (let i = 0; i < 100 && !(await ev(`!!document.querySelector(".etal .porte")`)); i++) await attend(100);
+  await ev(
+    `document.querySelector(".vues [aria-label='On this map']").click();document.querySelectorAll(".etal .prise")[3].click()`,
+  );
+  await attend(200);
   await clic(620, 760);
   const ob = await der("object", "place", (o) => o.model.split("/").pop());
   // select, move, turn, remove
@@ -402,6 +409,34 @@ try {
     await attend(300);
     ok("and goes back", (await ev(h)) === a);
     await P("t-regions");
+  }
+  {
+    const vue = () => ev(`(b=>[b.x,b.z,b.l].map(v=>v.toFixed(2)).join())(${C}.but)`),
+      page = () => ev(`(b=>b.open?b.querySelector("h2")?.textContent:"")(document.querySelector("#boite"))`),
+      bouton = (n) =>
+        ev(`[...document.querySelectorAll("#boite button")].find(b=>b.textContent.includes("${n}")).click()`);
+    await touche("Escape", "Escape");
+    await touche("1", "Digit1");
+    await touche("Escape", "Escape");
+    const a = await vue();
+    await ev(`[...document.querySelectorAll("#vues button")].at(-1).click()`);
+    await attend(1000);
+    const b = await vue();
+    await touche("Backspace", "Backspace");
+    await attend(200);
+    ok("one step back to where the eye was", a !== b && (await vue()) === a, [a, b].join(" | "));
+    await ev(`document.querySelector("#titre").click()`);
+    await jusque(async () => (await page()) === "Your maps");
+    await bouton("New map");
+    await jusque(async () => (await page()) === "New map");
+    await touche("Escape", "Escape");
+    ok("Escape goes back one page", await jusque(async () => (await page()) === "Your maps"), await page());
+    await bouton("Size of");
+    await jusque(async () => (await page()) === "Size of this map");
+    await bouton("Back");
+    ok("so does the button", await jusque(async () => (await page()) === "Your maps"));
+    await touche("Escape", "Escape");
+    ok("and then the page closes", await jusque(async () => (await page()) === ""));
   }
   ok("no error in the window", !N.erreurs.length, N.erreurs.join("\n"));
 } catch (e) {

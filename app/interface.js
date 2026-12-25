@@ -2,15 +2,26 @@
 import { Rendu } from "./rendu.js";
 import { Table, chargeBase, poste } from "./table.js";
 import { presage, raconteEau } from "./adapte.js";
+import { ouverture } from "./ouverture.js";
+import { campaignSheet as feuilleDeCampagne } from "./campagne-vue.js";
+import { paysage } from "./campagne.js";
 import { accroches, raccorde } from "./attaches.js";
 import { clef as clefFiche, ecrit as fichePropre, MAXCHAMPS } from "./fiches.js";
 import { colis, rends } from "./petite.js";
 import { RANGS_ROUTE, redresse, tronconEn } from "./voies.js";
 import { carre } from "./ponts.js";
 import { ecarts, entre, temps } from "./marches.js";
-import { CLIMATS, placesDe, regionDe, regionEn, teintes } from "./regions.js";
+import { CLIMATS, climatsPeints } from "./climats.js";
+import { capitaleDe, placesDe, regionDe, regionEn, teintes } from "./regions.js";
+import { mesureMers, placesMers } from "./mers.js";
+import { compteCotes, traitsDeCote } from "./cotes.js";
+import { LOIN as LOIN_QUAI, modeleDePort, quaiProche } from "./ports.js";
 import {
   Carte,
+  RASE,
+  bilanRase,
+  devantLame,
+  sousRase,
   HEX_U,
   borne,
   lisse,
@@ -34,38 +45,37 @@ import {
   hexDe,
   centreDe,
   degres,
+  dressee,
+  tenueDe,
 } from "./noyau.js";
+import { EMERGENT } from "./noyau.js";
+import { cachet, garde, html } from "./elements.js";
+import { etagere, pente } from "./etagere.js";
+import { feux, fiche as ficheObjet } from "./objets.js";
+import { poignees } from "./poignees.js";
+import { vie } from "./vie.js";
+import { BOIS } from "./bois.js";
+import { PEUPLES, VILLES_DU_JEU, nomDuModele, peupleDeCle, peupleDuModele, rangDuModele, villesDe } from "./peuples.js";
 import { peintCarte, ornements } from "./parchemin.js";
+import {
+  cadreDe as cadreOuvert,
+  choisies,
+  couleursDe,
+  dessine as minimap,
+  forcesDe,
+  perimes,
+  tenant,
+} from "./minicarte.js";
+import { atelierMinimap } from "./minicarte-vue.js";
+import { CONNU, CONSEIL, COTE, jauge } from "./taille.js";
+import { enId, nouvelle as pageNouvelle, projet as pageProjet, quand } from "./cartes-vue.js";
+import { drapeau as banniere } from "./drapeaux.js";
+import { choisitLangue, enAnglais, langue, langueVoulue, LANGUES, parle, tape } from "./langue.js";
 import { repond, vueDemandee } from "./images.js";
 import { contours, enMots, index, zonesEn } from "./zones.js";
 import { icone, sceau, trait, souris as dessinSouris, pigments, CURSEURS } from "./icones.js";
 
-const $ = (s) => document.querySelector(s),
-  html = (t, a = {}, ...f) => {
-    const e = document.createElement(t);
-    for (const k in a)
-      k.startsWith("on")
-        ? (e[k] = a[k])
-        : k === "class"
-          ? (e.className = a[k])
-          : k.startsWith("aria-")
-            ? e.setAttribute(k, String(a[k] ?? ""))
-            : a[k] === true
-              ? e.setAttribute(k, "")
-              : a[k] != null && a[k] !== false && e.setAttribute(k, a[k]);
-    e.append(...f.flat().filter((x) => x != null));
-    if (a.onclick && !["button", "a", "input"].includes(t)) {
-      e.tabIndex = 0;
-      e.setAttribute("role", "button");
-      e.onkeydown = (q) => {
-        if (q.key === "Enter" && q.target === e) {
-          q.stopPropagation();
-          e.onclick(q);
-        }
-      };
-    }
-    return e;
-  };
+const $ = (s) => document.querySelector(s);
 const hexs = (u) => (u / HEX_U).toFixed(1),
   DUCHES = [
     "Couronne",
@@ -90,17 +100,10 @@ const hexs = (u) => (u / HEX_U).toFixed(1),
 ornements();
 pigments();
 for (const k in CURSEURS) document.documentElement.style.setProperty("--c-" + k, CURSEURS[k]);
-const garde = (k, v) => {
-    try {
-      return v === undefined ? localStorage.getItem("cartographer-" + k) : localStorage.setItem("cartographer-" + k, v);
-    } catch {
-      return null;
-    }
-  },
-  calmer = (v) => {
-    document.documentElement.classList.toggle("calme", v);
-    garde("calm", v ? 1 : 0);
-  };
+const calmer = (v) => {
+  document.documentElement.classList.toggle("calme", v);
+  garde("calm", v ? 1 : 0);
+};
 calmer(garde("calm") === "1");
 
 // ================================================================ the tools
@@ -116,6 +119,7 @@ const R_ = (k, n, min, max, val, f, pas) => ({
   C_ = (k, l, val) => ({ k, choix: l, val: val ?? l[0][0] }),
   larg = (v) => hexs(v) + " hex",
   pct = (v) => Math.round(v * 100) + "%";
+const FAMILLES_RASE = ["objects", "trees", "mountains", "roads", "water", "towns", "armies"];
 const OUTILS = [
   // f : the family, one after the other in the margin
   {
@@ -125,6 +129,45 @@ const OUTILS = [
     t: "Select",
     a: "Drag to travel. Click a mountain, a town, a river or a road to select it, then drag it.",
     type: "main",
+  },
+  {
+    id: "bulldoze",
+    f: "eye",
+    n: "Bulldozer: take away everything under the brush",
+    t: "Bulldozer",
+    a: "What is red goes when you press. One undo brings the whole pass back. A town is asked about before it goes.",
+    type: "trait",
+    c: [
+      R_("radius", "Size", 0.5, 16, 2.4, larg),
+      {
+        k: "all",
+        coche: "Everything",
+        dit: "All the families below, or none",
+        i: "everything",
+        val: true,
+        suite: (v) => {
+          for (const k of FAMILLES_RASE) v[k] = v.all;
+        },
+      },
+      ...[
+        ["objects", "Objects", "Houses, fields, rocks, torches: everything set down on the land", "place"],
+        ["trees", "Trees", "Trees, bushes and the ground of the woods", "forest"],
+        ["mountains", "Mountains", "The mountains set down on the land. The relief is left to Sculpt", "montagnes"],
+        ["roads", "Roads", "Roads and their bridges", "road"],
+        ["water", "Water", "Rivers, lakes and seas: the ground closes where they were", "water"],
+        ["towns", "Towns", "It asks before a town goes", "town"],
+        ["armies", "Armies", "It asks before an army or a lord goes", "army"],
+      ].map(([k, coche, dit, i]) => ({
+        k,
+        coche,
+        dit,
+        i,
+        val: true,
+        suite: (v) => {
+          v.all = FAMILLES_RASE.every((k) => v[k]);
+        },
+      })),
+    ],
   },
   {
     id: "sculpt",
@@ -205,9 +248,9 @@ const OUTILS = [
       { k: "name", texte: "Name", val: "" },
       R_("width", "Width", 0.3, 4, 1, larg),
       C_("crossable", [
-        ["", "Narrow, armies wade it. Wide, only by its bridges", "auto"],
-        ["yes", "Armies wade it: most of a turn, and no stop in the water", "yes"],
-        ["no", "Only by its bridges", "no"],
+        ["", "Its width decides", "auto"],
+        ["yes", "Armies wade it", "yes"],
+        ["no", "It stops armies: only its bridges let them through", "no"],
       ]),
     ],
   },
@@ -237,6 +280,21 @@ const OUTILS = [
     ],
   },
   {
+    id: "coast",
+    f: "ways",
+    n: "Coasts: where a fleet can land",
+    t: "Coast",
+    a: "Brush along the shore. A fleet lands on a beach or in a harbour, and nowhere else. Shift does the opposite.",
+    type: "trait",
+    c: [
+      C_("mode", [
+        ["beach", "Beach: armies land here", "beach"],
+        ["cliff", "Cliff: nobody lands here", "cliff"],
+      ]),
+      R_("radius", "Size", 0.6, 8, 1.8, larg),
+    ],
+  },
+  {
     id: "road",
     f: "ways",
     n: "Draw or wipe off a road",
@@ -261,8 +319,13 @@ const OUTILS = [
           "kind",
           [
             ["great", "Great road, wide and beaten", "greatroad"],
-            ["road", "Road", "road"],
+            ["road", "Road", "plainroad"],
             ["path", "Path, a trace in the grass", "path"],
+            [
+              "foot",
+              "Footpath, only drawn: armies do not follow it. Lead it to a gate, a farm, a chapel or a quay",
+              "footpath",
+            ],
           ],
           "road",
         ),
@@ -290,13 +353,18 @@ const OUTILS = [
   {
     id: "forest",
     f: "wilds",
-    n: "Plant or clear a forest",
+    n: "Plant, change or clear a forest",
     t: "Forest",
-    a: "Paint the trees. Shift clears them.",
+    get a() {
+      return val.forest?.mode === "change"
+        ? "Brush over a wood: its trees keep their place and change their kind. Shift clears them."
+        : "Paint the trees. Shift clears them.";
+    },
     type: "trait",
     c: [
       C_("mode", [
         ["plant", "Plant"],
+        ["change", "Change: the trees keep their place"],
         ["clear", "Clear"],
       ]),
       C_("species", [
@@ -306,8 +374,9 @@ const OUTILS = [
         ["snow", "Snow"],
         ["shrubs", "Shrubs"],
       ]),
+      { k: "species", bois: 1, val: "auto", si: (v) => v.mode !== "clear" },
       R_("radius", "Size", 0.6, 14, 3.2, larg),
-      R_("density", "Density", 0.3, 2, 1, pct),
+      { ...R_("density", "Density", 0.3, 2, 1, pct), si: (v) => v.mode === "plant" },
     ],
   },
   {
@@ -372,15 +441,24 @@ const OUTILS = [
     type: "point",
     c: [
       { k: "name", texte: "Name", val: "" },
-      { k: "prefab", modeles: 1, o: [], val: "bretonnia_minor_level_2" },
-      { k: "dukedom", ecus: 1, val: "" },
-      R_("yaw", "Facing", 0, 345, 0, (v) => Math.round(v) + "\u00b0", 15),
+      { k: "people", peuple: 1, val: "" },
+      { k: "prefab", modeles: 1, val: "" },
+      { k: "dukedom", tient: 1, val: "" },
+      { ...R_("yaw", "Facing", 0, 345, 0, (v) => Math.round(v) + "\u00b0", 15), si: (v) => !v.harbour },
       {
         k: "vassal",
         coche: "Castle",
         dit: "A vassal's castle or a fort: it stands on the land of a town and holds no region",
-        i: "regions",
+        i: "fort",
         val: false,
+      },
+      {
+        k: "harbour",
+        coche: "Harbour",
+        dit: "It goes to the nearest shore where its quay fits, and looks out to the water: the open sea, or a river ships sail",
+        i: "harbour",
+        val: false,
+        suite: (v) => portLa(v.prefab),
       },
     ],
   },
@@ -389,7 +467,7 @@ const OUTILS = [
     f: "realm",
     n: "Regions and their borders",
     t: "Borders",
-    a: "Press inside a region and push: its land grows over its neighbour's. Shift gives the land to the region chosen here, wherever you paint.",
+    a: "Press inside a region, or a sea, and push: it grows over its neighbour. Shift gives the ground to the one chosen here, wherever you paint.",
     type: "trait",
     c: [R_("radius", "Size", 0.5, 14, 2.4, larg)],
   },
@@ -398,12 +476,25 @@ const OUTILS = [
     f: "realm",
     n: "Place an object",
     t: "Objects",
-    a: "Pick one, then click on the ground.",
+    a: "Take one, then click on the ground. Click again for another.",
     type: "point",
     c: [
       { k: "model", biblio: 1, val: null },
-      R_("yaw", "Facing", 0, 355, 0, (v) => Math.round(v) + "\u00b0", 5),
-      R_("scale", "Size", 0.1, 2, 0.6, pct),
+      { ...R_("yaw", "Facing", 0, 355, 0, (v) => Math.round(v) + "\u00b0", 5), si: (v) => !vie(v.model) },
+      { ...R_("scale", "Size", 0.1, 3, 1, pct), si: (v) => vie(v.model)?.t !== "s" },
+      R_(
+        "lift",
+        "Height above the ground",
+        -2,
+        8,
+        0,
+        (v) => (Math.abs(v) < 0.03 ? "ground" : (v > 0 ? "+" : "") + (+v).toFixed(1)),
+        0.05,
+      ),
+      {
+        ...R_("lean", "Follows the slope", 0, 1, 0, (v) => (v < 0.03 ? "upright" : pct(v)), 0.05),
+        si: (v) => !vie(v.model) && (!v.model || b.sc.modeles[v.model]?.sorte !== "mont"),
+      },
     ],
   },
   {
@@ -447,12 +538,14 @@ const OUTILS = [
 ];
 const TOUCHES0 = [
     "Digit1",
+    "KeyG",
     "Digit2",
     "Digit3",
     "Digit4",
     "KeyU",
     "Digit5",
     "KeyV",
+    "Comma",
     "Digit6",
     "Digit7",
     "Digit8",
@@ -464,7 +557,7 @@ const TOUCHES0 = [
     "Equal",
     "KeyB",
   ],
-  NOMT0 = ["1", "2", "3", "4", "U", "5", "V", "6", "7", "8", "T", "9", "X", "0", "-", "=", "B"];
+  NOMT0 = ["1", "G", "2", "3", "4", "U", "5", "V", ",", "6", "7", "8", "T", "9", "X", "0", "-", "=", "B"];
 let TOUCHES = TOUCHES0,
   NOMT = NOMT0;
 const val = {};
@@ -479,7 +572,11 @@ const nom =
     new URLSearchParams(location.search).get("map") ||
     (await fetch("/api/cartes")
       .then((r) => r.json())
-      .then((l) => (l.find((m) => m.name === localStorage.getItem("cartographer-last")) || l[0])?.name)
+      .then(
+        (l) =>
+          (l.find((m) => m.name === localStorage.getItem("cartographer-last")) || l.find((m) => !m.sample) || l[0])
+            ?.name,
+      )
       .catch(() => null)),
   toile = $("#toile");
 const arrete = (m) => {
@@ -504,7 +601,6 @@ localStorage.setItem("cartographer-last", nom);
 /** the flag of whoever holds a place : its own when it has one, else the one of the owner of its region */
 const drapeauDe = (r) => ecu(r?.owner),
   drapeau = (v) => drapeauDe(K().regions.find((r) => r.town === v.nom || r.town === v.en)) || ecu(v.pays);
-OUTILS.find((o) => o.id === "town").c[1].o = Object.entries(b.sc.prefabs).filter(([k]) => b.sc.modeles["ville:" + k]);
 const K = () => T.carte,
   chef = b.sc.villes.find((v) => v.unique) ||
     (b.sc.morceau_de
@@ -514,8 +610,11 @@ const K = () => T.carte,
         })
       : b.sc.villes.filter((v) => v.rang === "majeure"))[0] ||
     b.sc.villes[0] || { x: b.sc.u[0] / 2, z: b.sc.u[1] / 2 };
-$("#nomcarte").textContent =
-  `${b.sc.titre || nom[0].toUpperCase() + nom.slice(1).replaceAll("-", " ")}, ${b.sc.hex.join(" \u00d7 ")} hexes`;
+$("#nomcarte").replaceChildren(
+  ``,
+  html("bdi", { "data-as-typed": "" }, b.sc.titre || nom[0].toUpperCase() + nom.slice(1).replaceAll("-", " ")),
+  `, ${b.sc.hex.join(" \u00d7 ")} hexes`,
+);
 document.title = nom[0].toUpperCase() + nom.slice(1).replaceAll("-", " ") + " \u2013 The Cartographer";
 
 // ---- camera : what is shown glides towards what is asked
@@ -539,7 +638,32 @@ const camera = () => ({
   cap: cam.cap,
   y: sol,
 });
+/** where the eye was before it was sent elsewhere : one step back, as many times as wanted. A drag on the small map is one journey */
+const vues = [];
+let sautT = 0;
+const quitte = (loin) => {
+    const t = performance.now(),
+      n = t - sautT > 900;
+    sautT = t;
+    if (n && loin) {
+      vues.push({ ...but });
+      if (vues.length > 30) vues.shift();
+      montreRetour();
+    }
+  },
+  montreRetour = () => {
+    const b = $("#revient");
+    if (b) b.hidden = !vues.length;
+  },
+  reviens = () => {
+    const v = vues.pop();
+    if (!v) return;
+    Object.assign(but, v);
+    montreRetour();
+    change();
+  };
 const vole = (x, z, l) => {
+    quitte(Math.hypot(x - but.x, z - but.z) > but.l * 0.25 || (l && Math.abs(Math.log(l / but.l)) > 0.3));
     but.x = x;
     but.z = z;
     if (l) but.l = l;
@@ -559,7 +683,8 @@ const Z = T.zones,
   Zc = contours(K(), Z);
 const calque = {
     gardes: true,
-    lumiere: localStorage.getItem("cartographer-light") !== "neutral",
+    lumiere:
+      (localStorage.getItem("cartographer-light") || (b.sc.royaume || b.sc.morceau_de ? "game" : "neutral")) === "game",
     noms: true,
     armees: true,
     jeu: false,
@@ -674,22 +799,56 @@ function explique(el, d) {
   el.addEventListener("blur", cache);
   return el;
 }
-const cachet = () => html("i", { class: "cachet", "aria-hidden": "true" }, sceau("valide")),
-  tuile = (d, a = {}) =>
-    explique(
-      html(
-        "button",
-        { ...a, class: "t " + (a.class || ""), "aria-label": d.n },
-        d.img ? html("img", { src: d.img, alt: "" }) : icone(d.i),
-        "aria-pressed" in a ? cachet() : null,
-      ),
-      d,
-    );
+/** pictures the server has to make first : two at a time, so that a gesture never waits behind them */
+let peints = 0;
+const aPeindre = [],
+  peins = () => {
+    while (peints < 2 && aPeindre.length) {
+      const [im, s] = aPeindre.shift();
+      if (!im.isConnected) continue;
+      peints++;
+      let t = 0;
+      const fin = () => {
+        if (t++) return;
+        peints--;
+        im.classList.remove("attend");
+        peins();
+      };
+      im.addEventListener("load", fin);
+      im.addEventListener("error", fin);
+      im.src = s;
+    }
+  },
+  peinture = (d) => {
+    const im = html("img", { alt: "", onerror: (e) => e.target.replaceWith(icone(d.i || "town")) });
+    if (!d.img.startsWith("/api/objet")) im.src = d.img;
+    else {
+      im.classList.add("attend");
+      aPeindre.push([im, d.img]);
+      setTimeout(peins);
+    }
+    return im;
+  };
+const tuile = (d, a = {}) =>
+  explique(
+    html(
+      "button",
+      { ...a, class: "t " + (a.class || ""), "aria-label": d.n },
+      d.img ? peinture(d) : icone(d.i),
+      "aria-pressed" in a ? cachet() : null,
+    ),
+    d,
+  );
 const parmi = (g, e) => g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === e));
 
+let echange = null; // the objects that wait for another in their place
 function choisitOutil(o) {
   if (geste) return;
-  if (o !== outil) $("#dit").classList.remove("on");
+  echange = null;
+  if (o !== outil) {
+    $("#dit").classList.remove("on");
+    if (o.id !== "look") $("#fiche .clos")?.click();
+  }
   outil = o;
   pts = [];
   mesure = null;
@@ -722,7 +881,12 @@ function choisit(i, eau = null) {
   cours = eau;
   choisi = i ? i.id : null;
   R.choisi.clear();
-  if (choisi) R.choisi.add(choisi);
+  if (choisi) {
+    R.choisi.add(choisi);
+    const g = i.t?.group;
+    if (g) for (const q of K().inst.values()) if (q.t?.group === g) R.choisi.add(q.id);
+  }
+  POI?.montre(tenables());
   V.sale.inst = true;
   if (outil.id === "look") reglages();
   change();
@@ -908,7 +1072,7 @@ function detour(r, i, p, libre) {
       old: P.slice(a, z + 1).map((q) => q.map(r3)),
       points: U.map((q) => q.map(r3)),
       width: r3(r.demi * 2),
-      square: true,
+      square: 2,
       ...(libre ? { free: true } : {}),
     },
     C = courbe(libre ? U : chemin(K(), U));
@@ -985,7 +1149,7 @@ const lisseRue = () => {
       width: r3(r.demi * 2),
       free: true,
       clean: true,
-      square: true,
+      square: 2,
       note: { title: "Smoothed a road" },
     });
     rue = { p };
@@ -1036,17 +1200,7 @@ const effaceRue = () => {
   reglages();
 };
 const objet = () => choisi && K().inst.get(choisi),
-  nomObjet = (i) =>
-    i.ville
-      ? K().villes.find((v) => v.nom === i.ville)?.en || i.ville
-      : i.m
-          .split("/")
-          .pop()
-          .split(".")[0]
-          .replace(/^(gen|brt|wef)_/, "")
-          .replace(/_0?(\d+)$/, " $1")
-          .replaceAll("_", " ")
-          .replace(/^\w/, (c) => c.toUpperCase());
+  nomObjet = (i) => (i.ville ? K().villes.find((v) => v.nom === i.ville)?.en || i.ville : ficheObjet(i.m).n);
 
 const Nom = (n) => n[0].toUpperCase() + n.slice(1).replaceAll("-", " "),
   va = (n) => {
@@ -1074,26 +1228,50 @@ function gesteDe(o, plus = {}) {
     if (plus.inverse) op.mode = "dry";
     if (!op.sea) delete op.sea;
   }
-  if (o.id === "town") op.rank = /major|city|fort/.test(v.prefab) ? "majeure" : "mineure";
+  if (o.id === "town") op.rank = rangDuModele(v.prefab);
   if (o.id === "sculpt" && plus.inverse)
     op.mode = { raise: "lower", lower: "raise", smooth: "erode" }[op.mode] || "smooth";
   if (o.id === "sculpt" && op.mode !== "slope") delete op.angle;
   if (o.id === "sculpt" && VIF.has(op.mode)) op.strength = r3(op.strength / 2);
   if (o.type === "trait") op.exact = true;
   if (o.id === "sculpt") op.adapt = 2;
+  if (EMERGENT.has(o.id)) op.emerge = true;
   if (o.id === "claim") op.region = paysC;
-  if (o.id === "forest" && plus.inverse) op.mode = op.mode === "plant" ? "clear" : "plant";
+  if (o.id === "coast") {
+    if (plus.inverse) op.mode = op.mode === "cliff" ? "beach" : "cliff";
+  }
+  if (o.id === "forest") op.snow = "seen";
+  if (o.id === "forest" && plus.inverse) op.mode = op.mode === "clear" ? "plant" : "clear";
   if (o.id === "dress" && plus.inverse) op.mode = "clear";
   if (o.id === "terrain" && plus.inverse) op.mode = op.mode === "open" ? "block" : "open";
   if (op.op === "forest" && op.mode === "plant") op.natural = true;
   delete op.inverse;
+  if (o.id === "bulldoze")
+    return {
+      op: "bulldoze",
+      radius: r3(v.radius),
+      kinds: RASE.filter((k) => v[k] && FAMILLES_RASE.includes(k)),
+      exact: true,
+    };
   if (o.id === "road") {
     if (v.mode === "erase") return { op: "unroad", radius: r3(v.radius), exact: true };
     delete op.mode;
     delete op.radius;
     if (!op.guide) delete op.guide;
-    op.square = true;
+    op.square = 2;
   }
+  if (o.id === "place")
+    return {
+      op: "place",
+      ...plus,
+      model: v.model,
+      hold: "ground",
+      rot: [...(v.rot || [0, 0, 0])].map((q, i) => (i === 1 ? r3(v.yaw) : q)),
+      size: v.size ? v.size.map((q) => r3((q * v.scale) / Math.max(...v.size))) : r3(v.scale),
+      lift: r3(v.lift),
+      ...(v.lean > 0.02 && b.sc.modeles[v.model]?.sorte !== "mont" ? { lean: r3(v.lean) } : {}),
+      ...(feux(v.model) ? { fire: true } : {}),
+    };
   return op;
 }
 function acheve() {
@@ -1133,12 +1311,21 @@ toile.addEventListener("pointerdown", (e) => {
     return;
   }
   if (e.button) return;
+  if (pipette) {
+    const o = R.objet(V, ...souris);
+    return o && !o.ville
+      ? prendObjet(o)
+      : dit(o ? "A town is founded with its own tool" : "Point at an object that stands on the map", true);
+  }
   if (outil.type === "main") {
     const o = R.objet(V, ...souris);
-    if (o && o.id === choisi) {
+    if (e.shiftKey && o && !o.ville) return ajoute(o);
+    if (o && R.choisi.has(o.id)) {
+      if (o.t?.lock) return dit("It is locked. Open the lock in its sheet to move it", true);
       geste = {
         t: "deplace",
         id: o.id,
+        p0: [o.p[0], o.p[2]],
         x: e.clientX,
         y: e.clientY,
         dx: o.p[0] - (p?.[0] ?? o.p[0]),
@@ -1244,12 +1431,26 @@ toile.addEventListener("pointerdown", (e) => {
       return;
     }
     if (outil.id === "place" && !v.model) return dit("Pick an object first", true);
+    if (outil.id === "town" && !b.sc.modeles["ville:" + v.prefab]) return void amene(v.prefab);
+    if (outil.id === "town" && v.harbour) {
+      const p = modeleDePort(v.prefab);
+      if (p && !estLa("ville:" + p) && !portsPerdus.has(p)) return void portLa(v.prefab);
+    }
     fondee = null;
     const f = fantome(e.altKey),
       q = f ? [f.p[0], f.p[2]] : p;
     if (f && !f.ok && !e.shiftKey) return dit(f.why + ". Shift + click places it anyway.", true);
     essaie(() => {
       T.fait(gesteDe(outil, { x: r3(q[0]), z: r3(q[1]) }));
+      if (outil.id === "place") {
+        ETAL.pose(v.model);
+        if (v.vary) {
+          v.yaw = Math.round(Math.random() * 71) * 5;
+          const e = (v.base ||= v.scale);
+          v.scale = r3(borne(e * (0.82 + 0.36 * Math.random()), 0.1, 3));
+          reglages(true);
+        }
+      }
       if (outil.id !== "place") {
         v.name = "";
         reglages();
@@ -1257,6 +1458,9 @@ toile.addEventListener("pointerdown", (e) => {
       if (outil.id === "town") {
         fondee = p;
         hud.mal = null;
+        const w = K().villes.at(-1);
+        if (w?.port)
+          dit(`${w.en || w.nom} has its quay on the ${w.port.fleuve ? "river" : "sea"}. Ctrl+Z takes it back`);
       }
     });
     return;
@@ -1320,14 +1524,16 @@ toile.addEventListener("pointermove", (e) => {
       T.prend();
       geste.on = true;
     } else if (geste.op) K().annule();
-    const op = {
-      op: "move",
-      target: geste.id,
-      x: r3(borne(sol0[0] + geste.dx, 0.5, K().LX - 0.5)),
-      z: r3(borne(sol0[1] + geste.dz, 0.5, K().LZ - 0.5)),
-      id: "tirage",
-      by: "you",
-    };
+    const X = r3(borne(sol0[0] + geste.dx, 0.5, K().LX - 0.5)),
+      Z = r3(borne(sol0[1] + geste.dz, 0.5, K().LZ - 0.5)),
+      op = {
+        op: "move",
+        ...(R.choisi.size > 1
+          ? { targets: [...R.choisi], dx: r3(X - geste.p0[0]), dz: r3(Z - geste.p0[1]) }
+          : { target: geste.id, x: X, z: Z }),
+        id: "tirage",
+        by: "you",
+      };
     try {
       K().applique({ ...op });
       geste.op = op;
@@ -1351,6 +1557,7 @@ toile.addEventListener("pointermove", (e) => {
         ...coude(geste.r, geste.i, p),
         calm: true,
         follow: true,
+        spring: true,
         id: "tirage",
         by: "you",
       };
@@ -1471,8 +1678,88 @@ function suites() {
   suiteE.classList.add("on");
   suiteT = setTimeout(tait, 14000);
 }
+/** after a pass of the bulldozer : what went. A town or an army under it stays until somebody says so ; the pass is then played again with it, and one undo still brings all of it back */
+let partiRase = "";
+function demolit(op, B, vide) {
+  partiRase = B?.gone.length ? "Gone: " + B.gone.join(", ") : "";
+  const v = val.bulldoze,
+    V = v.towns ? B?.towns || [] : [],
+    A = v.armies ? B?.armies || [] : [],
+    noms = [
+      ...V.map((n) => K().villes.find((q) => q.nom === n)?.en || n),
+      ...A.map((id) => K().armees.find((a) => a.id === id)?.nom || "an army"),
+    ],
+    suite =
+      noms.length > 3
+        ? noms.slice(0, 3).join(", ") + ` and ${noms.length - 3} more`
+        : noms.length > 1
+          ? noms.slice(0, -1).join(", ") + " and " + noms.at(-1)
+          : noms[0];
+  if (!noms.length) return vide ? dit("Nothing under the brush to take away") : B.gone.length && dit(partiRase);
+  const { id, by, at, m, g, ...o } = op;
+  clearTimeout(suiteT);
+  suiteE.replaceChildren(
+    html(
+      "p",
+      {},
+      `${suite} still stand${noms.length > 1 ? "" : "s"} under the brush.${B.gone.length && !vide ? " The rest is gone." : ""}`,
+    ),
+    html(
+      "div",
+      {},
+      html(
+        "button",
+        {
+          onclick: async () => {
+            tait();
+            try {
+              if (!vide) {
+                if (K().passe.at(-1)?.op.id !== id) return dit("Something was done since: take it back first", true);
+                await T.annule();
+              }
+              essaie(() => {
+                T.fait({ ...o, ...(V.length ? { towns: V } : {}), ...(A.length ? { armies: A } : {}) });
+                dit("Gone: " + suite + ". Undo brings it all back.");
+              });
+            } catch (e) {
+              dit(e.message, true);
+            }
+          },
+        },
+        icone("bulldoze"),
+        html("span", {}, "Remove " + (noms.length > 2 ? "them all" : suite)),
+      ),
+      html("button", { onclick: tait }, icone("town"), html("span", {}, noms.length > 1 ? "Keep them" : "Keep it")),
+    ),
+  );
+  suiteE.classList.add("on");
+  suiteT = setTimeout(tait, 30000);
+}
+/** the models the bulldozer would take, seen in red before it does */
+let clefRase = "";
+function designe() {
+  const on = outil.id === "bulldoze" && sol0 && !espace && !["pan", "tourne"].includes(geste?.t),
+    v = val.bulldoze,
+    L = on
+      ? sousRase(
+          K(),
+          ...sol0,
+          v.radius,
+          FAMILLES_RASE.filter((k) => v[k]),
+        ).map((i) => i.id)
+      : [],
+    k = L.join();
+  if (k !== clefRase) {
+    clefRase = k;
+    R.condamnes = new Set(L);
+    V.sale.inst = true;
+  }
+  return on ? [sol0[0], sol0[1], v.radius, (v.trees ? 1 : 0) + (v.roads ? 2 : 0) + (v.water ? 4 : 0)] : null;
+}
 /** a click on a town, a ruin or a landmark opens its card ; a click elsewhere closes it */
 function surLieu(g) {
+  const t = performance.now(),
+    p = g.sol;
   const r = toile.getBoundingClientRect(),
     x = g.x0 - r.left,
     y = g.y0 - r.top,
@@ -1488,7 +1775,7 @@ const portee = () => borne(cam.l * 0.03, 0.7, 2.4),
   cherche = (p, libre) => {
     appel = null;
     if (!p || libre || !aimant()) return null;
-    appel = accroches(K(), outil.id, p, portee());
+    appel = accroches(K(), outil.id === "road" && val.road.kind === "foot" ? "foot" : outil.id, p, portee());
     return appel.best;
   },
   main0 = () => (appel?.best && aimant() ? [appel.best.x, appel.best.z] : sol0);
@@ -1534,6 +1821,7 @@ const lache = (annule) => {
     }
   }
   if (geste?.t === "armee") return lacheA?.();
+  if (geste?.t === "poignee") return POI.lache();
   const g = geste;
   geste = null;
   pointeur();
@@ -1579,7 +1867,9 @@ const lache = (annule) => {
     }
     T.rend();
   } else if (g.t === "trait") {
-    const vide = g.op.op === "unroad" && !g.op.m;
+    const vide = ["unroad", "bulldoze"].includes(g.op.op) && !g.op.m,
+      rase = g.op.op === "bulldoze" &&
+        !annule && { op: structuredClone({ ...g.op, m: null, g: null }), B: bilanRase(K(), K().rec) };
     if (annule || vide) g.op.points = [];
     const B =
       g.op.op === "unroad"
@@ -1588,6 +1878,7 @@ const lache = (annule) => {
     essaie(() => T.scelle(g.op));
     T.rend();
     if (!annule && !vide) suites();
+    if (rase) return (demolit(rase.op, rase.B, vide), change());
     if (vide && !annule) dit("No road under the brush");
     else if (B.length)
       setTimeout(
@@ -1680,9 +1971,11 @@ toile.addEventListener(
 );
 // ---- the brush under the hand : its size and strength change without leaving the map, and it says at once what goes wrong
 const FORCE = ["strength", "density", "depth", "height"];
+const reglable = (ks) =>
+  (outil.c || []).find((q) => ks.includes(q.k) && q.max != null && (!q.si || q.si(val[outil.id])));
 function regle1(ks, s) {
   if (geste) return;
-  const c = (outil.c || []).find((q) => ks.includes(q.k));
+  const c = reglable(ks);
   if (!c) return;
   const v = val[outil.id];
   v[c.k] = borne(v[c.k] * (s > 0 ? 1.12 : 0.89), c.min, c.max);
@@ -1697,6 +1990,37 @@ const hud = {
   vu: 0,
 };
 $("#vue").append(hud.e);
+/** the words beside the bulldozer, read again when the hand or the brush has moved */
+let quoiL = "",
+  quoiK = "",
+  quoiT = 0;
+function quoiRase(n) {
+  const v = val.bulldoze,
+    k = [
+      sol0[0].toFixed(2),
+      sol0[1].toFixed(2),
+      v.radius,
+      K().passe.length,
+      ...FAMILLES_RASE.map((q) => +!!v[q]),
+    ].join();
+  if (k !== quoiK) {
+    if (n - quoiT < 90) {
+      besoin = true;
+      return quoiL;
+    }
+    quoiK = k;
+    quoiT = n;
+    const l = devantLame(
+        K(),
+        ...sol0,
+        v.radius,
+        FAMILLES_RASE.filter((q) => v[q]),
+      ),
+      t = l.join(", ");
+    quoiL = t && t[0].toUpperCase() + t.slice(1);
+  }
+  return quoiL;
+}
 function suitHud(n) {
   const v = val[outil.id],
     tr = outil.type === "trait" && sol0 && !espace;
@@ -1762,7 +2086,11 @@ function suitHud(n) {
             ? hud.bon
             : null
           : (hud.bon = appel?.best && (aimant() || ["cours", "rue"].includes(geste?.t)) ? appel.best.dit : null)),
-    on = (tr && (n < hud.t || mal)) || ((f || ((outil.type === "ligne" || outil.id === "army") && sol0)) && mal);
+    rase = outil.id === "bulldoze" && sol0 && !espace && !geste,
+    on =
+      (rase && quoiRase(n)) ||
+      (tr && (n < hud.t || mal)) ||
+      ((f || ((outil.type === "ligne" || outil.id === "army") && sol0)) && mal);
   hud.e.classList.toggle("on", !!on);
   if (on !== hud.on && n < hud.t) besoin = true;
   hud.on = on;
@@ -1780,11 +2108,12 @@ function suitHud(n) {
   t.textContent = montre && v.radius ? hexs(v.radius) + " hex" : "";
   w.style.display = montre && g ? "" : "none";
   if (g) w.firstChild.style.width = ((v[g.k] - g.min) / (g.max - g.min)) * 100 + "%";
-  z.textContent = mal || "";
+  z.textContent = mal || (rase ? quoiRase(n) : "");
+  z.classList.toggle("quoi", !!rase && !mal);
   z.classList.toggle("bon", !!mal && !hud.mal && mal === hud.bon);
 }
 // ---- the marches the hand is changing : the turns between the towns around, before and now, while a road is led or a brush goes
-const MARCHE = new Set(["terrain", "water", "forest", "unroad"]),
+const MARCHE = new Set(["bulldoze", "terrain", "water", "forest", "unroad"]),
   panneau = html("div", { id: "trajets", "aria-live": "polite" });
 $("#vue").append(panneau);
 let suivi = null;
@@ -1898,6 +2227,22 @@ function montreM(l) {
 }
 // ---- the ghost : what is about to be placed, where it would stand. Green, it can ; amber, look again ; red, it cannot
 let fondee = null; // where a town was just founded : its own ring says nothing until the hand goes elsewhere
+/** the quay a town would take if it were founded here : asked again only when the hand changes hex, or the map changes */
+let quaiM = null;
+const quaiVu = (c, x, z) => {
+  const k = [Math.floor(x / c.UX), Math.floor(z / c.UZ), c.passe.length, c.passe.at(-1)?.op.id].join();
+  if (quaiM?.k !== k) quaiM = { k, q: quaiProche(c, x, z) };
+  return quaiM.q;
+};
+/** the harbour of a people, fetched in the game before it is needed ; without the game the town keeps its own face */
+const portsPerdus = new Set();
+const portLa = async (v) => {
+  const p = modeleDePort(v);
+  if (!p || estLa("ville:" + p) || portsPerdus.has(p)) return;
+  if (await amene(p)) dit("Its harbour is ready: choose a shore");
+  else portsPerdus.add(p);
+  change();
+};
 let trajetR = null;
 let fant = null;
 function fantome(libre) {
@@ -1910,8 +2255,13 @@ function fantome(libre) {
   fondee = null;
   let [x, z] = sol0,
     pris = false;
-  const c = K();
-  if (ville && !libre) {
+  const c = K(),
+    quai = ville && v.harbour ? quaiVu(c, x, z) : undefined;
+  if (quai) {
+    x = quai.x;
+    z = quai.z;
+  }
+  if (ville && !libre && quai === undefined) {
     let d0 = 1.5;
     for (let j = -6; j <= 6; j++)
       for (let i = -6; i <= 6; i++) {
@@ -1929,12 +2279,22 @@ function fantome(libre) {
   const e = ville ? b.sc.echelle || 1 : v.scale || 1,
     mont = q.sorte === "mont",
     r = ville ? 1.79 : Math.max(0.2, ((q.hi[0] - q.lo[0]) / 2) * e),
-    p = place(c, x, z, ville, r),
+    p =
+      quai === undefined
+        ? place(c, x, z, ville, r)
+        : quai
+          ? { ok: 1 }
+          : { ok: 0, why: `No quay fits within ${LOIN_QUAI} hexes of here` },
+    pm = quai && "ville:" + modeleDePort(v.prefab),
     [cR, cV, cB] = p.ok === 1 ? [0.25, 0.85, 0.3] : p.ok ? [1, 0.62, 0.12] : [0.95, 0.13, 0.08];
+  const o = ville ? null : gesteDe(outil),
+    s = o && (Array.isArray(o.size) ? o.size : [o.size, o.size, o.size]);
   return (fant = {
-    m,
-    M: matrice(v.yaw || 0, e, e, e),
-    p: [x, mont ? 0 : c.haut(x, z), z],
+    m: pm && b.sc.modeles[pm] ? pm : m,
+    M: o
+      ? dressee(o.rot, s, o.lean ? c.normale(x, z, r) : null, o.lean || 0)
+      : matrice(quai ? (quai.cap * 180) / Math.PI : v.yaw || 0, e, e, e),
+    p: [x, (mont ? 0 : c.haut(x, z)) + (o?.lift || 0), z],
     f: mont ? 1 : 3,
     c: [cR, cV, cB],
     ok: p.ok,
@@ -1952,11 +2312,19 @@ const teinte = () => {
         : inv && outil.id === "dress"
           ? "clear"
           : inv
-            ? { plant: "clear", clear: "plant", block: "open", open: "block", raise: "lower", lower: "raise" }[
-                v.mode
-              ] || v.mode
+            ? {
+                plant: "clear",
+                change: "clear",
+                clear: "plant",
+                block: "open",
+                open: "block",
+                raise: "lower",
+                lower: "raise",
+                beach: "cliff",
+                cliff: "beach",
+              }[v.mode] || v.mode
             : v.mode;
-  return hud.mal
+  return hud.mal || outil.id === "bulldoze"
     ? [1, 0.2, 0.08]
     : outil.id === "claim"
       ? teintes(K()).get(paysC) || [1, 0.8, 0.35]
@@ -1969,6 +2337,7 @@ const teinte = () => {
           : {
               clear: [1, 0.42, 0.16],
               plant: [0.62, 0.95, 0.3],
+              change: [0.4, 0.85, 0.7],
               fields: [1, 0.84, 0.3],
               rocks: [0.86, 0.84, 0.8],
               flowers: [1, 0.62, 0.78],
@@ -1978,6 +2347,8 @@ const teinte = () => {
               level: [1, 0.97, 0.86],
               smooth: [0.95, 0.85, 1],
               slope: [0.8, 0.95, 0.7],
+              beach: [1, 0.86, 0.42],
+              cliff: [0.62, 0.6, 0.72],
               erode: [0.93, 0.72, 0.5],
             }[m] || [1, 0.8, 0.35];
 };
@@ -1990,7 +2361,7 @@ const tourneBientot = (a) => {
     if (geste) return tourneBientot(0);
     const a = tour;
     tour = 0;
-    choisi && a && essaie(() => T.fait({ op: "move", target: choisi, turn: a }));
+    choisi && a && essaie(() => T.fait({ op: "move", ...cible(), turn: a }));
   }, 160);
 };
 
@@ -2079,6 +2450,12 @@ addEventListener("keydown", (e) => {
     } else if (k === "o") {
       e.preventDefault();
       cartes();
+    } else if (k === "d" && objet()) {
+      e.preventDefault();
+      double();
+    } else if (k === "g" && objet()) {
+      e.preventDefault();
+      lie();
     } else if (k === "s") {
       e.preventDefault();
       sauve();
@@ -2093,7 +2470,13 @@ addEventListener("keydown", (e) => {
     maj = true;
     change();
   }
-  if (e.altKey) return;
+  if (e.altKey) {
+    if (e.code === "ArrowLeft") {
+      e.preventDefault();
+      reviens();
+    }
+    return;
+  }
   if (k === "r" && val[outil.id]?.yaw != null) {
     val[outil.id].yaw = (val[outil.id].yaw + (e.shiftKey ? 345 : 15)) % 360;
     reglages(true);
@@ -2116,6 +2499,8 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (k === "escape") {
+    if (POI.tenu()) return POI.lache();
+    if (pipette) return pipe(false);
     if (!$("#parchemin").hidden) return parchemin(false);
     if (geste) return lache(true);
     if (pts.length) {
@@ -2131,16 +2516,20 @@ addEventListener("keydown", (e) => {
     return change();
   }
   if (e.repeat) return;
-  if (k === "enter" && !e.target.closest?.("button")) acheve();
+  if (k === "o") {
+    const o = souris && R.objet(V, ...souris);
+    o && !o.ville && !o.fixe ? prendObjet(o) : pipe(!pipette);
+  } else if (k === "enter" && !e.target.closest?.("button")) acheve();
   else if (k === "backspace" && pts.length) {
     pts.pop();
     reglages();
     change();
   } else if ((k === "delete" || k === "backspace") && (choisi || armee || larue())) supprime();
+  else if (k === "backspace") reviens();
   else if (k === "m") parchemin($("#parchemin").hidden);
   else if (k === "c") comparer(!compare);
   else if (k === "n") bascule("noms");
-  else if (k === "g") bascule("armees");
+  else if (k === "y") bascule("armees");
   else if (k === "j") bascule("jeu");
   else if (k === "k") bascule("relief");
   else if (k === "l") bascule("arbres");
@@ -2191,13 +2580,608 @@ const supprime = () => {
     });
   }
   if (!i) return;
-  const n = nomObjet(i);
+  const L = [...R.choisi],
+    n = L.length > 1 ? L.length + " objects" : nomObjet(i);
+  if (L.some((q) => K().inst.get(q)?.t?.lock)) return dit("It is locked. Open the lock in its sheet first", true);
   choisit(null);
   essaie(() => {
-    T.fait({ op: "remove", ids: [i.id] });
-    dit(`${n} removed. Ctrl+Z brings it back.`);
+    T.fait({ op: "remove", ids: L });
+    dit(`${n} removed. Ctrl+Z brings ${L.length > 1 ? "them" : "it"} back.`);
   });
 };
+// ---- one object or several, held by the handles or by their sheet
+const tenables = () =>
+    outil.id === "look"
+      ? [...R.choisi].filter((id) => {
+          const i = K().inst.get(id);
+          return i && !i.ville && !i.fixe && !i.t?.lock;
+        })
+      : [],
+  cible = () => (R.choisi.size > 1 ? { targets: [...R.choisi] } : { target: choisi });
+/** a gesture seen while the hand still moves ; it is written once, when the hand lets go */
+let essaiV = null;
+const vif = (op) => {
+    if (!essaiV) {
+      T.prend();
+      essaiV = { op: null };
+    }
+    if (essaiV.op) K().annule();
+    try {
+      K().applique({ ...structuredClone(op), id: "tirage", by: "you" });
+      essaiV.op = op;
+    } catch (e) {
+      dit(e.message, true);
+      if (essaiV.op)
+        try {
+          K().applique({ ...structuredClone(essaiV.op), id: "tirage", by: "you" });
+        } catch {
+          essaiV.op = null;
+        }
+    }
+    change();
+  },
+  finVif = (annule) => {
+    const e = essaiV;
+    essaiV = null;
+    if (!e) return;
+    if (e.op) K().annule();
+    K().futur = T.futur || [];
+    if (!annule && e.op) essaie(() => T.fait(e.op));
+    T.rend();
+    if (outil.id === "look") reglages();
+    change();
+  };
+const POI = poignees({
+  hote: $("#vue"),
+  R,
+  vue: () => V,
+  cam: () => cam,
+  carte: K,
+  explique,
+  fige: (q) => ({ droit: q.i.s === "mont" }),
+  prend: () => !geste && !essaiV && ((geste = { t: "poignee" }), true),
+  vif,
+  fin: (a) => {
+    geste = null;
+    finVif(a);
+  },
+});
+POI.bascule(garde("tilt") === "1");
+const ajoute = (i) => {
+  if (!choisi || K().inst.get(choisi)?.ville) return choisit(i);
+  if (R.choisi.has(i.id) && R.choisi.size > 1) {
+    R.choisi.delete(i.id);
+    if (choisi === i.id) choisi = [...R.choisi][0];
+  } else {
+    R.choisi.add(i.id);
+    if (i.t?.group) for (const q of K().inst.values()) if (q.t?.group === i.t.group) R.choisi.add(q.id);
+  }
+  V.sale.inst = true;
+  POI.montre(tenables());
+  reglages();
+  change();
+};
+const double = () => {
+  const L = [...R.choisi].filter((id) => !K().inst.get(id)?.ville),
+    n0 = new Set(K().inst.keys());
+  if (!L.length) return dit("A town is founded, not copied", true);
+  const r = Math.max(0.6, ...L.map((id) => K().rayon(K().inst.get(id)))) * 1.2,
+    a = (but.cap * Math.PI) / 180;
+  essaie(() => {
+    T.fait({ op: "copy", ids: L, dx: r3(r * Math.cos(a)), dz: r3(-r * Math.sin(a)) });
+    const N = [...K().inst.values()].filter((i) => !n0.has(i.id));
+    choisit(N[0]);
+    for (const i of N) R.choisi.add(i.id);
+    POI.montre(tenables());
+    reglages();
+    dit(N.length > 1 ? N.length + " copies: drag them where they go" : "A copy: drag it where it goes");
+  });
+};
+/** every object of the same kind as this one, on the whole map */
+const semblables = (i) => {
+  const L = [...K().inst.values()].filter((q) => q.m === i.m && !q.fixe && !q.ville);
+  for (const q of L) R.choisi.add(q.id);
+  V.sale.inst = true;
+  POI.montre(tenables());
+  reglages();
+  change();
+  dit(L.length > 1 ? `All ${L.length} on this map are selected` : "It is the only one on this map");
+};
+const remplace = () => {
+  const L = [...R.choisi].filter((id) => {
+    const i = K().inst.get(id);
+    return i && !i.ville && !i.fixe;
+  });
+  if (!L.length) return;
+  choisitOutil(OUTILS.find((o) => o.id === "place"));
+  echange = L;
+  reglages();
+  dit("Choose what takes their place");
+};
+const echangeAvec = (m) => {
+  const L = echange,
+    n = L.length;
+  choisitOutil(OUTILS[0]);
+  const a = K().inst.get(L[0]);
+  if (!a) return dit("They are no longer on the map", true);
+  essaie(() => {
+    T.fait({ op: "swap", ids: L, model: m, ...(feux(m) ? { fire: true } : {}) });
+    dit(`${n > 1 ? n + " objects are" : "It is"} now: ${ficheObjet(m).n}. Ctrl+Z brings the old back.`);
+  });
+  choisit(K().inst.get(L[0]));
+  for (const id of L) R.choisi.add(id);
+  V.sale.inst = true;
+  POI.montre(tenables());
+  reglages();
+  change();
+};
+let nosVilles = null; // the towns made by hand : asked once, when the first town is selected
+/** which model a town wears : those of the game, and those made by hand */
+const allureVille = (i) => {
+  const M = K().sc.modeles,
+    s = html("select", { "aria-label": "Model of the town" }),
+    o = (k, n) => html("option", { value: k, ...(k === i.m ? { selected: "" } : {}) }, n),
+    g = (n, l) => (l.length ? [html("optgroup", { label: n }, ...l)] : []);
+  const pose = () => {
+    const P = Object.entries(K().sc.prefabs || {}).filter(([k]) => M["ville:" + k]),
+      U = nosVilles?.length
+        ? nosVilles
+        : Object.keys(M)
+            .filter((k) => k.startsWith("unique:"))
+            .map((k) => ({ key: k.slice(7), ...M[k].own })),
+      su =
+        (FACTIONS?.length
+          ? peuplesIci().some((q) => modelesDe(q).some((k) => "ville:" + k === i.m))
+          : P.some(([k]) => "ville:" + k === i.m)) || U.some((q) => "unique:" + q.key === i.m);
+    s.replaceChildren(
+      ...(su ? [] : [o(i.m, Nom(NOMV(i.m.split(":")[1])))]),
+      ...g(
+        "Made by hand",
+        U.map((q) => o("unique:" + q.key, Nom(q.town || q.key) + (q.level != null ? ", level " + q.level : ""))),
+      ),
+      ...(FACTIONS?.length
+        ? peuplesIci().flatMap((q) =>
+            g(
+              PEUPLES[q].people,
+              modelesDe(q)
+                .filter((k) => peupleDuModele(k) === q)
+                .map((k) => o("ville:" + k, NOMV(k))),
+            ),
+          )
+        : g(
+            "Of the game",
+            P.map(([k, n]) => o("ville:" + k, n)),
+          )),
+    );
+  };
+  s.onchange = async () => {
+    let m = s.value;
+    const v = i.ville;
+    s.disabled = true;
+    try {
+      if (m.startsWith("unique:") && nosVilles?.length) {
+        if (!M[m]) dit("Bringing this town here. The first time takes a little while", false, 30000);
+        const r = await fetch(`/api/carte/${nom}/towns`, {
+            method: "POST",
+            headers: { "x-cartographe": "1" },
+            body: JSON.stringify({ key: m.slice(7) }),
+          }),
+          j = await r.json();
+        if (!r.ok) throw Error(j.error);
+        for (let n = 0; n < 200 && !K().sc.modeles[m]; n++) await new Promise((q) => setTimeout(q, 50));
+      } else if (m.startsWith("ville:") && !(await amene(m.slice(6)))) return void reglages();
+      essaie(() => {
+        T.fait({ op: "model", town: v, model: m });
+        dit("The town has its new face. Ctrl+Z brings the old one back");
+      });
+    } catch (e) {
+      dit(e.message, true);
+    }
+    reglages();
+  };
+  chargeFactions();
+  pose();
+  if (!nosVilles)
+    fetch("/api/towns")
+      .then((r) => (r.ok ? r.json() : []))
+      .catch(() => [])
+      .then((l) => {
+        nosVilles = l;
+        if (s.isConnected) pose();
+      });
+  return html("label", { class: "champ" }, html("span", { class: "quoi" }, icone("town")), s);
+};
+/** a town takes a quay on the nearest shore, or leaves it */
+const quaiVille = (i) => {
+  const v = K().villes.find((v) => v.nom === i.ville),
+    n = v.en || v.nom,
+    va = async (on) => {
+      if (on && v.prefab && !v.unique) await portLa(v.prefab);
+      essaie(() => {
+        T.fait({ op: "harbour", town: v.nom, ...(on ? {} : { on: false }) });
+        reglages();
+        const w = K().villes.find((q) => q.nom === v.nom);
+        w && vole(w.x, w.z);
+        dit(
+          on
+            ? `${n} has its quay on the ${w.port.fleuve ? "river" : "sea"}. Ctrl+Z takes it back`
+            : `${n} stands on dry land again`,
+        );
+      });
+    };
+  return explique(
+    html(
+      "button",
+      { class: "fin", "aria-pressed": !!v.port, onclick: () => va(!v.port) },
+      icone("harbour"),
+      html("span", {}, v.port ? "Take it back from the shore" : "Make it a harbour"),
+    ),
+    {
+      n: v.port ? "A harbour" : "Make it a harbour",
+      a: "16 hexes of dry land and 3 of quay: two in the water, one on the beach. The town goes to the nearest shore where they fit.",
+      cote: "gauche",
+    },
+  );
+};
+/** the coasts as they stand, counted once for each state of the map */
+let coteM = null;
+const coteC = () => {
+  const c = K(),
+    k = c.passe.length + ":" + c.passe.at(-1)?.op.id;
+  if (coteM?.k !== k) coteM = { k, n: compteCotes(c) };
+  return coteM.n;
+};
+const feuilleC = () => {
+  const n = coteC();
+  if (!n.n) return [html("p", { class: "legende" }, "No coast yet: paint a sea first, with Lakes and seas.")];
+  const pc = (v) => Math.round((100 * v) / n.n) + "%",
+    choisit = (all) => {
+      dit("The shore is being read...");
+      setTimeout(
+        () =>
+          essaie(() => {
+            T.fait({ op: "coasts", ...(all ? { all: true } : {}), shape: true });
+            reglages();
+            dit((K().passe.at(-1)?.dit?.[0] || "The coasts are decided") + ". Ctrl+Z takes it back");
+          }),
+        60,
+      );
+    },
+    d = n.nue < n.n;
+  return [
+    html(
+      "div",
+      {
+        class: "rivage",
+        role: "img",
+        "aria-label": `${pc(n.plage)} beach, ${pc(n.falaise)} cliff, ${pc(n.nue)} undecided`,
+      },
+      ...[
+        ["plage", n.plage],
+        ["falaise", n.falaise],
+        ["nue", n.nue],
+      ]
+        .filter((q) => q[1])
+        .map(([c, v]) => html("i", { class: c, style: `flex-grow:${v}` })),
+    ),
+    html(
+      "p",
+      { class: "legende" },
+      d
+        ? `${pc(n.plage)} beach, ${pc(n.falaise)} cliff${n.nue ? `, ${pc(n.nue)} undecided` : ""}. The game's own great map has 25% of beach.`
+        : "Nobody has decided this coast yet: no fleet can land on it.",
+    ),
+    ...(n.nue
+      ? [
+          explique(
+            html(
+              "button",
+              { class: "fin", onclick: () => choisit(false) },
+              icone("coast"),
+              html("span", {}, d ? "Decide what is left" : "Decide it from the shore"),
+            ),
+            {
+              n: "Decide it from the shore",
+              a: "Low open ground becomes a beach, here and there, never at the gates of a town. The rest becomes a cliff. What you painted stays.",
+              cote: "gauche",
+            },
+          ),
+        ]
+      : []),
+    ...(d
+      ? [
+          explique(
+            html(
+              "button",
+              { class: "fin", onclick: () => choisit(true) },
+              icone("coast"),
+              html("span", {}, "Decide it all anew"),
+            ),
+            {
+              n: "Decide it all anew",
+              a: "Forgets every beach and cliff, yours too, and reads the shore again.",
+              cote: "gauche",
+            },
+          ),
+        ]
+      : []),
+  ];
+};
+/** the shore under the tool : sand, rock, or a broken red line where nobody has decided */
+let traitsC = null;
+const rivages = (li) => {
+  if (!geste && coteM && coteM.k !== K().passe.length + ":" + K().passe.at(-1)?.op.id) {
+    coteC();
+    reglages();
+  }
+  const r = Math.min(cam.l * 1.1, 60),
+    pas = r * 0.2,
+    k = [
+      Math.round(cam.x / pas),
+      Math.round(cam.z / pas),
+      r.toFixed(0),
+      K().passe.length,
+      K().passe.at(-1)?.op.id,
+      geste?.op?.points?.length,
+    ].join();
+  if (traitsC?.k !== k) traitsC = { k, L: traitsDeCote(K(), cam.x, cam.z, r) };
+  const g = Math.max(0.09, cam.l * 0.006);
+  for (const { P, m } of traitsC.L) {
+    li.push(
+      { P, large: g * 1.9, c: [0.1, 0.06, 0.03, 0.5] },
+      {
+        P,
+        large: g,
+        c: m === 1 ? [1, 0.84, 0.4, 1] : m === 2 ? [0.6, 0.58, 0.7, 1] : [0.86, 0.2, 0.12, 0.95],
+        tirets: m ? 0 : 1,
+      },
+    );
+  }
+};
+const lie = () => {
+  const L = [...R.choisi];
+  if (L.length < 2) return dit("Hold Shift and click other objects first");
+  const seul = K().inst.get(choisi)?.t?.group,
+    un = seul && L.every((id) => K().inst.get(id)?.t?.group === seul);
+  essaie(() => T.fait({ op: "move", targets: L, group: un ? null : "g" + Math.random().toString(36).slice(2, 8) }));
+  dit(un ? "Each one on its own again" : L.length + " objects now move as one");
+  reglages();
+};
+/** the sheet of what is selected : the same things the handles do, in figures */
+function feuilleObjet(i) {
+  const c = K(),
+    L = [...R.choisi].filter((id) => c.inst.has(id)),
+    n = L.length,
+    t = tenueDe(c, i),
+    mont = i.s === "mont",
+    F = [],
+    ferme = !!t.lock || L.some((id) => c.inst.get(id).t?.lock),
+    o = { id: "sel" },
+    v = (val.sel =
+      n > 1
+        ? { yaw: 0, scale: 1, lift: 0 }
+        : {
+            yaw: ((t.rot[1] % 360) + 360) % 360,
+            scale: Math.max(...t.size),
+            lift: t.lift,
+            pitch: t.rot[0],
+            roll: t.rot[2],
+            lean: t.lean || 0,
+            sx: t.size[0],
+            sy: t.size[1],
+            sz: t.size[2],
+          }),
+    m0 = Math.max(...t.size),
+    deg = (q) => Math.round(q) + "\u00b0";
+  const regle = (k, nm, a, z, f, pas, op) => {
+    const e = curseur(R_(k, nm, Math.min(a, v[k]), Math.max(z, v[k]), v[k], f, pas), o, () =>
+        vif({ op: "move", ...cible(), ...op(v[k]) }),
+      ),
+      x = e.querySelector("input");
+    x.disabled = ferme;
+    x.onchange = () => finVif(false);
+    return e;
+  };
+  if (n === 1 && !mont)
+    F.push(
+      ...rangee(
+        { hold: t.hold },
+        "hold",
+        [
+          { v: "ground", n: "Held by the ground: it rises and sinks with it", i: "grounded" },
+          { v: "fixed", n: "Hung at its own height: the ground moves under it", i: "hung" },
+          { v: "on", n: "Standing on another object: it goes where that one goes", i: "standing" },
+        ],
+        "tenue",
+        () => {},
+      ),
+    );
+  F.push(
+    regle(
+      "lift",
+      t.hold === "fixed"
+        ? "Height"
+        : t.hold === "on"
+          ? "Height above what it stands on"
+          : n > 1
+            ? "Raise or sink them"
+            : "Height above the ground",
+      -2,
+      8,
+      (q) =>
+        Math.abs(q) < 0.03 && t.hold !== "fixed" && n === 1
+          ? t.hold === "on"
+            ? "foot"
+            : "ground"
+          : (q > 0 && t.hold !== "fixed" ? "+" : "") + (+q).toFixed(2),
+      0.02,
+      (q) => (n > 1 ? { raise: r3(q) } : { lift: r3(q) }),
+    ),
+    regle("yaw", n > 1 ? "Turn them" : "Facing", n > 1 ? -180 : 0, n > 1 ? 180 : 359, deg, 1, (q) =>
+      n > 1 ? { turn: Math.round(q) } : { rot: [t.rot[0], Math.round(q), t.rot[2]] },
+    ),
+    regle("scale", "Size", 0.1, 3, pct, 0.01, (q) =>
+      n > 1 ? { grow: r3(q) } : { size: t.size.map((w) => r3((w * q) / m0)) },
+    ),
+  );
+  if (n === 1 && !mont)
+    F.push(
+      regle(
+        "lean",
+        "Follows the slope",
+        0,
+        1,
+        (q) => (q < 0.03 ? "upright" : pct(q)),
+        0.05,
+        (q) => ({ lean: r3(q) }),
+      ),
+    );
+  if (n === 1 && POI.bascule())
+    F.push(
+      ...(mont
+        ? []
+        : [
+            regle("pitch", "Tip forward or back", -180, 180, deg, 1, (q) => ({
+              rot: [Math.round(q), t.rot[1], t.rot[2]],
+            })),
+            regle("roll", "Tip to one side", -180, 180, deg, 1, (q) => ({ rot: [t.rot[0], t.rot[1], Math.round(q)] })),
+          ]),
+      ...["sx", "sy", "sz"].map((k, j) =>
+        regle(k, ["Width", "Tallness", "Depth"][j], 0.05, 3, pct, 0.01, (q) => ({
+          size: t.size.map((w, u) => (u === j ? r3(q) : w)),
+        })),
+      ),
+    );
+  const a = (i, nm, d, f, x = {}) =>
+    explique(html("button", { class: "u", "aria-label": nm, onclick: f, ...x }, trait(i)), {
+      n: nm,
+      cote: "bas",
+      ...d,
+    });
+  F.push(
+    html(
+      "div",
+      { class: "gestes" },
+      a(
+        "tilt",
+        "Every angle, every side",
+        { a: "Two more rings to tip it over, and its width, height and depth one by one." },
+        () => {
+          POI.bascule(!POI.bascule());
+          garde("tilt", POI.bascule() ? 1 : 0);
+          reglages();
+          change();
+        },
+        { "aria-pressed": POI.bascule(), disabled: n > 1 },
+      ),
+      a(
+        "fall",
+        "Put it down",
+        { a: "On the ground, straight again." },
+        () =>
+          essaie(() => {
+            T.fait({
+              op: "move",
+              ...cible(),
+              ...(n > 1
+                ? { raise: -(c.inst.get(choisi).t?.lift || 0) }
+                : { hold: "ground", lift: 0, ...(mont ? {} : { rot: [0, t.rot[1], 0] }) }),
+            });
+            reglages();
+          }),
+        { disabled: ferme },
+      ),
+      a("copy", "Copy", { t: "Ctrl+D" }, double),
+      a(
+        "group",
+        "Hold together",
+        { t: "Ctrl+G", a: "Shift and click takes several: they then move as one. Again, and each is on its own." },
+        lie,
+        { "aria-pressed": !!t.group, disabled: n < 2 },
+      ),
+      ...(L.some((id) => feux(c.inst.get(id).m))
+        ? [
+            a(
+              "flame",
+              t.fire ? "Put it out" : "Light it",
+              { a: "The flame or the smoke stands on it as in the game, and follows it." },
+              () =>
+                essaie(() => {
+                  T.fait({ op: "move", ...cible(), fire: !t.fire });
+                  reglages();
+                }),
+              { "aria-pressed": !!t.fire, disabled: ferme },
+            ),
+          ]
+        : []),
+      a("dropper", "Place more like it", { t: "O" }, () => prendObjet(i)),
+      a("same", "Select all like it", { a: "Every one of the same object on the map." }, () => semblables(i)),
+      a(
+        "swap",
+        n > 1 ? "Replace them all" : "Replace it",
+        { a: "Another object takes the place, facing the same way and filling the same room." },
+        remplace,
+        { disabled: ferme },
+      ),
+      a(
+        ferme ? "lock" : "unlock",
+        ferme ? "Unlock" : "Lock",
+        { a: "Locked, it cannot be moved or removed by mistake." },
+        () =>
+          essaie(() => {
+            T.fait({ op: "move", ...cible(), lock: !ferme });
+            POI.montre(tenables());
+            reglages();
+          }),
+        { "aria-pressed": ferme },
+      ),
+    ),
+  );
+  F.push(
+    html("p", { class: "legende" }, n > 1 ? `${n} objects` : i.m.split("/").pop()),
+    html(
+      "button",
+      { class: "fin", onclick: supprime, disabled: ferme },
+      sceau("retire"),
+      html("span", {}, n > 1 ? "Remove them" : "Remove"),
+      html("kbd", {}, "Del"),
+    ),
+  );
+  const T3 = F.find((e) => e.classList?.contains("tenue"));
+  if (T3)
+    T3.querySelectorAll("button").forEach((x, j) => {
+      x.disabled = ferme;
+      x.onclick = () => tient(i, ["ground", "fixed", "on"][j]);
+    });
+  return F;
+}
+/** the way it holds changes, never where it is : the figure is worked out again */
+function tient(i, h) {
+  const c = K(),
+    t = tenueDe(c, i),
+    y = c.yDe(i);
+  if (h === t.hold) return;
+  if (h === "ground") essaie(() => T.fait({ op: "move", target: i.id, hold: h, lift: r3(y - c.haut(i.p[0], i.p[2])) }));
+  else if (h === "fixed") essaie(() => T.fait({ op: "move", target: i.id, hold: h, lift: r3(y) }));
+  else {
+    let p = null,
+      d0 = 1e9;
+    for (const q of c.inst.values()) {
+      if (q === i || q.s === "mont" || q.t?.on === i.id) continue;
+      const d = Math.hypot(q.p[0] - i.p[0], q.p[2] - i.p[2]);
+      if (d < c.rayon(q) + 0.15 && d < d0) {
+        d0 = d;
+        p = q;
+      }
+    }
+    if (!p) return (dit("Drag it over another object first: a tower, a house, a rock", true), reglages());
+    essaie(() => {
+      T.fait({ op: "move", target: i.id, hold: h, on: p.id, lift: r3(y - c.yDe(p)) });
+      dit("It now stands on: " + nomObjet(p));
+    });
+  }
+  reglages();
+}
 
 // ================================================================ sheet of the current tool
 const curseur = (c, o, apres) => {
@@ -2234,215 +3218,90 @@ const curseur = (c, o, apres) => {
   );
   return e;
 };
-const vignettes = new Map();
-let filtre = "";
-function biblio(v) {
-  const g = html("div", { class: "biblio" }),
-    l = Object.entries(b.sc.modeles)
-      .filter(([m, q]) => q.sorte === "mont" || q.sorte === "objet")
-      .sort((a, b) => (b[1].plus || 0) - (a[1].plus || 0) || a[0].localeCompare(b[0])),
-    nm = (m) => nomObjet({ m }),
-    rem = () => {
-      g.replaceChildren(
-        ...l
-          .filter(([m]) => nm(m).toLowerCase().includes(filtre.toLowerCase()))
-          .map(([m, q]) => {
-            const im = html("img", { alt: nm(m), loading: "lazy" });
-            if (vignettes.has(m)) im.src = vignettes.get(m);
-            else im.dataset.m = m;
-            return explique(
-              html(
-                "button",
-                {
-                  "aria-label": nm(m),
-                  "aria-pressed": v.model === m,
-                  onclick: (e) => {
-                    v.model = m;
-                    v.scale = q.sorte === "mont" ? 0.8 : 1;
-                    parmi(g, e.currentTarget);
-                    reglages(true);
-                  },
-                },
-                im,
-                cachet(),
-              ),
-              {
-                get img() {
-                  return vignettes.get(m);
-                },
-                n: nm(m),
-                a: "Click, then click on the ground.",
-                cote: "gauche",
-              },
-            );
-          }),
-      );
-      dessineV();
-    };
-  const dessineV = () => {
-    const i = g.querySelector("img[data-m]");
-    if (!i || (!g.isConnected && g.dataset.vu)) return;
-    g.dataset.vu = 1;
-    if (!geste) {
-      const m = i.dataset.m;
-      vignettes.set(m, R.vignette(m, 128).toDataURL("image/jpeg", 0.85));
-      i.src = vignettes.get(m);
-      delete i.dataset.m;
+const vignettes = new Map(),
+  vignette = (m) => {
+    if (!vignettes.has(m)) {
+      vignettes.set(m, R.vignette(m, 160).toDataURL("image/jpeg", 0.88));
       besoin = true;
     }
-    setTimeout(dessineV, 12);
+    return vignettes.get(m);
+  },
+  aDessiner = [];
+let dessineT = null;
+/** pictures drawn here one at a time, so that the map keeps moving */
+const dessine = (m, im) => {
+  if (vignettes.has(m)) return void (im.src = vignettes.get(m));
+  aDessiner.push([m, im]);
+  const suit = () => {
+    dessineT = null;
+    if (!geste) {
+      const q = aDessiner.shift();
+      if (q?.[1].isConnected || (q && vignettes.has(q[0]))) q[1].src = vignette(q[0]);
+    }
+    if (aDessiner.length) dessineT = setTimeout(suit, 12);
   };
-  const s = html("input", {
-    class: "cherche",
-    type: "text",
-    placeholder: "Search " + l.length + " objects",
-    value: filtre,
-    oninput: (e) => {
-      filtre = e.target.value;
-      rem();
-    },
+  dessineT ||= setTimeout(suit, 12);
+};
+let pipette = false;
+const pipe = (v) => {
+  if (v && outil.id !== "place") choisitOutil(OUTILS.find((o) => o.id === "place"));
+  pipette = v;
+  [...document.querySelectorAll(".etagere [aria-label]")]
+    .find((e) => enAnglais(e, "aria-label") === "Take one from the map")
+    ?.setAttribute("aria-pressed", v);
+  if (v) dit("Point at an object that stands on the map", false, 4000);
+  pointeur();
+  change();
+};
+/** an object of the map comes into the hand, turned, sized and raised as it stands */
+const prendObjet = (i) => {
+  pipette = false;
+  const t = tenueDe(K(), i),
+    v = val.place;
+  Object.assign(v, {
+    model: i.m,
+    yaw: (Math.round((((t.rot[1] % 360) + 360) % 360) / 5) * 5) % 360,
+    scale: Math.max(...t.size),
+    size: Math.abs(t.size[0] - t.size[1]) + Math.abs(t.size[1] - t.size[2]) > 0.002 ? [...t.size] : null,
+    rot: t.rot[0] || t.rot[2] ? [...t.rot] : null,
+    lift: t.hold === "ground" ? t.lift : 0,
+    lean: t.lean || 0,
+    base: null,
   });
-  setTimeout(rem);
-  return [
-    s,
-    g,
-    html(
-      "button",
-      { class: "fin", onclick: jeuObjets },
-      icone("place", "vif"),
-      html("span", {}, "More from the game\u2026"),
-    ),
-  ];
-}
-/** every campaign object of the game, by family. The one that is chosen joins this map, which opens again with it in hand */
-let amene = null,
-  famObjet = "Bretonnia",
-  motObjet = "";
-async function jeuObjets() {
-  ouvreBoite(true, html("h2", {}, "Objects of the game"), html("p", {}, "Opening the game's library\u2026"), barre());
-  let l;
-  try {
-    const r = await fetch("/api/objets");
-    l = await r.json();
-    if (!r.ok) throw Error(l.error);
-  } catch (e) {
-    return ouvreBoite(
-      false,
-      html("h2", {}, "The game's library is out of reach"),
-      html("p", { class: "etroit" }, e.message),
-      barre(),
-    );
-  }
-  if (!boite.open) return;
-  const F = [...new Set(l.map((q) => q[1]))],
-    g = html("div", { class: "biblio grande" }),
-    compte = html("p", { class: "mot", "aria-live": "polite" });
-  let n = 48;
-  if (!F.includes(famObjet)) famObjet = F[0];
-  const rem = () => {
-    const t = motObjet.trim().toLowerCase(),
-      v = l.filter(([m, f]) => (t ? nomObjet({ m }).toLowerCase().includes(t) || m.includes(t) : f === famObjet));
-    f.value = t ? "" : famObjet;
-    compte.textContent = v.length
-      ? `${v.length} object${v.length > 1 ? "s" : ""}. Click one to bring it to this map.`
-      : "Nothing under this name. The game names things in English: try tower, house, tent, statue, ruin or bone.";
-    g.replaceChildren(
-      ...v.slice(0, n).map(([m]) =>
-        html(
-          "button",
-          { "aria-label": nomObjet({ m }), title: nomObjet({ m }), onclick: () => prend(m) },
-          html("img", {
-            alt: "",
-            loading: "lazy",
-            src: "/api/objet?m=" + encodeURIComponent(m),
-            onerror: (e) => {
-              e.target.closest("button")?.remove();
-            },
-          }),
-          html("small", {}, nomObjet({ m })),
-        ),
-      ),
-      ...(v.length > n
-        ? [
-            html(
-              "button",
-              {
-                class: "suite",
-                onclick: () => {
-                  n += 48;
-                  rem();
-                },
-              },
-              html("span", {}, `${v.length - n} more`),
-            ),
-          ]
-        : []),
-    );
-  };
-  const prend = async (m) => {
-    if (b.sc.modeles[m]) {
-      boite.close();
-      val.place.model = m;
-      return reglages(true);
-    }
-    if (T.attente.length) return dit("One moment: the last gesture is being saved");
-    amene = m;
-    [...g.children].forEach((q) => {
-      q.disabled = true;
-    });
-    compte.textContent = `Bringing "${nomObjet({ m })}" to this map. It opens again in a moment.`;
-    try {
-      const r = await fetch(`/api/carte/${nom}/objets`, {
-        method: "POST",
-        headers: { "x-cartographe": "1" },
-        body: JSON.stringify({ model: m }),
+  choisitOutil(OUTILS.find((o) => o.id === "place"));
+  dit(ficheObjet(i.m).n + " is in your hand");
+};
+const ETAL = etagere({
+  sc: b.sc,
+  nom,
+  kingdom: false,
+  inst: () => K().inst.values(),
+  dessine,
+  vignette,
+  vignetteDe: (m) => (b.sc.modeles[m] ? vignette(m) : null),
+  dit,
+  explique,
+  courant: () => val.place?.model,
+  pipette: () => pipe(!pipette),
+  pipetteOn: () => pipette,
+  prend: (m) => {
+    if (echange) return echangeAvec(m);
+    const v = val.place,
+      mont = b.sc.modeles[m].sorte === "mont";
+    if (v.model !== m)
+      Object.assign(v, {
+        model: m,
+        scale: mont ? 0.8 : vie(m)?.size || 1,
+        lean: mont ? 0 : pente(m),
+        lift: vie(m)?.k === "lamp" ? 0.3 : 0,
+        size: null,
+        rot: null,
+        base: null,
       });
-      if (!r.ok) throw Error((await r.json()).error);
-    } catch (e) {
-      amene = null;
-      [...g.children].forEach((q) => {
-        q.disabled = false;
-      });
-      compte.textContent = e.message;
-    }
-  };
-  const f = html(
-      "select",
-      {
-        "aria-label": "Family",
-        onchange: (e) => {
-          famObjet = e.target.value;
-          motObjet = s.value = "";
-          n = 48;
-          g.scrollTop = 0;
-          rem();
-        },
-      },
-      html("option", { value: "", hidden: "" }, "Every family"),
-      ...F.map((q) =>
-        html(
-          "option",
-          { value: q, ...(q === famObjet ? { selected: "" } : {}) },
-          `${q} (${l.filter((o) => o[1] === q).length})`,
-        ),
-      ),
-    ),
-    s = html("input", {
-      class: "cherche",
-      type: "text",
-      placeholder: `Search ${l.length} objects`,
-      "aria-label": "Search",
-      value: motObjet,
-      oninput: (e) => {
-        motObjet = e.target.value;
-        n = 48;
-        rem();
-      },
-    });
-  ouvreBoite(true, html("h2", {}, "Objects of the game"), html("div", { class: "rayon" }, f, s), g, compte, barre());
-  rem();
-  s.focus();
-}
+    if (outil.id === "place") reglages();
+    change();
+  },
+});
 /** what a ground is like up close, read off the game's own picture of it : coarse or even, and the coloured dots that make a meadow look spotted from afar */
 const grains = new Map(),
   grain = (k) => {
@@ -2542,7 +3401,7 @@ function rangee(v, k, l, cls = "", apres, avant = "") {
   const leg = html("p", { class: "legende" }),
     G = html("div", { class: "choix " + cls, role: "group" }),
     dis = () => {
-      leg.textContent = avant + (l.find((q) => q.v === v[k])?.n || "");
+      leg.textContent = avant + (l.find((q) => q.v === v[k])?.n || (v[k] === "auto" ? "" : v[k]) || "");
     };
   G.append(
     ...l.map((q) =>
@@ -2564,8 +3423,13 @@ function rangee(v, k, l, cls = "", apres, avant = "") {
   dis();
   return [G, leg];
 }
-const imageVille = (k) => {
+const nomDuPort = (k) => {
+    const v = VILLES_DU_JEU.find((v) => modeleDePort(v) === k && v !== k);
+    return v ? nomDuModele(v) + ", harbour" : null;
+  },
+  imageVille = (k) => {
     const m = "ville:" + k;
+    if (!b.sc.modeles[m]) return "/api/objet?m=" + encodeURIComponent(m);
     if (!vignettes.has(m)) {
       vignettes.set(m, R.vignette(m, 160).toDataURL("image/jpeg", 0.88));
       besoin = true;
@@ -2573,6 +3437,8 @@ const imageVille = (k) => {
     return vignettes.get(m);
   },
   NOMV = (k) =>
+    nomDuModele(k) ||
+    nomDuPort(k) ||
     k
       .replace(/_level_\d|_\d$/g, "")
       .replaceAll("_", " ")
@@ -2581,6 +3447,206 @@ const imageVille = (k) => {
       .replace("Bretonnia minor", "Bretonnian village")
       .replace("major", "hold")
       .replace("minor", "outpost");
+/** what a river will do to an army, said while it is being chosen : the same rule as the gesture (noyau.js, river) */
+const passageDe = (v) =>
+    v.crossable === "no" || (!v.crossable && v.width > 1.1)
+      ? (v.crossable ? "" : "At this width it stops armies. ") +
+        "Give it a bridge, or a ramp of stones, where they must pass."
+      : (v.crossable ? "" : "At this width armies wade it. ") +
+        "A brook costs them little, a wide river most of a turn. They never stop in the water.",
+  direPassage = () => {
+    const p = $("#passage");
+    if (p) p.textContent = passageDe(val.river);
+  };
+// ---- whose town it is : a people, one of its towns, then one of its factions
+/** the peoples whose towns can stand here : all of them when the game is on this computer, else those this map holds */
+const peuplesIci = () =>
+  Object.keys(PEUPLES)
+    .filter((k) => FACTIONS?.length || modelesDe(k).length)
+    .sort((p, q) => PEUPLES[p].people.replace("The ", "").localeCompare(PEUPLES[q].people.replace("The ", ""), "en"));
+/** the towns of a people : its city, its town, those made for one place, and what this map brought with it */
+function modelesDe(k) {
+  const M = b.sc.modeles,
+    jeu = FACTIONS?.length,
+    L = villesDe(k)
+      .map((t) => t[0])
+      .filter((m) => jeu || M["ville:" + m]);
+  return [
+    ...L,
+    ...Object.keys(b.sc.prefabs || {}).filter(
+      (m) =>
+        M["ville:" + m] &&
+        !L.includes(m) &&
+        peupleDuModele(m) === k &&
+        !(jeu && villesDe(k).some((t) => t[0].replace(/\d+$/, "") === m.replace(/\d+$/, ""))),
+    ),
+  ];
+}
+/** the first people shown : the one most towns of this map belong to, else the last one chosen */
+function premierPeuple() {
+  const n = {};
+  for (const v of K().villes) {
+    const p = v.peuple_choisi || peupleDuModele(v.prefab);
+    if (p) n[p] = (n[p] || 0) + 1;
+  }
+  const I = peuplesIci(),
+    d = Object.keys(n).sort((p, q) => n[q] - n[p])[0],
+    g = garde("people");
+  return I.includes(d) ? d : I.includes(g) ? g : I.includes("emp") ? "emp" : I[0] || "brt";
+}
+function prendPeuple(v, k) {
+  const grand = v.prefab && rangDuModele(v.prefab) === "majeure",
+    L = modelesDe(k);
+  v.people = k;
+  v.prefab = L.find((m) => (rangDuModele(m) === "majeure") === !!grand) || L[0] || "";
+  const f = (FACTIONS || []).find((q) => q.name === v.dukedom || q.key === v.dukedom);
+  if (v.dukedom && f && f.people !== PEUPLES[k].people) v.dukedom = "";
+  amene(v.prefab);
+}
+/** a town this map has never had is fetched in the game, once */
+const enRoute = new Map(),
+  estLa = (m) => (m.startsWith("bois:") ? !!b.sc.bois?.includes(m.slice(5)) : !!b.sc.modeles[m]);
+function amene(k, sorte = "ville:") {
+  const m = sorte + k,
+    foret = sorte === "bois:",
+    nomme = foret ? `trees: ${BOIS[k]?.name}` : NOMV(k);
+  if (!k || estLa(m)) return Promise.resolve(true);
+  if (!enRoute.has(m))
+    enRoute.set(
+      m,
+      (async () => {
+        dit(`Fetching the ${nomme} in the game`, false, 20000);
+        try {
+          const r = await fetch(`/api/carte/${nom}/objets`, {
+              method: "POST",
+              headers: { "x-cartographe": "1" },
+              body: JSON.stringify({ model: m }),
+            }),
+            j = await r.json();
+          if (!r.ok) throw Error(j.error);
+          for (let n = 0; n < 200 && !estLa(m); n++) await new Promise((q) => setTimeout(q, 50));
+          if (foret ? val.forest.species === k : val.town.prefab === k)
+            dit(foret ? `${BOIS[k].name}: paint where it grows` : `The ${NOMV(k)} is ready: click where it stands`);
+          change();
+          return true;
+        } catch (e) {
+          dit(e.message, true);
+          return false;
+        } finally {
+          enRoute.delete(m);
+        }
+      })(),
+    );
+  return enRoute.get(m);
+}
+function choixPeuple(v) {
+  chargeFactions();
+  if (!v.people || !peuplesIci().includes(v.people)) {
+    v.people = premierPeuple();
+    v.prefab = "";
+  }
+  if (!v.prefab || !modelesDe(v.people).includes(v.prefab)) {
+    const L = modelesDe(v.people);
+    v.prefab = L.find((m) => rangDuModele(m) !== "majeure") || L[0] || "";
+  }
+  return html(
+    "label",
+    { class: "champ" },
+    html("span", { class: "quoi" }, icone("people")),
+    html(
+      "select",
+      {
+        "aria-label": "People",
+        onchange: (e) => {
+          prendPeuple(v, e.target.value);
+          garde("people", v.people);
+          reglages();
+          change();
+        },
+      },
+      ...peuplesIci().map((k) =>
+        html("option", { value: k, ...(k === v.people ? { selected: "" } : {}) }, PEUPLES[k].people),
+      ),
+    ),
+  );
+}
+/** who holds it : the shields we have, then every faction of this people, then anybody else */
+let autreMaitre = false;
+function choixMaitre(v) {
+  const L = (FACTIONS || []).filter((f) => f.people === PEUPLES[v.people]?.people),
+    n = (f) => (f.twin ? f.key : f.name),
+    tenu = L.find((f) => n(f) === v.dukedom || f.key === v.dukedom),
+    ecus = v.people === "brt" ? DUCHES.filter(ecu) : [],
+    ailleurs = autreMaitre || (v.dukedom && !tenu && !ecus.includes(v.dukedom)),
+    o = (k, t, s) => html("option", { value: k, ...(s ? { selected: "" } : {}) }, t),
+    prets = L.filter((f) => f.start),
+    reste = L.filter((f) => !f.start),
+    pose = (k) => {
+      autreMaitre = k === "\u0001";
+      v.dukedom = autreMaitre ? "" : k;
+      reglages();
+      change();
+      if (autreMaitre) $("#reglages input[list]")?.focus();
+    };
+  const sel = html(
+    "label",
+    { class: "champ" },
+    html("span", { class: "quoi" }, icone("claim")),
+    html(
+      "select",
+      { "aria-label": "Owner", onchange: (e) => pose(e.target.value) },
+      o("", "Owner: a neighbour of its people", !v.dukedom && !ailleurs),
+      ...(ecus.includes(v.dukedom) && !tenu ? [o(v.dukedom, v.dukedom, true)] : []),
+      ...(prets.length
+        ? [html("optgroup", { label: "Ready to start" }, ...prets.map((f) => o(n(f), nomF(f), f === tenu)))]
+        : []),
+      ...(reste.length
+        ? [html("optgroup", { label: "No lord to start with yet" }, ...reste.map((f) => o(n(f), nomF(f), f === tenu)))]
+        : []),
+      o("\u0001", "Somebody else\u2026", !!ailleurs),
+    ),
+  );
+  return [
+    ...(ecus.length
+      ? [
+          rangee(
+            v,
+            "dukedom",
+            ecus.map((d) => ({ v: d, n: d, img: ecu(d) })),
+            "ecus",
+            () => {
+              autreMaitre = false;
+              reglages();
+            },
+          )[0],
+        ]
+      : []),
+    sel,
+    ...(ailleurs
+      ? [
+          html(
+            "label",
+            { class: "champ" },
+            html("span", { class: "quoi" }),
+            html("input", {
+              type: "text",
+              "aria-label": "Another owner",
+              placeholder: "A name, or any faction of the game",
+              value: v.dukedom || "",
+              maxlength: 120,
+              list: "lesmaitres",
+              onchange: (e) => {
+                v.dukedom = nomMaitre(e.target.value).nom;
+                reglages();
+                change();
+              },
+            }),
+          ),
+          listeMaitres(K()),
+        ]
+      : []),
+  ];
+}
 let dernierO = null;
 function reglages(leger) {
   const o = outil,
@@ -2600,14 +3666,18 @@ function reglages(leger) {
   }
   const t =
       o.id === "look" && objet()
-        ? nomObjet(objet())
+        ? R.choisi.size > 1
+          ? R.choisi.size + " objects"
+          : nomObjet(objet())
         : o.id === "look" && larmee()
           ? larmee().nom
           : o.id === "look" && riviere()
             ? riviere().nom || "River"
             : o.id === "look" && larue()
               ? K().chemins.find((q) => q.nom && K().pres(q.P, ...rue.p)[0] < 0.8)?.nom || "Road"
-              : o.t,
+              : echange
+                ? "Replace"
+                : o.t,
     neuf = dernierO !== o,
     F = [
       html(
@@ -2616,12 +3686,18 @@ function reglages(leger) {
         html("span", { class: "lettrine", "aria-hidden": "true" }, icone(o.id, "vif")),
         html("span", {}, t),
       ),
-      html("p", {}, o.a),
+      html(
+        "p",
+        {},
+        echange
+          ? `Choose what takes the place of ${echange.length > 1 ? "these " + echange.length + " objects" : "this object"}. Each keeps its spot, its facing and its room.`
+          : o.a,
+      ),
     ],
     cases = [];
   dernierO = o;
   for (const c of o.c || []) {
-    if (c.si && !c.si(v)) continue;
+    if ((c.si && !c.si(v)) || (o.id === "place" && c.k !== "model" && (!v.model || echange))) continue;
     if (c.choix)
       F.push(
         ...rangee(
@@ -2635,34 +3711,84 @@ function reglages(leger) {
                 pointeur();
                 setTimeout(reglages);
               }
-            : ["sculpt", "ground"].includes(o.id)
+            : ["sculpt", "ground", "forest"].includes(o.id)
               ? () => setTimeout(reglages)
-              : undefined,
+              : o.id === "river"
+                ? direPassage
+                : undefined,
         ),
       );
+    else if (c.bois) {
+      F.push(
+        html("h3", {}, "Woods of other lands"),
+        ...rangee(
+          v,
+          c.k,
+          Object.keys(BOIS).map((k) => ({ v: k, n: BOIS[k].name, img: `/api/objet?m=bois:${k}` })),
+          "villes",
+          () => {
+            amene(v.species, "bois:");
+            setTimeout(reglages);
+          },
+        ),
+      );
+    } else if (c.peuple) F.push(choixPeuple(v));
     else if (c.modeles)
       F.push(
         ...rangee(
           v,
           c.k,
-          c.o.map(([k]) => ({ v: k, n: NOMV(k), img: imageVille(k) })),
+          modelesDe(v.people).map((k) => ({ v: k, n: NOMV(k), img: imageVille(k) })),
           "villes",
+          () => amene(v.prefab),
         ),
       );
-    else if (c.ecus)
-      F.push(
-        ...rangee(
-          v,
-          c.k,
-          [...DUCHES.map((d) => ({ v: d, n: d, img: ecu(d) })), { v: "", n: "No owner", i: "aucun" }],
-          "ecus",
-          undefined,
-          "Owner: ",
-        ),
-      );
+    else if (c.tient) F.push(...choixMaitre(v));
     else if (c.textures) F.push(...textures(v));
-    else if (c.biblio) F.push(...biblio(v));
-    else if (c.texte)
+    else if (c.biblio) {
+      if (echange)
+        F.push(
+          html(
+            "button",
+            { class: "fin", onclick: () => choisitOutil(OUTILS[0]) },
+            trait("back"),
+            html("span", {}, "Keep the old"),
+            html("kbd", {}, "Esc"),
+          ),
+        );
+      F.push(ETAL.contenu());
+      if (v.model && !echange)
+        F.push(
+          html(
+            "p",
+            { class: "enmain" },
+            html("span", {}, ficheObjet(v.model).n),
+            html("small", {}, "in your hand"),
+            explique(
+              html(
+                "button",
+                {
+                  class: "de",
+                  "aria-label": "Vary",
+                  "aria-pressed": !!v.vary,
+                  onclick: (e) => {
+                    v.vary = !v.vary;
+                    v.base = null;
+                    e.currentTarget.setAttribute("aria-pressed", v.vary);
+                  },
+                },
+                icone("vary"),
+              ),
+              {
+                i: "vary",
+                n: "Vary",
+                a: "Each one is turned and sized a little differently from the last. Good for rocks, graves and trees.",
+                cote: "gauche",
+              },
+            ),
+          ),
+        );
+    } else if (c.texte)
       F.push(
         html(
           "label",
@@ -2688,19 +3814,27 @@ function reglages(leger) {
             "aria-pressed": !!v[c.k],
             onclick: (e) => {
               v[c.k] = !v[c.k];
+              if (c.suite) {
+                c.suite(v);
+                return void setTimeout(reglages);
+              }
               e.currentTarget.setAttribute("aria-pressed", v[c.k]);
             },
           },
         ),
       );
-    else F.push(curseur(c, o));
+    else F.push(curseur(c, o, o.id === "river" && c.k === "width" ? direPassage : undefined));
   }
-  if (cases.length) {
+  if (o.id === "river") F.push(html("p", { class: "legende", id: "passage" }, passageDe(v)));
+  if (cases.length && o.id === "bulldoze") {
+    for (const t of cases) t.append(html("small", {}, enAnglais(t, "aria-label")));
+    F.push(html("div", { class: "choix nommes" }, cases));
+  } else if (cases.length) {
     const L = html("p", { class: "legende" }),
       G = html("div", { class: "choix" }, cases),
       mots = () => {
         L.textContent = cases
-          .map((e) => e.getAttribute("aria-label") + (e.getAttribute("aria-pressed") === "true" ? ": on" : ": off"))
+          .map((e) => enAnglais(e, "aria-label") + (e.getAttribute("aria-pressed") === "true" ? ": on" : ": off"))
           .join(" \u00b7 ");
       };
     G.addEventListener("click", mots);
@@ -2712,15 +3846,24 @@ function reglages(leger) {
       html(
         "button",
         { class: "gros", disabled: pts.length < 2, onclick: acheve },
-        sceau("lys", "miel"),
+        sceau("valide", "miel"),
         html("span", {}, o.b),
       ),
     );
   if (o.type === "ligne" && !pts.length) F[1].textContent += " Click or hold to draw, double-click to finish.";
   if (o.id === "claim") F.push(...feuilleR());
+  if (o.id === "coast") F.push(...feuilleC());
   if (o.id === "look") {
     const i = objet();
-    if (i) {
+    if (i && !i.ville) {
+      F[1].textContent =
+        R.choisi.size > 1
+          ? "Drag them, or use the ring, the arrow and the knob."
+          : i.s === "mont"
+            ? "Drag it, or use the ring, the arrow and the knob. Shift and click takes several."
+            : "Drag it on the ground, or use the ring, the arrow and the knob. Shift and click takes several.";
+      F.push(...feuilleObjet(i));
+    } else if (i) {
       F[1].textContent = i.ville
         ? "A town. Drag it: the ground is levelled and its roads follow. Alt leaves the roads where they are."
         : "Drag it on the ground. Shift and wheel turn it.";
@@ -2749,6 +3892,7 @@ function reglages(leger) {
       );
       F.push(
         pr,
+        ...(i.ville ? [allureVille(i), quaiVille(i)] : []),
         html(
           "button",
           { class: "fin", onclick: supprime },
@@ -2900,6 +4044,8 @@ function reglages(leger) {
     );
   }
   S.replaceChildren(...F);
+  $("#panneau").classList.toggle("large", o.id === "place");
+  if (o.id === "place") ETAL.remet();
   pointeur();
 }
 
@@ -2912,9 +4058,16 @@ const GESTE = {
     current: "river",
     shape: "sculpt",
     move: "look",
+    copy: "look",
+    model: "town",
+    swap: "place",
     remove: "clear",
     landmark: "noms",
     sheet: "noms",
+    campaign: "capital",
+    seas: "water",
+    harbour: "harbour",
+    coasts: "coast",
   },
   cire = (op) =>
     html(
@@ -2945,15 +4098,28 @@ const lieuDe = (op) =>
 const raconte = (op) =>
   op.note?.title ||
   {
+    campaign: "Changed the campaign sheet",
+    coast:
+      op.mode === "cliff"
+        ? "Closed the coast with cliffs"
+        : op.mode === "free"
+          ? "Left a coast undecided"
+          : "Opened a beach",
+    coasts: op.all ? "Decided every coast anew" : "Decided the coasts",
+    harbour: op.on === false ? `${op.town} left the shore` : `${op.town} took a quay`,
+    seas: op.all ? "Shared the seas anew" : "Shared and named the seas",
     holding: op.land ? `Gave ${op.town} its own land` : `${op.town} holds no region`,
     banks: "Set the banks of a bridge",
     claim: `Moved the border of ${(regionDe(K(), op.region) || {}).name || "a region"}`,
     regions: op.tidy ? "Tidied the borders" : op.all ? "Drew every border anew" : "Shared the land among the towns",
-    province: op.name
-      ? `Named the region ${op.name}`
-      : op.province
-        ? `${(op.regions || []).map((i) => (regionDe(K(), i) || {}).name || "A region").join(", ")}: now in ${op.province}`
-        : "Took regions out of their province",
+    province:
+      op.capital != null
+        ? `${(regionDe(K(), op.regions[0]) || {}).name || "A region"} ${op.capital ? "leads its province" : "no longer leads its province"}`
+        : op.name
+          ? `Named the region ${op.name}`
+          : op.province
+            ? `${(op.regions || []).map((i) => (regionDe(K(), i) || {}).name || "A region").join(", ")}: now in ${op.province}`
+            : "Took regions out of their province",
     sculpt: {
       raise: "Raised the land",
       lower: "Lowered the land",
@@ -2973,7 +4139,12 @@ const raconte = (op) =>
         op.mode
       ] || (op.sea ? "Painted the sea" : "Dug a lake"),
     road: op.name ? `Built ${op.name}` : "Built a road",
-    forest: op.mode === "clear" ? "Cleared trees" : `Planted ${op.species === "shrubs" ? "shrubs" : "a forest"}`,
+    forest:
+      op.mode === "clear"
+        ? "Cleared trees"
+        : op.mode === "change"
+          ? "Changed the trees"
+          : `Planted ${op.species === "shrubs" ? "shrubs" : "a forest"}`,
     ground:
       op.mode === "natural"
         ? "Laid natural ground"
@@ -2992,8 +4163,17 @@ const raconte = (op) =>
     current: `${op.name || "A river"}: ${{ ford: "armies can ford it", deep: "only by its bridges", ships: "ships sail it" }[op.kind]}`,
     bend: op.name ? `Led the ${op.name} another way` : "Led a river another way",
     reroute: "Led a road another way",
+    model: `Gave ${op.town} another face`,
+    copy: (op.ids || []).length > 1 ? `Copied ${op.ids.length} objects` : "Copied an object",
+    swap: `Put ${op.model ? nomObjet({ m: op.model }).toLowerCase() : "another object"} in the place of ${op.like ? "every " + nomObjet({ m: op.like }).toLowerCase() : (op.ids || []).length > 1 ? op.ids.length + " objects" : "one"}`,
     unroad: "Wiped off a road",
-    move: "Moved an object",
+    bulldoze: op.towns?.length
+      ? `Razed ${op.towns.join(", ")}`
+      : ((l) =>
+          l.length > 3 ? "Bulldozed everything" : l.length ? "Bulldozed " + l.join(", ") : "Used the bulldozer")(
+          op.kinds || RASE,
+        ),
+    move: op.targets?.length > 1 ? `Moved ${op.targets.length} objects` : "Moved an object",
     remove: "Removed objects",
     landmark: `Named ${op.name}`,
     sheet: op.text || op.fields || op.image ? `Wrote about ${op.name}` : `Wiped the sheet of ${op.name}`,
@@ -3036,6 +4216,28 @@ function calqueHaut() {
     ...(l.length
       ? [
           html("h4", {}, "The land changed under your hand"),
+          l.length > 3
+            ? html(
+                "div",
+                { class: "ligne tranche" },
+                html("span", {}),
+                html(
+                  "span",
+                  {},
+                  `${l.length} gestures to look at`,
+                  html("small", {}, "They are on the map already. Keep them all if it looks right."),
+                  html(
+                    "span",
+                    { class: "choix" },
+                    mot("Keep them all", "Every one stays as it is on the new ground", () =>
+                      T.regle("all", "keep")
+                        .then((r) => dit(`${r.kept} gestures kept`))
+                        .catch((e) => dit(e.message, true)),
+                    ),
+                  ),
+                ),
+              )
+            : null,
           ...l.map((op) => {
             const p = lieuDe(op) || ((i) => i && [i.p[0], i.p[2]])(K().inst.get(op.target || op.ids?.[0]));
             return html(
@@ -3062,7 +4264,7 @@ function calqueHaut() {
             );
           }),
           html("h4", {}, "On the map"),
-        ]
+        ].filter(Boolean)
       : []),
   ].filter(Boolean);
 }
@@ -3151,9 +4353,18 @@ function onglets() {
   }
 }
 const PILES = {
+    joint: "roads that miss the gate of their town",
     region_town: "towns and regions that do not match",
     region_split: "pieces cut off from their region",
+    port_bad: "harbours whose quay is wrong",
+    coast_bare: "coasts nobody has decided",
+    landing_shut: "beaches that lead nowhere",
+    landing_gate: "beaches at the gates of a town",
+    landing_none: "towns no fleet can reach",
     region_bare: "lands without a region",
+    sea_bare: "seas without a name",
+    sea_coasts: "seas that touch too many regions",
+    capital_small: "small towns that lead a province",
     region_small: "very small regions",
     region_alone: "regions without a province",
     region_straight: "borders drawn with a ruler",
@@ -3162,15 +4373,20 @@ const PILES = {
     army: "armies badly placed",
     army1: "armies to look at",
     unreachable: "towns no army can reach",
+    stand_in: "towns with a borrowed look",
+    scenery: "regions left bare on the minimap",
     overlap: "towns too close together",
     wade: "towns reached only through the water",
+    road_wet: "roads through the water, without a bridge",
     ship_bridge: "bridges over deep water to look at",
     fall_hidden: "waterfalls the player hardly sees",
     narrow: "narrow ways",
     pocket: "lands no army can enter",
     no_road2: "towns without a road",
+    unlinked: "towns no road or path leads to",
     no_road1: "towns the road only brushes",
     uneven: "towns on uneven ground",
+    sunk: "towns a hollow would swallow",
     crossroads: "tangled crossroads",
     road_knot: "tangles of roads",
     road_sharp: "roads with too sharp a bend",
@@ -3185,12 +4401,19 @@ const PILES = {
     river: "rivers that do not flow right",
     steep: "steep stretches of road",
     rock_road: "rocks across the road",
+    peak_road: "mountains with a foot on the road",
+    tree_slope: "slopes too steep for their trees",
+    river_join: "rivers that climb where they meet",
+    bridge_long: "bridges over too much water",
     hard_edge: "hard borders between meadow and rock",
     repeated: "identical peaks side by side",
   },
   FAIRE = {
     region_split: "Fix it gives them all to the land around them.",
     region_bare: "Fix it gives them to the nearest town.",
+    sea_bare: "Fix it shares the open sea.",
+    sea_coasts: "Push the border of the sea next to it.",
+    capital_small: "Choose the great town, in Borders.",
     region_small: "Push their borders.",
     region_straight: "Push them onto a stream, a crest or a wood.",
     province_big: "Give one to a neighbour.",
@@ -3206,6 +4429,10 @@ const PILES = {
     repeated: "Turn one, or pick another mountain.",
     narrow: "Widen them with the pass brush.",
     rock_road: "Move the rock or the road.",
+    peak_road: "Move the mountain back, or make it smaller.",
+    tree_slope: "Wipe the trees off, or soften the ground.",
+    river_join: "Bring both waters to the same height.",
+    bridge_long: "Cross where the river is narrow.",
     hard_edge: "Lay natural ground there, or soften them.",
     steep: "Lay a ramp there.",
   },
@@ -3213,6 +4440,7 @@ const PILES = {
   cleA = (a) => a.type + a.level;
 const REPARE = {
   deck: ["Bring both banks to the height of the bridge", "The banks meet the bridge now"],
+  road_wet: ["Build the bridge that is missing", "The road has its bridge now"],
   bridge_off: ["Lay the bridge in the line of its road", "The bridge is in the line of its road now"],
   hard_edge: ["Let the grounds in between come in along this border", "The border is softer now"],
   region_split: [
@@ -3220,6 +4448,17 @@ const REPARE = {
     "The stray pieces have gone to their neighbours",
   ],
   region_bare: ["Give all the land nobody holds to the nearest towns", "Every hex of land has its region now"],
+  coast_bare: [
+    "Decide the coasts from their shore: beaches where the ground is low and open, cliffs elsewhere",
+    "Every coast is a beach or a cliff now",
+  ],
+  port_bad: ["Set the quay again on the nearest shore", "The quay is in the water again"],
+  sea_bare: [
+    "Share the open sea into named parts",
+    "The seas have their names: press one in Borders to choose another",
+  ],
+  peak_road: ["Make this mountain just small enough to leave the road alone", "The mountain leaves the road alone now"],
+  repeated: ["Turn one of the two peaks", "The two peaks no longer look alike"],
   autre: ["Mend it", "Mended"],
 };
 function lignesA(W) {
@@ -3253,6 +4492,13 @@ function lignesA(W) {
           : null,
       ),
     );
+  // the repairs of a pile become one gesture when they only differ by where they touch
+  const joueT = (o) => T.fait(o),
+    ensemble = (l) => {
+      const f = l.map((q) => q[0].fix).filter((q) => q?.exact && q.points),
+        s = new Set(f.map(({ points, ...q }) => JSON.stringify(q)));
+      return f.length > 1 && s.size === 1 ? { ...structuredClone(f[0]), points: f.flatMap((q) => q.points) } : null;
+    };
   return L.flatMap(({ k, l }) => {
     if (l.length < 3) return l.map((q) => ligne(q));
     const D = html("div", { class: "pile", hidden: !deplies.has(k) }, ...l.map((q) => ligne(q, true))),
@@ -3280,8 +4526,34 @@ function lignesA(W) {
             `${FAIRE[a.type] ? FAIRE[a.type] + " " : ""}${l[0][1] + 1} to ${l.at(-1)[1] + 1} on the map.`,
           ),
         ),
-      );
-    return [T, D];
+      ),
+      tout = ensemble(l),
+      R = REPARE[a.type] || REPARE.autre;
+    return [
+      T,
+      ...(tout
+        ? [
+            html(
+              "div",
+              { class: "tout" },
+              html(
+                "span",
+                { class: "choix" },
+                mot(
+                  `Fix all ${l.filter((q) => q[0].fix).length}`,
+                  R[0] + ", everywhere, in one gesture you can take back",
+                  () =>
+                    essaie(() => {
+                      joueT(tout);
+                      dit(`${R[1]}. Ctrl+Z takes it back`);
+                    }),
+                ),
+              ),
+            ),
+          ]
+        : []),
+      D,
+    ];
   });
 }
 /** a seal clicked on the map : its words, and its line in the sheet, the pile opened */
@@ -3529,7 +4801,7 @@ function verifie(d = 700) {
       r = await fetch(`/api/carte/${nom}/controles`)
         .then((r) => r.json())
         .catch(() => null);
-    if (r && n === verN) {
+    if (r?.warnings && n === verN) {
       alertes = r;
       onglets();
       if (onglet !== "chronique") page();
@@ -3548,6 +4820,7 @@ const villeR = (r) => K().villes.find((v) => v.nom === r.town || v.en === r.town
   };
 /** the sheet of the borders : the region in hand, its province, and all the provinces */
 function feuilleR() {
+  const aMer = K().cl.mer != null && K().C.T.a.includes(K().cl.mer);
   const c = K(),
     fait = (op, m) =>
       essaie(() => {
@@ -3571,7 +4844,7 @@ function feuilleR() {
           disabled: !c.villes.length,
           onclick: () => fait({ op: "regions" }, "Now press inside a region and push its border"),
         },
-        sceau("lys", "miel"),
+        sceau("valide", "miel"),
         html("span", {}, "Share the land"),
       ),
     ];
@@ -3610,18 +4883,34 @@ function feuilleR() {
       html(
         "p",
         { class: "legende" },
-        [`${n} hexes`, r.province || "no province yet", r.owner].filter(Boolean).join(" \u00b7 "),
+        [
+          ...(r.sea
+            ? [
+                `${n.toLocaleString("en-US")} hexes of open sea`,
+                `touches ${((q) => (q === 1 ? "one region" : (q || "no") + " regions"))(mesureMers(c).mers.get(r.id)?.terres.size)}`,
+              ]
+            : [`${n} hexes`, r.province || "no province yet", r.owner]),
+        ]
+          .filter(Boolean)
+          .join(" \u00b7 "),
       ),
-      champ("name", "Name of the region", r.name),
-      champ("province", "Its province", r.province || "", "lesprovinces"),
-      html(
-        "datalist",
-        { id: "lesprovinces" },
-        provinces().map(([n]) => html("option", { value: n })),
-      ),
-      ...maitre(r, c, fait),
+      champ("name", r.sea ? "Name of the sea" : "Name of the region", r.name),
+      ...(r.sea
+        ? [couleurR(r, fait)]
+        : [
+            champ("province", "Its province", r.province || "", "lesprovinces"),
+            html(
+              "datalist",
+              { id: "lesprovinces" },
+              provinces().map(([n]) => html("option", { value: n })),
+            ),
+            capitaleR(r, c, fait),
+            ...maitre(r, c, fait),
+            joueR(r, fait),
+            secretR(r, fait),
+          ].filter(Boolean)),
     );
-  } else o.push(html("p", { class: "legende" }, "Press a region on the map to hold it."));
+  } else o.push(html("p", { class: "legende" }, "Press a region or a sea on the map to hold it."));
   if (r && villeR(r))
     o.push(
       bouton2("claim", "A castle: it holds no region", () =>
@@ -3635,7 +4924,22 @@ function feuilleR() {
       fait({ op: "regions", all: true }, "Every border is drawn anew. Ctrl+Z brings the others back"),
     ),
   );
-  const seules = c.regions.filter((r) => !r.province && !r.void),
+  if (aMer)
+    o.push(
+      bouton2("water", c.regions.some((r) => r.sea) ? "Share the seas anew" : "Share and name the seas", () => {
+        dit("The seas are being measured...");
+        setTimeout(
+          () =>
+            fait(
+              { op: "seas", ...(c.regions.some((r) => r.sea) ? { all: true } : {}) },
+              "Press a sea to give it its own name",
+            ),
+          60,
+        );
+      }),
+    );
+  const seules = c.regions.filter((r) => !r.province && !r.void && !r.sea),
+    mers = c.regions.filter((r) => r.sea),
     L = [...provinces(), ...(seules.length ? [["No province", seules]] : [])];
   o.push(
     html(
@@ -3658,13 +4962,47 @@ function feuilleR() {
             "span",
             {},
             n,
-            html("small", { class: l.length > 4 && n !== "No province" ? "etroit" : null }, l.map(NR).join(", ")),
+            html(
+              "small",
+              { class: l.length > 4 && n !== "No province" ? "etroit" : null },
+              ((d) =>
+                l
+                  .map((r) => (r === d ? html("b", { title: "Its capital" }, NR(r)) : NR(r)))
+                  .flatMap((q, i) => (i ? [", ", q] : [q])))(n === "No province" ? null : capitaleDe(c, n)),
+            ),
           ),
           html("small", {}, l.length),
         ),
       ),
     ),
   );
+  o.push(...premierTour(c));
+  if (mers.length)
+    o.push(
+      html("h3", {}, "Seas"),
+      html("p", { class: "legende" }, "Press one to name it. A sea touches five regions at most, for comfort."),
+      html(
+        "div",
+        { class: "regions" },
+        mers.map((r) =>
+          html(
+            "div",
+            {
+              class: "ligne",
+              onclick: () => {
+                const q = placesMers(c).get(r.id);
+                paysC = r.id;
+                reglages();
+                q && vole(...q, 60);
+              },
+            },
+            icone("water"),
+            html("span", {}, NR(r)),
+            html("small", {}, ""),
+          ),
+        ),
+      ),
+    );
   if (nues.length)
     o.push(
       html("h3", {}, "Castles and forts"),
@@ -3677,7 +5015,7 @@ function feuilleR() {
             "div",
             { class: "ligne", onclick: () => fait({ op: "holding", town: v.nom, land: true }) },
             icone("town"),
-            html("span", {}, v.en || v.nom),
+            html("span", { "data-as-typed": "" }, v.en || v.nom),
             html("small", {}, ""),
           ),
         ),
@@ -3685,30 +5023,309 @@ function feuilleR() {
     );
   return o;
 }
+/** the first turn, faction by faction : where it starts, with whom, and what is still missing */
+let campagneVue = null;
+const titreCarte = b.sc.titre || nom[0].toUpperCase() + nom.slice(1).replaceAll("-", " ");
+/** the campaign sheet : what players read and choose before the first turn */
+const faitsDeCarte = () => {
+  const c = K();
+  return {
+    written: c.campagne,
+    title: titreCarte,
+    land: paysage(c),
+    stale: perimes(c),
+    regions: c.regions.map((r) => ({ ...r, capital: !!r.province && capitaleDe(c, r.province) === r })),
+    towns: c.villes,
+    armies: c.armees,
+    factions: FACTIONS || [],
+  };
+};
+function laFeuille() {
+  chargeFactions();
+  const f = feuilleDeCampagne({
+    parchment: (l) => minimapDuJeu(l),
+    minimap: () => {
+      venuDe = laFeuille;
+      laMinimap();
+    },
+    busy: () => geste,
+    say: (m, mal) => dit(m, !!mal),
+    act: (op) => T.fait(op),
+    flag: (n) => drapeauDe(K().regions.find((r) => r.name === n)),
+    image: (n) => `/cartes/${nom}/images/${n}`,
+    map: faitsDeCarte,
+    send: async (q) => (await poste(nom, "picture", q, q.type)).image,
+    shot: () =>
+      new Promise((bon) => {
+        const cv = R.image(V, camera(), 1920, 1080, { propre: true, lumiere: "game" });
+        change();
+        cv.toBlob(bon, "image/jpeg", 0.92);
+      }),
+    go: (x) => {
+      boite.close();
+      if (x.tool) choisitOutil(OUTILS.find((o) => o.id === x.tool));
+      if (x.region) {
+        const r = K().regions.find((r) => r.name === x.region),
+          v = r && villeR(r);
+        choisitOutil(OUTILS.find((o) => o.id === "claim"));
+        if (r) {
+          paysC = r.id;
+          reglages();
+        }
+        v && vole(v.x, v.z, 60);
+      }
+      if (x.place) {
+        const v = K().villes.find((v) => (v.en || v.nom) === x.place);
+        v && vole(v.x, v.z, 40);
+      }
+    },
+  });
+  ouvreBoite(false, ...f.corps, barre(html("p", { class: "mot" }, "Saved with the map.")));
+  boite.className = "feuilleC";
+  campagneVue = f;
+  boite.querySelector("input").blur();
+}
+/** the languages of the window, and the flag of the one in use */
+const languesM = () =>
+    Object.entries(LANGUES).map(([c, n]) => [
+      n,
+      null,
+      () => parleEn(c),
+      { on: langue() === c, image: () => banniere(c) },
+    ]),
+  parleEn = async (c) => {
+    await choisitLangue(c);
+    montreLangue();
+  },
+  montreLangue = () => {
+    const c = langue();
+    $("#langue")?.replaceChildren(banniere(c) || html("span", {}, c.toUpperCase()));
+  };
+/** the two pictures the game shows of the whole map */
+/** who holds land on this map, the greatest first, and the colour the drawing gives them */
+function tenants() {
+  const c = K(),
+    C = couleursDe(c, "owners", FACTIONS || []),
+    main = choisies(c),
+    L = new Map();
+  for (const r of c.regions) {
+    const k = tenant(r);
+    if (!k || r.sea || r.void || r.secret || !C.has(r.id)) continue;
+    const q = L.get(k);
+    if (q) q.regions++;
+    else
+      L.set(k, {
+        key: k,
+        name: r.owner || k,
+        regions: 1,
+        chosen: main.has(k),
+        colour:
+          "#" +
+          C.get(r.id)
+            .map((v) => Math.round(v).toString(16).padStart(2, "0"))
+            .join(""),
+      });
+  }
+  return [...L.values()].sort((p, q) => q.regions - p.regions || p.name.localeCompare(q.name));
+}
+function laMinimap() {
+  chargeFactions();
+  const c0 = K(),
+    k = 2816 / Math.max(c0.LX, c0.LZ),
+    t = [c0.LX, c0.LZ].map((v) => Math.max(8, Math.round((v * k) / 8) * 8)),
+    f = atelierMinimap({
+      art: () => K().campagne?.art || {},
+      stale: () => perimes(K()),
+      act: (op) => T.fait(op),
+      paint: (u, nue, l) => minimapDuJeu(l, u, nue, true),
+      bring: (q, u, how) => poste(nom, `art?use=${u}&how=${how}`, q, "image/png"),
+      layers: (u) => poste(nom, "layers", { use: u }),
+      holders: tenants,
+      say: (m, mal) => dit(m, !!mal, mal ? undefined : 6000),
+      size: (u) => (u === "zoomed" ? t : t.map((v) => v / 2)),
+    });
+  ouvreBoite(false, ...f.corps, barre(html("p", { class: "mot" }, "Saved with the map.")));
+  boite.className = "feuilleC minimapC";
+  campagneVue = f;
+}
+const premierTour = (c) => {
+  chargeFactions();
+  const F = ouverture({
+    regions: c.regions.map((r) => ({ ...r, capital: !!r.province && capitaleDe(c, r.province) === r })),
+    towns: c.villes,
+    armies: c.armees,
+    factions: FACTIONS || [],
+  }).factions.filter((f) => f.regions.length || f.lords.length);
+  if (!F.length) return [];
+  return [
+    html("h3", { style: "margin-top:22px" }, "The first turn"),
+    html("p", { class: "legende" }, "Who starts where, and with whom. Press a faction to go to its capital."),
+    html("button", { class: "fin", onclick: laFeuille }, icone("capital"), html("span", {}, "Campaign sheet\u2026")),
+    html(
+      "div",
+      { class: "regions" },
+      F.map((f) => {
+        const t = c.regions.find((r) => r.name === (f.capital || f.regions[0]?.name)),
+          a = f.regions.find((r) => r.name === f.capital)?.at || f.lords[0]?.at,
+          d = t && drapeauDe(t),
+          m = f.missing.filter((q) => FACTIONS?.length || !/of the game|start screen/.test(q));
+        return html(
+          "div",
+          {
+            class: "ligne",
+            onclick: () => {
+              if (t) {
+                paysC = t.id;
+                reglages();
+              }
+              a && vole(...a, 60);
+            },
+          },
+          d ? html("img", { class: "tenant", src: d, alt: "" }) : icone("town"),
+          html(
+            "span",
+            {},
+            f.name,
+            html("small", {}, [f.capital, ...f.lords.map((l) => l.name)].filter(Boolean).join(", ")),
+            ...m.map((q) =>
+              html("small", { class: /^no lord/.test(q) ? null : "etroit" }, q[0].toUpperCase() + q.slice(1)),
+            ),
+          ),
+          html("small", {}, f.regions.length),
+        );
+      }),
+    ),
+  ];
+};
+/** the capital of its province : the region in hand, or a button that makes it so */
+const capitaleR = (r, c, fait) => {
+  if (!r.province || !villeR(r)) return null;
+  const d = capitaleDe(c, r.province);
+  return d === r
+    ? html("p", { class: "legende" }, `The capital of ${r.province}`)
+    : html(
+        "button",
+        {
+          class: "fin",
+          title: d ? `Now ${NR(d)}` : null,
+          onclick: () => fait({ op: "province", regions: [r.id], capital: true }, `${NR(r)} leads ${r.province}`),
+        },
+        icone("capital"),
+        html("span", {}, "Make it the capital"),
+      );
+};
+/** is this land played, or is it scenery ? The map works it out ; a portal or a script can only be told by hand */
+const joueR = (r, fait) =>
+  html(
+    "label",
+    { class: "champ" },
+    html("span", { class: "quoi" }, icone("regions")),
+    html(
+      "select",
+      {
+        "aria-label": "On the minimap",
+        title: "Where no army can go, the minimap leaves the parchment bare",
+        onchange: (e) => fait({ op: "province", regions: [r.id], play: e.target.value }),
+      },
+      [
+        ["", "On the minimap: coloured where armies can go"],
+        ["yes", "On the minimap: always coloured"],
+        ["no", "On the minimap: scenery, bare parchment"],
+      ].map(([k, n]) => html("option", { value: k, ...((r.play || "") === k ? { selected: "" } : {}) }, n)),
+    ),
+  );
+/** a hideout : nothing betrays it on the minimap nor in the menu of the game */
+const secretR = (r, fait) =>
+  html(
+    "label",
+    { class: "ligne" },
+    html("input", {
+      type: "checkbox",
+      checked: r.secret ? "" : null,
+      onchange: (e) => fait({ op: "province", regions: [r.id], secret: e.target.checked }),
+    }),
+    html(
+      "span",
+      {},
+      "Secret",
+      html("small", {}, "Its land and its borders never show on the minimap, nor on the pictures made for the game"),
+    ),
+  );
+const couleurR = (r, fait) => {
+  const auto = teintes(K()).get(r.id),
+    hexa = r.rgb && "#" + r.rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
+  return html(
+    "label",
+    { class: "champ" },
+    html("span", { class: "quoi" }, icone("regions")),
+    html("input", {
+      type: "color",
+      "aria-label": "Its colour on the map of the game",
+      title: "Its colour on the map of the game",
+      value:
+        hexa ||
+        (auto
+          ? "#" +
+            auto
+              .map((v) =>
+                Math.round(v * 255)
+                  .toString(16)
+                  .padStart(2, "0"),
+              )
+              .join("")
+          : "#8a6d3b"),
+      onchange: (e) =>
+        fait({
+          op: "province",
+          regions: [r.id],
+          rgb: [1, 3, 5].map((i) => parseInt(e.target.value.slice(i, i + 2), 16)),
+        }),
+    }),
+    html("small", {}, hexa ? "" : "chosen for you"),
+  );
+};
 /** who holds a region, among all the factions of the game when its kit is here, then what the game takes the land for */
 let FACTIONS = null;
+T.factions = () => FACTIONS || [];
 const nomF = (f) => (f.twin ? `${f.name} \u00b7 ${f.key}` : f.name);
+function chargeFactions() {
+  if (FACTIONS) return;
+  FACTIONS = [];
+  fetch("/api/factions")
+    .then((q) => (q.ok ? q.json() : []))
+    .then((l) => {
+      if (!Array.isArray(l) || !l.length) return;
+      FACTIONS = l;
+      if (teinteMini === "owners") petite();
+      if (["claim", "town"].includes(outil.id) && !document.activeElement?.matches?.("#reglages input")) reglages();
+      else document.querySelector("#lesmaitres")?.replaceWith(listeMaitres(K()));
+      campagneVue?.refais();
+    })
+    .catch(() => {});
+}
+/** what is typed for an owner : the faction of the game it names, if any, and the name to keep. Two factions with one name are told apart by their key */
+const nomMaitre = (s) => {
+  const q = s.trim(),
+    n = q.toLowerCase(),
+    g = (FACTIONS || []).find((f) => nomF(f).toLowerCase() === n || f.key === n);
+  return { q, g, nom: g ? (g.twin ? g.key : g.name) : q };
+};
+const listeMaitres = (c) => {
+  const L = FACTIONS || [],
+    eux = new Set(L.map((q) => q.name)),
+    nous = [...new Set([...DUCHES, ...c.regions.map((q) => q.owner)])].filter((n) => n && !eux.has(n)).sort();
+  return html(
+    "datalist",
+    { id: "lesmaitres" },
+    nous.map((n) => html("option", { value: n })),
+    L.map((q) => html("option", { value: nomF(q), label: q.people + (q.start ? "" : ", no lord to start with yet") })),
+  );
+};
 function maitre(r, c, fait) {
-  if (!FACTIONS) {
-    FACTIONS = [];
-    fetch("/api/factions")
-      .then((q) => (q.ok ? q.json() : []))
-      .then((l) => {
-        if (Array.isArray(l) && l.length) {
-          FACTIONS = l;
-          if (outil.id === "claim" && !document.activeElement?.closest?.(".champ")) reglages();
-        }
-      })
-      .catch(() => {});
-  }
-  const f = FACTIONS.find((q) => q.key === r.faction),
-    eux = new Set(FACTIONS.map((q) => q.name)),
-    nous = [...new Set([...DUCHES, ...c.regions.map((q) => q.owner)])].filter((n) => n && !eux.has(n)).sort(),
-    hexa = r.rgb && "#" + r.rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
+  chargeFactions();
+  const f = FACTIONS.find((q) => q.key === r.faction);
   const change = (e) => {
-    const q = e.target.value.trim(),
-      n = q.toLowerCase(),
-      g = FACTIONS.find((f) => nomF(f).toLowerCase() === n || f.key === n);
+    const { q, g } = nomMaitre(e.target.value);
     if (q === (f ? nomF(f) : r.owner || "")) return;
     fait({ op: "province", regions: [r.id], owner: g ? g.name : q, ...(g ? { faction: g.key } : {}) });
   };
@@ -3731,14 +5348,7 @@ function maitre(r, c, fait) {
         onchange: change,
       }),
     ),
-    html(
-      "datalist",
-      { id: "lesmaitres" },
-      nous.map((n) => html("option", { value: n })),
-      FACTIONS.map((q) =>
-        html("option", { value: nomF(q), label: q.people + (q.start ? "" : ", no lord to start with yet") }),
-      ),
-    ),
+    listeMaitres(c),
     f && !f.start
       ? html(
           "p",
@@ -3749,37 +5359,25 @@ function maitre(r, c, fait) {
     html(
       "label",
       { class: "champ" },
-      html("span", { class: "quoi" }, icone("forest")),
+      html("span", { class: "quoi" }, icone("climate")),
       html(
         "select",
         {
           "aria-label": "Climate",
           onchange: (e) => fait({ op: "province", regions: [r.id], climate: e.target.value }),
         },
-        html("option", { value: "" }, "Climate: as the land says"),
+        html(
+          "option",
+          { value: "" },
+          "Climate: as the land says" +
+            ((n) => (n ? ", " + CLIMATS[n].name.toLowerCase() : ""))(climatsPeints(c).get(r.id)),
+        ),
         Object.entries(CLIMATS).map(([k, n]) =>
-          html("option", { value: k, ...(r.climate === k ? { selected: "" } : {}) }, n),
+          html("option", { value: k, ...(r.climate === k ? { selected: "" } : {}) }, n.name),
         ),
       ),
     ),
-    html(
-      "label",
-      { class: "champ" },
-      html("span", { class: "quoi" }, icone("regions")),
-      html("input", {
-        type: "color",
-        "aria-label": "Its colour on the map of the game",
-        title: "Its colour on the map of the game",
-        value: hexa || "#8a6d3b",
-        onchange: (e) =>
-          fait({
-            op: "province",
-            regions: [r.id],
-            rgb: [1, 3, 5].map((i) => parseInt(e.target.value.slice(i, i + 2), 16)),
-          }),
-      }),
-      html("small", {}, hexa ? "" : "chosen for you"),
-    ),
+    couleurR(r, fait),
   ].filter(Boolean);
 }
 let placesP = null,
@@ -3804,6 +5402,9 @@ function etiq(neuf) {
         p: v.rang === "majeure" ? 0 : 1,
       })),
       ...c.lieux.map((l) => ({ x: l.x, z: l.z, y: 1.3, c: "lieu", n: l.nom, p: 2 })),
+      ...(calque.regions || outil.id === "claim"
+        ? [...placesMers(c)].map(([i, [x, z]]) => ({ x, z, y: 0.5, c: "lieu mer", n: NR(regionDe(c, i)), p: 0 }))
+        : []),
       ...(calque.regions || outil.id === "claim"
         ? provinces()
             .map(([n, l], i) => {
@@ -3868,6 +5469,7 @@ function etiq(neuf) {
     }
   }
   E.classList.toggle("outille", outil.type !== "main");
+  E.classList.toggle("rase", outil.id === "bulldoze");
   let murs = null;
   const W = E.clientWidth,
     H = E.clientHeight,
@@ -4050,7 +5652,7 @@ function autour(n, x, y) {
     let r = 1.2;
     for (const i of M) {
       const b = c.sc.modeles[i.m],
-        m = i.M,
+        m = c.mDe(i),
         Y = c.yDe(i);
       if (!b?.lo) continue;
       for (let k = 0; k < 8; k++) {
@@ -4209,7 +5811,7 @@ function ecrisF(n) {
     plus = html(
       "button",
       { class: "fin", onclick: () => ligne().querySelector("input").focus() },
-      sceau("lys", "miel"),
+      sceau("valide", "miel"),
       html("span", {}, "Add a line"),
     );
   const vue = html("div", { class: "vue" }),
@@ -4235,7 +5837,7 @@ function ecrisF(n) {
               html(
                 "label",
                 { class: "fin" },
-                sceau("lys", "miel"),
+                sceau("image", "miel"),
                 html("span", {}, "Choose a picture\u2026"),
                 html("input", {
                   type: "file",
@@ -4357,10 +5959,12 @@ const mini = $("#mini"),
 let miniT = null;
 const CHAMP = 120;
 let ouvrier = null,
-  nPetite = 0;
+  nPetite = 0,
+  nCommande = 0;
+const commandes = new Map();
 try {
   ouvrier = new Worker("petite.js", { type: "module" });
-  const { modeles, neige, royaume, classes, u } = b.sc;
+  const { modeles, neige, royaume, classes, u, hex, UX, UZ } = b.sc;
   ouvrier.postMessage({
     sc: {
       modeles: Object.fromEntries(Object.entries(modeles).map(([m, q]) => [m, { lo: q.lo, hi: q.hi }])),
@@ -4368,10 +5972,18 @@ try {
       royaume,
       classes,
       u,
+      hex,
+      UX,
+      UZ,
     },
   });
   ouvrier.onmessage = ({ data: d }) => {
     rends(d.C);
+    if (commandes.has(d.n)) {
+      commandes.get(d.n)(d.im);
+      commandes.delete(d.n);
+      return;
+    }
     if (d.n !== nPetite) return d.im.close();
     mini.width = d.im.width;
     mini.height = d.im.height;
@@ -4384,13 +5996,32 @@ try {
     petite();
   };
 } catch {}
+let teinteMini = localStorage.getItem("cartographer-minimap") === "owners" ? "owners" : "provinces";
+const teinteB = $("#teinte"),
+  ditTeinte = () => {
+    teinteB.setAttribute("aria-pressed", teinteMini === "owners");
+    teinteB.title =
+      teinteMini === "owners"
+        ? "Colours of the owners. Neighbours too alike are set a little apart. Press for the provinces"
+        : "Colours of the provinces. Press for the owners";
+    teinteB.setAttribute("aria-label", teinteB.title);
+  };
+teinteB.append(icone("regions"));
+teinteB.onclick = () => {
+  teinteMini = teinteMini === "owners" ? "provinces" : "owners";
+  localStorage.setItem("cartographer-minimap", teinteMini);
+  chargeFactions();
+  ditTeinte();
+  petite();
+};
+ditTeinte();
 function petite() {
   clearTimeout(miniT);
   miniT = setTimeout(() => {
     if (geste) return petite();
     const w = 540,
       h = Math.round((w * K().LZ) / K().LX),
-      o = { noms: false };
+      o = { leger: true, couleurs: couleursDe(K(), teinteMini, FACTIONS || []), ...mainDe("minimap") };
     miniv.width = w;
     miniv.height = h;
     if (ouvrier) {
@@ -4402,11 +6033,47 @@ function petite() {
     } else {
       mini.width = w;
       mini.height = h;
-      peintCarte(mini, K(), o);
+      mini.getContext("2d").putImageData(new ImageData(minimap(K(), w, h, o), w, h), 0, 0);
     }
     champ(miniv);
     if (!$("#parchemin").hidden) deplie();
   }, 500);
+}
+/** what the author changed on a picture of the game : their picture, and how strongly ours is drawn */
+const mainDe = (u) => {
+  const f = K().campagne?.art?.[u]?.image;
+  return { forces: forcesDe(K()), dessus: f ? `/cartes/${nom}/images/${f}` : null };
+};
+/** the minimap of the game, painted apart for a sheet : an address of picture */
+async function minimapDuJeu(large, use = "zoomed", nue = false, entiere = false) {
+  const c = K(),
+    cadre = entiere ? [0, 0, c.LX, c.LZ] : cadreOuvert(c),
+    plus = { ...mainDe(use), gras: use === "minimap" ? 2 : 1 },
+    LX = cadre[2] - cadre[0],
+    LZ = cadre[3] - cadre[1],
+    w = Math.round(Math.min(large, (large * LX) / LZ)),
+    h = Math.round((w * LZ) / LX),
+    couleurs = nue ? null : couleursDe(c, "owners", FACTIONS || []),
+    cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const x = cv.getContext("2d");
+  if (ouvrier) {
+    const n = --nCommande,
+      m = await colis(c, w, h, n, { couleurs, cadre, ...plus }),
+      im = await new Promise((bon) => {
+        commandes.set(n, bon);
+        ouvrier.postMessage(...m);
+      });
+    x.drawImage(im, 0, 0);
+    im.close();
+  } else
+    x.putImageData(
+      new ImageData(minimap(c, w, h, { couleurs, cadre, gras: plus.gras, forces: plus.forces }), w, h),
+      0,
+      0,
+    );
+  return cv.toDataURL("image/jpeg", 0.88);
 }
 function deplie() {
   const c = K(),
@@ -4563,16 +6230,24 @@ const bascule = (k, v = !calque[k]) => {
     document.body.classList.toggle("plein");
     setTimeout(taille, 480);
   };
+/** the whole map ; of a kingdom, the lands that hold towns : the rest is still parchment */
+function vueTout() {
+  const k = K();
+  return { x: k.LX / 2, z: k.LZ * 0.42, l: k.LZ * 0.86, t: 1.12 };
+}
 const range = (d, h) => {
     Object.assign(but, pose(d, h));
     but.cap = Math.round(but.cap / 360) * 360;
     change();
   },
   tout = () => {
-    but.x = K().LX / 2;
-    but.z = K().LZ * 0.42;
-    but.l = K().LZ * 0.86;
-    but.t = 1.12;
+    const w = vueTout();
+    quitte(
+      Math.hypot(w.x - but.x, w.z - but.z) > but.l * 0.1 ||
+        Math.abs(but.t - w.t) > 0.1 ||
+        Math.abs(Math.log(w.l / but.l)) > 0.1,
+    );
+    Object.assign(but, vueTout());
     but.cap = Math.round(but.cap / 360) * 360;
     change();
   };
@@ -4584,7 +6259,7 @@ const VUESN = [
 ];
 const CALQUES = [
     ["noms", "Names", "N"],
-    ["armees", "Lords and armies", "G"],
+    ["armees", "Lords and armies", "Y"],
     ["arbres", "Trees", "L"],
     ["relief", "Contour lines", "K"],
     ["pente", "Steep ground", ""],
@@ -4613,7 +6288,7 @@ async function exporteCarte() {
       html(
         "p",
         { class: "etroit" },
-        "Nothing was written into the game. No exported map has been checked in the game yet.",
+        "Nothing was written into the game: the last steps to it are not in this version yet.",
       ),
       barre(),
     );
@@ -4630,14 +6305,20 @@ async function exporteCarte() {
 }
 const MENUS = {
   File: () => [
+    ["Home", null, chezSoi],
+    null,
     ["New map\u2026", null, nouvelle],
     ["Open a map\u2026", "Ctrl+O", cartes],
     ["Open a CAIME or Terry project\u2026", null, projet],
+    ["Size of this map\u2026", null, pesee],
+    ["Return points\u2026", null, retours],
     null,
     ["Save", "Ctrl+S", sauve],
     ["Save a picture", "P", photo],
     ["Fine render with Blender\u2026", null, rendu],
     null,
+    ["Campaign sheet\u2026", null, laFeuille],
+    ["Minimap\u2026", null, laMinimap],
     ["Export\u2026", null, exporteCarte],
   ],
   Edit: () => {
@@ -4665,6 +6346,8 @@ const MENUS = {
       () => calmer(!document.documentElement.classList.contains("calme")),
       { on: document.documentElement.classList.contains("calme") },
     ],
+    "Language",
+    ...languesM(),
   ],
   Help: () => [
     ["First steps", null, () => guide(true)],
@@ -4714,7 +6397,7 @@ function deroule(el, liste, clavier) {
                 },
               },
               html("i", {}, l[3]?.on ? trait("coche") : null),
-              html("span", {}, l[0]),
+              html("span", {}, l[3]?.image?.(), l[0]),
               l[1] ? html("kbd", {}, l[1]) : null,
             ),
     ),
@@ -4754,7 +6437,7 @@ menu.onkeydown = (e) => {
   else if (e.key === "Tab") return ferme();
   else if (j >= 0 && /^Arrow(Left|Right)$/.test(e.key)) {
     const m = M[(j + (e.key === "ArrowRight" ? 1 : -1) + M.length) % M.length];
-    deroule(m, MENUS[m.textContent], true);
+    deroule(m, MENUS[enAnglais(m)], true);
   } else return;
   e.preventDefault();
 };
@@ -4774,7 +6457,15 @@ $("#gestes").append(
     "The map before, the map now, and a line to drag between them.",
   ),
 );
-$("#vues").append(...VUESN.map(([n, a, f]) => explique(html("button", { onclick: f }, n), { n, a, cote: "bas" })));
+$("#vues").append(
+  explique(html("button", { id: "revient", hidden: "", onclick: reviens }, trait("revient")), {
+    n: "Back to where you were",
+    a: "Every jump, to a warning, a town or the whole map, can be walked back.",
+    k: "Backspace",
+    cote: "bas",
+  }),
+  ...VUESN.map(([n, a, f]) => explique(html("button", { onclick: f }, n), { n, a, cote: "bas" })),
+);
 $("#calques").append(
   explique(
     ouvreur(
@@ -4788,6 +6479,12 @@ $("#calques").append(
       () => ["Show on the map", ...calquesM()],
     ),
     { n: "Layers", a: "Names, trees, contour lines, where armies can go, and the light.", cote: "bas" },
+  ),
+);
+$("#actions").append(
+  explique(
+    ouvreur(html("button", { id: "langue", class: "u", "aria-label": "Language" }), () => ["Language", ...languesM()]),
+    { n: "Language", a: "The whole window changes at once.", cote: "bas" },
   ),
 );
 $("#actions").append(
@@ -4833,524 +6530,85 @@ explique($("#grand"), { i: "whole", n: "Parchment map", t: "M", a: "Unfold it, t
 $(".ferme").append(sceau("ferme", "miel"));
 explique($(".ferme"), { c: ["ferme", "miel"], n: "Roll it up", t: "M", cote: "gauche" });
 $("#glissoir button").append(sceau("glisse", "miel"));
-const enId = (s) =>
-    s
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 40),
-  envoie = (a, b) =>
-    fetch(a, { method: "POST", headers: { "x-cartographe": "1" }, body: JSON.stringify(b) }).then(async (r) => {
-      const j = await r.json();
-      if (!r.ok) throw Error(j.error);
-      return j;
-    });
-/** open what was made in CAIME or in Terry, as a copy. First which one, then which part of it */
-async function projet() {
-  if (T.attente.length) return dit("One moment: the last gesture is being saved");
-  const L = await fetch("/api/projets")
-      .then((r) => r.json())
-      .catch(() => []),
-    mot = html("p", { class: "mot", "aria-live": "polite" }),
-    champ = html("input", {
-      type: "text",
-      placeholder: "Folder of the project, or its map.hex or .terry file",
-      "aria-label": "Folder of the project",
-      spellcheck: false,
-    }),
-    va2 = html(
-      "button",
-      { class: "fin", onclick: () => voit(champ.value) },
-      sceau("valide"),
-      html("span", {}, "Read it"),
-    );
-  let lit = false;
-  const voit = async (p) => {
-    if (lit || !p.trim()) return;
-    lit = true;
-    mot.classList.remove("mal");
-    mot.textContent = "Reading the project\u2026";
-    try {
-      choisitCadre(p, await envoie("/api/projet", { path: p }));
-    } catch (e) {
-      mot.textContent = e.message;
-      mot.classList.add("mal");
-    } finally {
-      lit = false;
-    }
-  };
-  champ.onkeydown = (e) => {
-    if (e.key === "Enter") voit(champ.value);
-  };
-  ouvreBoite(
-    false,
-    html("h2", {}, "Open a project"),
-    html(
-      "p",
-      {},
-      "A map made with CAIME or Terry opens here as a copy. The project itself is only read, never changed.",
-    ),
-    ...(L.length
-      ? [
-          html("h3", {}, "Found on this computer"),
-          html(
-            "div",
-            { class: "liste" },
-            ...L.map((q) =>
-              html(
-                "button",
-                { class: "ligne", onclick: () => voit(q.path) },
-                html("span", {}, q.name.replaceAll("_", " "), html("small", {}, q.game)),
-              ),
-            ),
-          ),
-        ]
-      : []),
-    html("h3", {}, "Elsewhere"),
-    champ,
-    mot,
-    barre(va2),
-  );
-  if (!L.length) champ.focus();
-}
-async function choisitCadre(chemin, p) {
-  const l = await fetch("/api/cartes")
-      .then((r) => r.json())
-      .catch(() => []),
-    looks = [...new Set([...l.filter((m) => m.kingdom !== true).map((m) => m.name), "example"])],
-    [W, H] = p.hexes,
-    titre = (p.title || "map").replace(/_map(_\d+)?$/, "").replaceAll("_", " "),
-    { w, h, cells } = p.picture,
-    E = Math.max(1, Math.min(4, Math.floor(420 / Math.max(w, h))));
-  let cadre = p.whole
-      ? null
-      : [Math.max(0, (W - 240) >> 1) & ~1, Math.max(0, (H - 200) >> 1), Math.min(240, W), Math.min(200, H)],
-    look = looks.includes(nom) ? nom : looks[0];
-  const cv = html("canvas", {
-      width: w * E,
-      height: h * E,
-      class: "apercu",
-      role: "img",
-      "aria-label": "The project, seen from above",
-    }),
-    x = cv.getContext("2d"),
-    TEINTES = { m: "#8fb0ac", r: "#5f8f9d", i: "#a08a6c", f: "#8d9a62", t: "#9c4a2c", v: "#8c1c12", p: "#e6d3a3" },
-    mot = html("p", { class: "mot", "aria-live": "polite" }),
-    champ = html("input", {
-      type: "text",
-      maxlength: 40,
-      value: titre.charAt(0).toUpperCase() + titre.slice(1),
-      "aria-label": "Name of the map",
-      oninput: () => juge(),
-    }),
-    va3 = html("button", { class: "fin", onclick: () => ouvre() }, sceau("valide"), html("span", {}, "Open a copy"));
-  const dessine = () => {
-    if (cells)
-      for (let i = 0; i < cells.length; i++) {
-        x.fillStyle = TEINTES[cells[i]];
-        x.fillRect((i % w) * E, ((i / w) | 0) * E, E, E);
-      }
-    else {
-      x.fillStyle = TEINTES.p;
-      x.fillRect(0, 0, cv.width, cv.height);
-    }
-    if (!cadre) return;
-    const [a, b, c, d] = cadre.map((v, i) => v * (i & 1 ? cv.height / H : cv.width / W));
-    x.fillStyle = "rgba(43,29,16,.42)";
-    for (const q of [
-      [0, 0, cv.width, b],
-      [0, b + d, cv.width, cv.height],
-      [0, b, a, d],
-      [a + c, b, cv.width, d],
-    ])
-      x.fillRect(...q);
-    x.strokeStyle = "#8c1c12";
-    x.lineWidth = 2;
-    x.strokeRect(a, b, c, d);
-  };
-  const nombre = (i) =>
-      html("input", {
-        type: "number",
-        min: 40,
-        max: p.max,
-        step: 1,
-        value: cadre ? cadre[i] : [0, 0, W, H][i],
-        "aria-label": i === 2 ? "Hexes wide" : "Hexes high",
-        oninput: (e) => {
-          cadre ??= [0, 0, W, H];
-          cadre[i] = +e.target.value;
-          tient();
-          juge();
-        },
-      }),
-    nl = nombre(2),
-    nh = nombre(3),
-    tient = () => {
-      if (!cadre) return;
-      cadre[0] = borne(cadre[0], 0, Math.max(0, W - cadre[2])) & ~1;
-      cadre[1] = borne(cadre[1], 0, Math.max(0, H - cadre[3])) | 0;
-      dessine();
-    };
-  const place = (e) => {
-    if (!(e.buttons & 1)) return;
-    const r = cv.getBoundingClientRect();
-    cadre ??= [0, 0, Math.min(200, W), Math.min(160, H)];
-    nl.value = cadre[2];
-    nh.value = cadre[3];
-    cadre[0] = Math.round(((e.clientX - r.left) / r.width) * W - cadre[2] / 2);
-    cadre[1] = Math.round(((e.clientY - r.top) / r.height) * H - cadre[3] / 2);
-    tient();
-    juge();
-  };
-  cv.onpointerdown = (e) => {
-    cv.setPointerCapture(e.pointerId);
-    place(e);
-  };
-  cv.onpointermove = place;
-  const choix = html(
-      "select",
-      {
-        "aria-label": "Grounds and models",
-        onchange: (e) => {
-          look = e.target.value;
-        },
-      },
-      ...looks.map((n) => html("option", { value: n, ...(n === look ? { selected: "" } : {}) }, "Those of " + Nom(n))),
-    ),
-    tout = p.whole
-      ? html(
-          "button",
-          {
-            class: "fin",
-            onclick: () => {
-              cadre = null;
-              nl.value = W;
-              nh.value = H;
-              dessine();
-              juge();
-            },
-          },
-          html("span", {}, "All of it"),
-        )
-      : null;
-  const juge = () => {
-    const n = enId(champ.value),
-      bon = (v, m) => Number.isInteger(v) && v >= 40 && v <= Math.min(p.max, m),
-      m =
-        cadre && !(bon(cadre[2], W) && bon(cadre[3], H))
-          ? `Between 40 and ${p.max} hexes each way, inside the project.`
-          : n && l.some((q) => q.name === n)
-            ? "There is already a map with this name."
-            : "";
-    mot.textContent =
-      m ||
-      (cadre
-        ? `${cadre[2]} \u00d7 ${cadre[3]} hexes out of ${W} \u00d7 ${H}. Click the picture to choose the place.`
-        : `All of it, ${W} \u00d7 ${H} hexes. Click the picture to take only a part.`);
-    mot.classList.toggle("mal", !!m);
-    va3.disabled = !n || !!m;
-  };
-  const ouvre = async () => {
-    if (va3.disabled) return;
-    const n = enId(champ.value);
-    ouvreBoite(
-      false,
-      html("h2", {}, champ.value.trim()),
-      html("div", { class: "taille" }, icone("terrain", "vif")),
-      html("p", {}, "The project is being copied onto the parchment. It takes a few seconds."),
-    );
-    boite.oncancel = (e) => e.preventDefault();
-    try {
-      const r = await envoie("/api/nouvelle", { name: n, source: "project", path: chemin, look, frame: cadre });
-      ouvreBoite(
-        false,
-        html("h2", {}, champ.value.trim()),
-        html(
-          "p",
-          {},
-          [
-            ["towns", "town"],
-            ["roads", "road"],
-            ["rivers", "river"],
-            ["objects", "object"],
-            ["trees", "tree"],
-          ]
-            .map(([k, u]) => `${r[k].toLocaleString("en")} ${r[k] === 1 ? u : k}`)
-            .join(", ")
-            .replace(/, ([^,]*)$/, " and $1") + ".",
-        ),
-        ...(r.notes.length
-          ? [html("h3", {}, "Good to know"), html("ul", { class: "notes" }, ...r.notes.map((t) => html("li", {}, t)))]
-          : []),
-        barre(
-          html("button", { class: "fin", onclick: () => va(n) }, sceau("valide"), html("span", {}, "Go to the map")),
-        ),
-      );
-    } catch (e) {
-      ouvreBoite(
-        false,
-        html("h2", {}, "The project could not be opened"),
-        html("p", { class: "etroit" }, e.message),
-        barre(),
-      );
-    } finally {
-      boite.oncancel = null;
-    }
-  };
-  ouvreBoite(
-    false,
-    html("h2", {}, "Which part of it?"),
-    html(
-      "p",
-      {},
-      `${p.hex ? "Its hexes are here" : "No hexes: roads and towns are unknown"}${p.terry ? ", with the ground painted in Terry." : ". No Terry ground: the relief will be a first draft."}`,
-    ),
-    cv,
-    html("div", { class: "mesures" }, nl, "\u00d7", nh, "hexes", ...(tout ? [tout] : [])),
-    html("h3", {}, "Name"),
-    champ,
-    html("h3", {}, "Grounds and models"),
-    choix,
-    mot,
-    barre(va3),
-  );
-  dessine();
-  juge();
-}
-/** begin a map : its name, how big, what is there at first, and whose grounds and models it uses */
-let neuve = { nom: "", taille: "m", depart: "land", l: 160, h: 120, look: null, image: "", cime: 6, mer: 0 };
-const TAILLES = {
-  s: [100, 75, "Small", "a valley, an evening of work"],
-  m: [160, 120, "Medium", "a land and its neighbours"],
-  g: [300, 220, "Large", "a small country"],
-};
-async function nouvelle() {
-  const l = await fetch("/api/cartes")
-      .then((r) => r.json())
-      .catch(() => []),
-    looks = [...new Set([...l.filter((m) => m.kingdom !== true).map((m) => m.name), "example"])];
-  neuve.look = looks.includes(neuve.look) ? neuve.look : looks.includes(nom) ? nom : looks[0];
-  if (T.attente.length) return dit("One moment: the last gesture is being saved");
-  const id = () =>
-      neuve.nom
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 40),
-    pris = (n) => l.some((m) => m.name === n),
-    mot = html("p", { class: "mot", "aria-live": "polite" }),
-    champ = html("input", {
-      type: "text",
-      maxlength: 40,
-      value: neuve.nom,
-      placeholder: "Name of the map",
-      "aria-label": "Name of the map",
-      oninput: (e) => {
-        neuve.nom = e.target.value;
-        juge();
-      },
-    });
-  const nb = (k) =>
-      html("input", {
-        type: "number",
-        min: 40,
-        max: 400,
-        step: 1,
-        value: neuve[k],
-        "aria-label": k === "l" ? "Hexes wide" : "Hexes high",
-        oninput: (e) => {
-          neuve[k] = +e.target.value;
-          neuve.taille = Object.keys(TAILLES).find((q) => TAILLES[q][0] === neuve.l && TAILLES[q][1] === neuve.h) || "";
-          [...tailles.children].forEach((b, i) =>
-            b.setAttribute("aria-pressed", Object.keys(TAILLES)[i] === neuve.taille),
-          );
-          juge();
-        },
-      }),
-    nl = nb("l"),
-    nh = nb("h");
-  const tailles = html(
+/** how heavy a map of this size will be, on a ruler : what was measured and what is only reckoned are told apart */
+function toiseDe(w, h, factions, court) {
+  const J = jauge(w, h, factions),
+    ou = (n) => (100 * Math.min(1, Math.sqrt(n / (COTE * COTE)))).toFixed(1) + "%";
+  return html(
     "div",
-    { class: "trois", role: "group", "aria-label": "Size" },
-    ...Object.entries(TAILLES).map(([k, [w, h, n, d]]) =>
-      html(
-        "button",
-        {
-          class: "carteau",
-          "aria-pressed": neuve.taille === k,
-          onclick: (e) => {
-            Object.assign(neuve, { taille: k, l: w, h });
-            nl.value = w;
-            nh.value = h;
-            parmi(tailles, e.currentTarget);
-            juge();
-          },
-        },
-        html("i", { class: "plan", style: `width:${12 + w / 6}px;height:${10 + h / 6}px` }),
-        html("b", {}, n),
-        html("small", {}, d),
-      ),
-    ),
-  );
-  const departs = html(
-    "div",
-    { class: "trois", role: "group", "aria-label": "At first", style: "grid-template-columns:repeat(4,1fr)" },
-    ...[
-      ["land", "ground", "Land", "meadows to the edges"],
-      ["island", "beach", "Island", "a coast all round"],
-      ["sea", "sea", "Open sea", "raise the land yourself"],
-      ["heights", "raise", "Real relief", "from a height map"],
-    ].map(([k, i, n, d]) =>
-      html(
-        "button",
-        {
-          class: "carteau",
-          "aria-pressed": neuve.depart === k,
-          onclick: (e) => {
-            neuve.depart = k;
-            parmi(departs, e.currentTarget);
-            relief_.hidden = k !== "heights";
-            juge();
-          },
-        },
-        icone(i, "vif"),
-        html("b", {}, n),
-        html("small", {}, d),
-      ),
-    ),
-  );
-  const chiffre = (k, n, min, max) =>
-      html(
-        "label",
-        { class: "mesures" },
-        n,
-        html("input", {
-          type: "number",
-          min,
-          max,
-          step: 1,
-          value: neuve[k],
-          "aria-label": n,
-          oninput: (e) => {
-            neuve[k] = +e.target.value;
-            juge();
-          },
-        }),
-      ),
-    relief_ = html(
+    { class: "pesee n" + J.niveau },
+    html(
       "div",
-      { class: "hauteurs", ...(neuve.depart === "heights" ? {} : { hidden: "" }) },
-      html("input", {
-        type: "text",
-        value: neuve.image,
-        placeholder: "Where the picture is: C:\\\\\u2026\\\\heights.tif or .png",
-        "aria-label": "Picture of heights",
-        oninput: (e) => {
-          neuve.image = e.target.value;
-          juge();
-        },
-      }),
-      chiffre("cime", "Highest summit, 1 to 14", 1, 14),
-      chiffre("mer", "Under the sea, % of a drawn picture", 0, 90),
-    );
-  const look = html(
-      "select",
+      { class: "toise", role: "img", "aria-label": `${J.mot}: ${J.hexes.toLocaleString("en-US")} hexes` },
+      html("i", { class: "vert", style: "width:" + ou(CONSEIL) }),
+      html("i", { class: "ocre", style: `left:${ou(CONSEIL)};width:calc(${ou(CONNU)} - ${ou(CONSEIL)})` }),
+      html("i", { class: "rouge", style: "left:" + ou(CONNU) }),
+      html("b", { style: "left:" + ou(1440 * 970), "data-label": "Immortal Empires" }),
+      html("em", { style: "left:" + ou(w * h) }),
+    ),
+    html("p", { class: "verdict" }, html("strong", {}, J.mot + ". "), J.dit),
+    html(
+      "details",
       {
-        "aria-label": "Grounds and models",
-        onchange: (e) => {
-          neuve.look = e.target.value;
+        ...(court ? {} : { open: "" }),
+        ontoggle: (e) => {
+          if (court !== undefined) coutsVus = e.target.open;
         },
       },
-      ...looks.map((n) =>
-        html("option", { value: n, ...(n === neuve.look ? { selected: "" } : {}) }, "Those of " + Nom(n)),
+      html("summary", {}, "What this size costs"),
+      html(
+        "table",
+        {},
+        ...J.lignes.map(([n, v, s, d]) =>
+          html(
+            "tr",
+            {},
+            html("th", {}, n),
+            html("td", {}, v),
+            html("td", {}, html("small", { class: s }, s), " ", html("small", {}, d)),
+          ),
+        ),
       ),
     ),
-    va1 = html("button", { class: "fin", onclick: () => cree() }, sceau("valide"), html("span", {}, "Begin this map"));
-  const juge = () => {
-    const n = id(),
-      bon = (v) => Number.isInteger(v) && v >= 40 && v <= 400,
-      m =
-        !bon(neuve.l) || !bon(neuve.h)
-          ? "Between 40 and 400 hexes each way."
-          : n && pris(n)
-            ? "There is already a map with this name."
-            : neuve.depart === "heights" && !neuve.image.trim()
-              ? "Say where the picture of heights is."
-              : neuve.depart === "heights" &&
-                  !(neuve.cime >= 1 && neuve.cime <= 14 && neuve.mer >= 0 && neuve.mer <= 90)
-                ? "The summit is 1 to 14 high, the sea 0 to 90 %."
-                : "";
-    mot.textContent =
-      m ||
-      `${neuve.l} \u00d7 ${neuve.h} hexes. Over meadows, an army crosses it in about ${Math.max(1, Math.round(neuve.l / 21))} turns.`;
-    mot.classList.toggle("mal", !!m);
-    va1.disabled = !n || !!m;
-  };
-  const cree = async () => {
-    if (va1.disabled) return;
-    const n = id();
-    ouvreBoite(
-      false,
-      html("h2", {}, neuve.nom.trim()),
-      html("div", { class: "taille" }, icone("terrain", "vif")),
-      html("p", {}, "The parchment is being stretched. It takes a few seconds."),
-    );
-    boite.oncancel = (e) => e.preventDefault();
-    try {
-      const r = await fetch("/api/nouvelle", {
-        method: "POST",
-        headers: { "x-cartographe": "1" },
-        body: JSON.stringify({
-          name: n,
-          title: neuve.nom.trim(),
-          source: "new",
-          width: neuve.l,
-          height: neuve.h,
-          start: neuve.depart,
-          look: neuve.look,
-          ...(neuve.depart === "heights" ? { path: neuve.image, summit: neuve.cime, sea: neuve.mer } : {}),
-        }),
-      });
-      if (!r.ok) throw Error((await r.json()).error);
-      va(n);
-    } catch (e) {
-      ouvreBoite(
-        false,
-        html("h2", {}, "The map could not be made"),
-        html("p", { class: "etroit" }, e.message),
-        barre(),
-      );
-    } finally {
-      boite.oncancel = null;
-    }
-  };
-  champ.onkeydown = (e) => {
-    if (e.key === "Enter") cree();
-  };
+  );
+}
+let coutsVus = false;
+function pesee() {
+  const n = new Set(
+    K()
+      .regions.map((r) => r.owner)
+      .filter(Boolean),
+  ).size;
   ouvreBoite(
     false,
-    html("h2", {}, "New map"),
-    champ,
-    html("h3", {}, "Size"),
-    tailles,
-    html("div", { class: "mesures" }, nl, "\u00d7", nh, "hexes"),
-    html("h3", {}, "At first"),
-    departs,
-    relief_,
-    html("h3", {}, "Grounds and models"),
-    look,
-    mot,
-    barre(va1),
+    html("h2", {}, "Size of this map"),
+    html(
+      "p",
+      {},
+      `${K().W} \u00d7 ${K().H} hexes, ${(K().W * K().H).toLocaleString("en-US")} in all, ${K().villes.length} towns.`,
+    ),
+    toiseDe(K().W, K().H, n),
+    barre(),
   );
-  juge();
-  champ.focus();
 }
+const attends = (f) => () =>
+    T.attente.length
+      ? dit("One moment: the last gesture is being saved")
+      : f({
+          boite,
+          ouvre: ouvreBoite,
+          barre,
+          va,
+          courant: nom,
+          retour: (g) => {
+            venuDe = g;
+          },
+        }),
+  nouvelle = attends(pageNouvelle),
+  projet = attends(pageProjet);
 const boite = $("#boite"),
   ouvreBoite = (large, ...f) => {
+    campagneVue = null;
     boite.className = large ? "large" : "";
     boite.replaceChildren(...f);
     if (!boite.open) boite.showModal();
@@ -5360,13 +6618,120 @@ const boite = $("#boite"),
       "div",
       { class: "barre" },
       ...x,
+      venuDe
+        ? html("button", { class: "fin", onclick: rentre }, sceau("annule", "miel"), html("span", {}, "Back"))
+        : null,
       html("button", { class: "fin", onclick: () => boite.close() }, sceau("ferme", "miel"), html("span", {}, "Close")),
     );
+/** a page opened from another one goes back to it, by its button or by Escape */
+var venuDe = null;
+const rentre = () => {
+    const f = venuDe;
+    venuDe = null;
+    f?.();
+  },
+  depuis = (d, f) => () => {
+    venuDe = d;
+    f();
+  };
+boite.addEventListener("close", () => {
+  venuDe = null;
+  campagneVue = null;
+});
+boite.addEventListener("cancel", (e) => {
+  if (venuDe && !boite.oncancel) {
+    e.preventDefault();
+    rentre();
+  }
+});
 boite.onclick = (e) => {
   if (e.target === boite) boite.close();
 };
+/** the small picture of this map on the home page : what the camera shows, once the hand has rested */
+let carton = 0;
+const imageDeCarte = async () => {
+    clearTimeout(carton);
+    carton = 0;
+    const cv = R.image(V, camera(), 1120, 630, { propre: true, lumiere: "game", relief: +calque.relief });
+    change();
+    const q = await new Promise((f) => cv.toBlob(f, "image/jpeg", 0.85));
+    await fetch(`/api/carte/${nom}/card`, { method: "POST", headers: { "x-cartographe": "1" }, body: q }).catch(
+      () => {},
+    );
+  },
+  cartonPlusTard = (s = 20) => {
+    clearTimeout(carton);
+    carton = setTimeout(
+      () => (document.hidden ? cartonPlusTard(s) : (window.requestIdleCallback || setTimeout)(imageDeCarte)),
+      s * 1000,
+    );
+  };
+/** the map as it was : each point is dated, and coming back can itself be undone from here */
+async function retours() {
+  const e = await fetch(`/api/carte/${nom}/points`)
+    .then((r) => r.json())
+    .catch(() => null);
+  if (!e) return dit("The map table does not answer", true);
+  const mot = html("p", { class: "mot", "aria-live": "polite" }),
+    revient = async (p) => {
+      mot.textContent = "Going back\u2026";
+      mot.classList.remove("mal");
+      try {
+        await poste(nom, "return", { id: p.id });
+      } catch (x) {
+        mot.textContent = x.message;
+        mot.classList.add("mal");
+      }
+    };
+  ouvreBoite(
+    false,
+    html("h2", {}, "Return points"),
+    html("p", {}, "The map as it was. Going back keeps what you have now as a point of its own."),
+    e.points.length
+      ? html(
+          "div",
+          { class: "liste" },
+          ...e.points.map((p) =>
+            html(
+              "button",
+              { class: "ligne", onclick: attends(() => revient(p)) },
+              html(
+                "span",
+                {},
+                quand(p.at),
+                html(
+                  "small",
+                  {},
+                  `${p.gestures.toLocaleString("en-US")} ${p.gestures === 1 ? "gesture" : "gestures"}${p.kept ? ", before going back" : ""}`,
+                ),
+              ),
+            ),
+          ),
+        )
+      : html("p", { class: "etroit" }, "None yet. One is kept by itself while you draw."),
+    ...(e.folder
+      ? [
+          html(
+            "p",
+            { class: "note" },
+            html("span", {}, "This map is kept in"),
+            " ",
+            html("bdi", { "data-as-typed": "" }, e.folder),
+          ),
+        ]
+      : []),
+    mot,
+    barre(),
+  );
+}
+async function chezSoi() {
+  if (T.attente.length) return dit("One moment: the last gesture is being saved");
+  await Promise.race([imageDeCarte(), new Promise((f) => setTimeout(f, 2500))]);
+  location.href = "/home.html";
+}
 function photo() {
   const cv = R.image(V, camera(), 2560, 1440, {
+    propre: true,
     lumiere: calque.lumiere ? "game" : "neutral",
     jeu: +calque.jeu,
     relief: +calque.relief,
@@ -5380,7 +6745,13 @@ function photo() {
     });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 9000);
-    dit(a.download + ", 2560 \u00d7 1440, is on its way to your downloads");
+    dit(
+      a.download +
+        ", 2560 \u00d7 1440, is on its way to your downloads. " +
+        (K().regions.some((r) => r.secret)
+          ? "It shows all the camera sees, secret regions too"
+          : "No region of this map is marked secret"),
+    );
   });
 }
 async function rendu() {
@@ -5426,7 +6797,10 @@ function aide() {
     ["Turn what you place", "R, or Shift + wheel"],
     ["The opposite gesture", "Shift while painting"],
     ["Finish a line", "Double-click or Enter"],
-    ["Take back a point", "Backspace"],
+    ["Take back a point; go back to where you were", "Backspace"],
+    ["Take the object under the pointer", "O"],
+    ["Select several objects", "Shift + click"],
+    ["Copy, hold together", "Ctrl+D, Ctrl+G"],
     ["Undo, redo", "Ctrl+Z, Ctrl+Y"],
     ["Delete what is selected", "Del"],
     ["Open a map", "Ctrl+O"],
@@ -5435,7 +6809,7 @@ function aide() {
     ["Compare", "C"],
     ["Parchment map", "M"],
     ["Names", "N"],
-    ["Lords and armies", "G"],
+    ["Lords and armies", "Y"],
     ["Where armies can go", "J"],
     ["Contours", "K"],
     ["Trees", "L"],
@@ -5477,7 +6851,7 @@ function aide() {
             guide(true);
           },
         },
-        sceau("lys", "miel"),
+        sceau("valide", "miel"),
         html("span", {}, "First steps"),
       ),
     ),
@@ -5485,9 +6859,14 @@ function aide() {
 }
 $("#titre").onclick = cartes;
 async function cartes() {
-  const l = await fetch("/api/cartes")
+  let l = await fetch("/api/cartes")
     .then((r) => r.json())
     .catch(() => null);
+  venuDe = null;
+  if (l) {
+    if (l.some((m) => !m.sample))
+      l = l.filter((m) => !m.sample || m.name === nom); /* the example only fills an empty table */
+  }
   if (!l) return dit("The map table does not answer", true);
   ouvreBoite(
     false,
@@ -5500,27 +6879,58 @@ async function cartes() {
         html(
           "span",
           {},
-          m.title || Nom(m.name),
+          html("bdi", { "data-as-typed": "" }, m.title || Nom(m.name)),
           html("small", {}, `${m.hexes.join(" \u00d7 ")} hexes, ${m.towns.length} towns, ${m.gestures} gestures`),
         ),
         m.name === nom ? "Open" : "",
       ),
     ),
     barre(
-      html("button", { class: "fin", onclick: nouvelle }, sceau("lys"), html("span", {}, "New map\u2026")),
-      html("button", { class: "fin", onclick: projet }, sceau("lys", "miel"), html("span", {}, "Open a project\u2026")),
+      html(
+        "button",
+        { class: "fin", onclick: depuis(cartes, nouvelle) },
+        sceau("carte"),
+        html("span", {}, "New map\u2026"),
+      ),
+      html(
+        "button",
+        { class: "fin", onclick: depuis(cartes, pesee) },
+        sceau("carte", "miel"),
+        html("span", {}, "Size of this map"),
+      ),
+      html(
+        "button",
+        { class: "fin", onclick: depuis(cartes, projet) },
+        sceau("valide", "miel"),
+        html("span", {}, "Open a project\u2026"),
+      ),
     ),
   );
 }
 
 // ================================================================ what the server tells us
 T.quand = {
-  touche: (t) => dit("Careful: this changed " + t + ". Ctrl+Z takes it back", false, 6000),
+  modeles: (l) => {
+    R.grandit(b);
+    V.sale.inst = V.sale.arb = true;
+    ETAL.arrive(l);
+    change();
+  },
+  touche: (t) =>
+    dit(
+      (partiRase && K().passe.at(-1)?.op.op === "bulldoze" ? partiRase + ". " : "") +
+        "Careful: this changed " +
+        t +
+        ". Ctrl+Z takes it back",
+      false,
+      6000,
+    ),
   regle: () => {
     onglets();
     if (onglet !== "marches") page();
   },
   change: (q, op) => {
+    if (["op", "undo", "redo", "without"].includes(q)) cartonPlusTard();
     if (q === "fait") {
       $("#dit.mal")?.classList.remove("on");
       dore();
@@ -5535,6 +6945,10 @@ T.quand = {
     if (q === "without" && op && op.by !== "you") marques = [];
     if (["op", "undo", "redo", "retire", "without", "replace"].includes(q) || q === "fait") {
       if (choisi && !K().inst.has(choisi)) choisit(null);
+      else if (choisi) {
+        for (const id of [...R.choisi]) if (!K().inst.has(id)) R.choisi.delete(id);
+        POI.montre(tenables());
+      }
       etiq(true);
       petite();
       verifie();
@@ -5544,6 +6958,7 @@ T.quand = {
     etatCires();
     if (onglet === "chronique") page();
     trace = mesure ? trace : null;
+    campagneVue?.refais();
     change();
   },
   image: (m) =>
@@ -5555,7 +6970,7 @@ T.quand = {
   etat: (ok) => {
     if (enLigne && !ok)
       dit(
-        "The Cartographer's server is closed. Start it again with lancer.cmd: what you draw meanwhile is kept here.",
+        "The Cartographer's server is closed. Open The Cartographer again: what you draw meanwhile is kept here.",
         true,
       );
     enLigne = ok;
@@ -5569,7 +6984,10 @@ T.quand = {
   erreur: (m) => dit(m, true),
   reload: () => {
     try {
-      sessionStorage.setItem("cartographer-eye", JSON.stringify({ nom, but, outil: outil.id, onglet, modele: amene }));
+      sessionStorage.setItem(
+        "cartographer-eye",
+        JSON.stringify({ nom, but, outil: outil.id, onglet, modele: val.place?.model || null }),
+      );
     } catch {}
     T.note();
     location.reload();
@@ -5751,7 +7169,7 @@ function image1(n) {
               : brut,
         ),
         w = outil.id === "road" ? RANGS_ROUTE[val.road.kind].width : val[outil.id].width;
-      if (outil.id === "road" && P.length > 1) {
+      if (outil.id === "road" && val.road.kind !== "foot" && P.length > 1) {
         const D = devient(K(), P);
         trajetR = D;
         allume(li, D, Math.max(w * 0.8, cam.l * 0.008));
@@ -5773,10 +7191,16 @@ function image1(n) {
       }
       besoin = true;
     }
+    if (outil.id === "coast") rivages(li);
     if (Zc.length && calque.gardes && cam.l < 90 && ["trait", "ligne", "point"].includes(outil.type)) {
       let n = 0;
       for (const q of Zc) {
-        if (Math.hypot(q.x - cam.x, q.z - cam.z) > cam.l * 1.3 + q.r || q.kind === "siege") continue;
+        if (
+          Math.hypot(q.x - cam.x, q.z - cam.z) > cam.l * 1.3 + q.r ||
+          q.kind === "siege" ||
+          (outil.id === "coast" && !q.refuse)
+        )
+          continue;
         if (n++ > 80) break;
         li.push({
           P: q.P,
@@ -5827,43 +7251,62 @@ function image1(n) {
             c: [0.6, 0.1, 0.07, 1],
           });
         }
-    const o = {
-      lumiere: calque.lumiere ? "game" : "neutral",
-      jeu: calque.jeu ? 1 : 0,
-      relief: calque.relief ? 1 : 0,
-      pente: calque.pente ? 1 : 0,
-      regions: K().regions.length && (calque.regions || outil.id === "claim") ? 1 : 0,
-      region: outil.id === "claim" ? paysC : 0,
-      sansArbres: !calque.arbres,
-      vite: !!actif,
-      brume: borne(1 - (cam.l - 60) / 60, 0, 1) * (1 - lisse(borne((cam.t - 0.8) / 0.3, 0, 1))),
-      lignes: li,
-      pinceau:
-        sol0 &&
-        !["pan", "tourne"].includes(geste?.t) &&
-        (tr
-          ? {
-              x: sol0[0],
-              z: sol0[1],
-              r: val[outil.id].radius,
-              actif: geste?.t === "trait",
-              c: teinte(),
-              p2:
-                outil.id === "sculpt"
-                  ? [
-                      0.85 * val.sculpt.edge,
-                      geste?.op?.level ?? K().haut(...sol0),
-                      1,
-                      (geste?.op?.mode || val.sculpt.mode) === "level" ? 1 : 0,
-                    ]
-                  : [0.7, 0, 0, 0],
-            }
-          : outil.type === "point"
-            ? fantome(altT)
-              ? { x: fant.p[0], z: fant.p[2], r: fant.r, c: fant.c, p2: [0.9, 0, 0, 0] }
-              : { x: sol0[0], z: sol0[1], r: outil.id === "town" ? 1.79 : 0.5, c: [1, 0.8, 0.35] }
-            : null),
-    };
+    const rase = designe(),
+      o = {
+        rase,
+        lumiere: calque.lumiere ? "game" : "neutral",
+        jeu: calque.jeu ? 1 : 0,
+        relief: calque.relief ? 1 : 0,
+        pente: calque.pente ? 1 : 0,
+        regions: K().regions.length && (calque.regions || outil.id === "claim") ? 1 : 0,
+        region: outil.id === "claim" ? paysC : 0,
+        sansArbres: !calque.arbres,
+        vite: !!actif,
+        brume: borne(1 - (cam.l - 60) / 60, 0, 1) * (1 - lisse(borne((cam.t - 0.8) / 0.3, 0, 1))),
+        lignes: li,
+        pinceau:
+          sol0 &&
+          !["pan", "tourne"].includes(geste?.t) &&
+          (tr
+            ? {
+                x: sol0[0],
+                z: sol0[1],
+                r: val[outil.id].radius,
+                actif: geste?.t === "trait",
+                c: teinte(),
+                p2:
+                  outil.id === "sculpt"
+                    ? [
+                        0.85 * val.sculpt.edge,
+                        geste?.op?.level ?? K().haut(...sol0),
+                        1,
+                        (geste?.op?.mode || val.sculpt.mode) === "level" ? 1 : 0,
+                      ]
+                    : [0.7, 0, 0, 0],
+              }
+            : outil.type === "point"
+              ? fantome(altT)
+                ? { x: fant.p[0], z: fant.p[2], r: fant.r, c: fant.c, p2: [0.9, 0, 0, 0] }
+                : { x: sol0[0], z: sol0[1], r: outil.id === "town" ? 1.79 : 0.5, c: [1, 0.8, 0.35] }
+              : outil.type === "ligne" && !pts.length && !geste && outil.id !== "region"
+                ? {
+                    x: sol0[0],
+                    z: sol0[1],
+                    r: Math.max(
+                      0.3,
+                      (outil.id === "road" ? RANGS_ROUTE[val.road.kind].width : val[outil.id]?.width || 1) / 2,
+                    ),
+                    c: outil.id === "river" ? [0.35, 0.72, 1] : [1, 0.8, 0.35],
+                  }
+                : null),
+      };
+    if (o.pinceau && !geste) {
+      const q = o.pinceau,
+        P = [];
+      for (let i = 0; i <= 56; i++)
+        P.push([q.x + q.r * Math.cos((i * Math.PI) / 28), q.z + q.r * Math.sin((i * Math.PI) / 28)]);
+      li.push({ P, large: cam.l * 0.0035, c: [...q.c.map((v) => Math.min(1, v)), 0.42] });
+    } // the ring is seen through what hides it : a rock, a wood, a peak
     if (outil.type === "point" && sol0 && fant && !geste) o.apercu = fant;
     if (R.pousse > n) besoin = true;
     if (compare && avantV) {
@@ -5872,6 +7315,7 @@ function image1(n) {
       R.dessine(V, c, L, H, null, { ...o, ciseaux: [x, 0, L - x, H] });
     } else R.dessine(V, c, L, H, null, o);
     etiq();
+    POI.suis();
     suitHud(n);
     suitMarches(n);
     if (mv) {
@@ -5887,10 +7331,12 @@ function pied() {
       const p = pose(d, h);
       return Math.abs(but.l / p.l - 1) < 0.04 && Math.abs(but.t - p.t) < 0.04;
     }),
-    v4 = vi < 0 && Math.abs(but.t - 1.12) < 0.02 && Math.abs(but.l / (K().LZ * 0.86) - 1) < 0.02 ? 3 : vi;
+    v4 = vi < 0 && Math.abs(but.t - 1.12) < 0.02 && Math.abs(but.l / vueTout().l - 1) < 0.02 ? 3 : vi;
   if (v4 !== vueT) {
     vueT = v4;
-    [...$("#vues").children].forEach((e, i) => e.setAttribute("aria-pressed", i === v4));
+    [...$("#vues").querySelectorAll("button:not(#revient)")].forEach((e, i) =>
+      e.setAttribute("aria-pressed", i === v4),
+    );
   }
   let t = "";
   if (sol0) {
@@ -5906,16 +7352,18 @@ function pied() {
   const a = pts.length
     ? "Double-click or Enter to finish, Backspace takes back a point, Esc cancels"
     : outil.type === "trait"
-      ? `${clef("BracketLeft", "[")} ${clef("BracketRight", "]")} or Shift + wheel: size \u00b7 Ctrl + wheel: ${outil.id === "forest" ? "density" : outil.id === "sculpt" ? "strength" : outil.id === "water" ? "depth" : "zoom"} \u00b7 Space + drag: travel`
-      : outil.type === "point"
-        ? "R or Shift + wheel turns it \u00b7 a town holds to the road, Alt lets it go"
-        : outil.id === "road" && outil.type === "ligne"
-          ? "Click a town, a road or bare ground, then on to the next \u00b7 it holds to what is there, Alt keeps it free"
-          : outil.id === "river" && outil.type === "ligne"
-            ? "Click where it starts, then along its way \u00b7 it holds to a river, a lake or the sea, Alt keeps it free"
-            : outil.type === "ligne"
-              ? "Click where it starts, then along its way"
-              : "";
+      ? `${clef("BracketLeft", "[")} ${clef("BracketRight", "]")} or Shift + wheel: size${reglable(FORCE) ? ` \u00b7 Ctrl + wheel: ${reglable(FORCE).n.toLowerCase()}` : ""} \u00b7 Space + drag: travel`
+      : outil.id === "place"
+        ? "R or Shift + wheel turns it \u00b7 O takes one that stands on the map \u00b7 1 to move those already placed"
+        : outil.type === "point"
+          ? "R or Shift + wheel turns it \u00b7 a town holds to the road, Alt lets it go"
+          : outil.id === "road" && outil.type === "ligne"
+            ? "Click a town, a road or bare ground, then on to the next \u00b7 it holds to what is there, Alt keeps it free"
+            : outil.id === "river" && outil.type === "ligne"
+              ? "Click where it starts, then along its way \u00b7 it holds to a river, a lake or the sea, Alt keeps it free"
+              : outil.type === "ligne"
+                ? "Click where it starts, then along its way"
+                : "";
   if ($("#astuce").textContent !== a) $("#astuce").textContent = a;
 }
 
@@ -5968,7 +7416,13 @@ requestAnimationFrame((t) => {
     document.documentElement.dataset.pret = "1";
   }, 250);
 });
+tape((n) => {
+  const c = K();
+  return !!c && [c.villes, c.lieux, c.armees].some((L) => L?.some((v) => v.nom === n || v.en === n));
+});
+parle(langueVoulue()).then(montreLangue);
 window.CARTOGRAPHE = {
+  parle,
   R,
   T,
   get V() {
