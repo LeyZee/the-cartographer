@@ -378,6 +378,25 @@ export const ICONES = {
     t("M0 45C10 38 18 43 27 40s13 2 21 0V48H0z", HERBE) +
     l("M0 40L14 27 25 7l11 16 12 10") +
     `<path class="m-eclair" d="M39 2l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="${O}" stroke-width="1.400"/>`,
+  tint:
+    FOND(HERBE) +
+    g(
+      "m-peint",
+      t("M6 30c0-8 9-14 19-13s18 6 17 14-9 12-19 12S6 38 6 30z", HERBE2, 'stroke-width="1.200"') +
+        t("M13 30c0-4 5-7 11-6s11 3 10 7-5 6-11 6-10-3-10-7z", ARBRE2, 'stroke="none" opacity=".7"'),
+    ) +
+    t("M37 3l5 5-9 9-5-5z", BOIS) +
+    t("M26 10l9 9-3 3-9-9z", O) +
+    t("M22 14l9 9c-3 5-9 7-15 6 4-4 2-10 6-15z", NEIGE),
+  clair:
+    FOND(HERBE2) +
+    g("m-peint", t("M5 31c0-9 9-15 19-14s19 6 18 15-9 12-19 12S5 40 5 31z", "#d9d391", 'stroke-width="1.200"')) +
+    `<circle cx="24" cy="15" r="6" fill="${O}"/>` +
+    l("M24 3v3M24 24v3M12 15h3M33 15h3M15.500 6.500l2 2M32.500 6.500l-2 2M15.500 23.500l2-2M32.500 23.500l-2-2", 1.8),
+  sombre:
+    FOND(HERBE) +
+    g("m-peint", t("M5 31c0-9 9-15 19-14s19 6 18 15-9 12-19 12S5 40 5 31z", ARBRE2, 'stroke-width="1.200"')) +
+    t("M28 5a10 10 0 102 17A8.500 8.500 0 0128 5z", NEIGE),
   fondu:
     FOND(ROC) +
     t("M0 0H20C15 5 25 9 20 14s6 8 1 13 6 8 0 13 3 5 1 8H0z", HERBE) +
@@ -856,6 +875,7 @@ export function icone(k, cls = "") {
 // ================================================================ the common signs : what every editor has is drawn the way every editor draws it, in one thin line
 const TRAITS = {
   sortir: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7",
+  bed: "M8 4.500h8v7H8zM12 14.500v3M10.300 16l1.700-1.800 1.700 1.800M3 20.500c3-.200 4-2.500 6-2.500h6c2 0 3 2.300 6 2.500",
   revient:
     "M8.500 9.500C10 7.500 12 6.500 14.300 6.500c3.200 0 5.700 2 7.200 5-1.500 3-4 5-7.200 5-2.300 0-4.300-1-5.800-3M14.300 9.300a2.200 2.200 0 110 4.400 2.200 2.200 0 010-4.400zM6.500 8L2.500 11.500l4 3.500M2.500 11.500h5",
   heart:

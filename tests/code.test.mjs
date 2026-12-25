@@ -58,7 +58,9 @@ try {
         m = [...Object.values(GUIDE), ...Object.values(REMEDES)]
           .join(" ")
           .match(/\b[a-z]+_[a-z_]+\b/g)
-          .filter((q) => !T.has(q) && !["dry_run", "find_the_way", "place_name"].includes(q));
+          .filter(
+            (q) => !T.has(q) && !["dry_run", "find_the_way", "place_name"].includes(q) && !Object.hasOwn(REMEDES, q),
+          );
       m.length && console.log("      ", m.join(" "));
       return !m.length;
     })(),

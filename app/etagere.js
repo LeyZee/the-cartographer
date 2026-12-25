@@ -120,6 +120,7 @@ export function etagere(o) {
           n ? `${n} on this one` : "",
           feux(m) ? "comes lit" : f.light ? "glows at night" : "",
           f.moves ? "moves" : "",
+          f.still ? "made to move in the game, stands still here" : "",
         ]
           .filter(Boolean)
           .join(", ") +

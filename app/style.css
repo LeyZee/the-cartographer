@@ -1971,6 +1971,48 @@ dialog h2 {
 .champ:hover .quoi svg {
   filter: drop-shadow(0 0 4px #e9bd4f);
 }
+.champ output.tapable {
+  cursor: text;
+  border-bottom: 1px dotted transparent;
+}
+.champ:hover output.tapable,
+.champ output.tapable:focus-visible {
+  border-bottom-color: var(--encre2);
+}
+.champ output input {
+  width: 4.2em;
+  font: inherit;
+  color: var(--encre);
+  text-align: right;
+  background: #fff8;
+  border: 1px solid var(--encre2);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+.position {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 2px 0 8px;
+}
+.position label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  color: var(--encre2);
+}
+.position input {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--encre);
+  background: #fff6;
+  border: 1px solid #6b4a2266;
+  border-radius: 3px;
+  padding: 2px 5px;
+  font-variant-numeric: tabular-nums;
+}
 .champ output {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -2939,6 +2981,37 @@ span.choix button:focus-visible,
   height: auto;
   display: inline;
 }
+.versjeu .jouer {
+  padding: 0 0 14px;
+}
+.versjeu .jouer .rang {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.versjeu .jouer button {
+  width: auto;
+  display: inline-flex;
+  margin: 0;
+}
+.versjeu .jouer .gros {
+  font-size: 21px;
+  padding: 10px 20px 10px 12px;
+}
+.versjeu .jouer kbd {
+  margin-left: 10px;
+}
+.versjeu .jouer p {
+  margin-top: 9px;
+}
+.versjeu .jouer:empty {
+  display: none;
+}
+.jouer + .ligneJeu {
+  border-top: 1px solid rgba(52, 33, 20, 0.2) !important;
+  padding-top: 13px !important;
+}
 .ligneJeu {
   display: grid;
   grid-template-columns: 42px 1fr;
@@ -3527,6 +3600,86 @@ dialog .ligne:hover img {
   }
   #reglages {
     padding-bottom: 4px;
+  }
+}
+
+@media (max-height: 760px) {
+  #outils {
+    --t: clamp(24px, calc((100vh - 210px) / 20), 52px);
+  }
+  .famille {
+    margin: 5px 0 3px;
+    width: 22px;
+    height: 0;
+    overflow: hidden;
+    border-top: 1px solid var(--trait);
+  }
+  .famille:first-child {
+    display: none;
+  }
+}
+@media (max-height: 820px) {
+  #boite.neuf {
+    padding: 14px 26px 12px;
+    margin-top: auto;
+  }
+  #boite.neuf .barre {
+    bottom: -12px;
+    margin: 4px -26px -12px;
+    padding: 12px 26px 12px;
+  }
+  .depart0 h2 {
+    margin: 0 0 6px;
+  }
+  #boite.neuf h3 {
+    margin: 8px 0 4px;
+  }
+  .depart0 {
+    grid-template-columns: minmax(0, 1fr) min(560px, 50vh);
+  }
+  .depart0 .faits {
+    margin-top: 6px;
+    font-size: 15px;
+  }
+  .depart0 .faits :is(dt, dd) {
+    padding: 2px 0;
+  }
+  #boite.neuf .carteau {
+    grid-template-rows: 32px auto;
+    padding: 4px 6px 5px;
+  }
+  #boite.neuf .carteau .v {
+    width: 30px;
+    height: 30px;
+  }
+  #boite.neuf .carteau small {
+    display: none;
+  }
+  .commence {
+    margin-top: 8px;
+  }
+  .commence .carton {
+    zoom: 0.68;
+  }
+}
+@media (max-width: 1500px) {
+  #titre {
+    flex: 0 1 auto !important;
+    min-width: 90px;
+  }
+  #titre > span,
+  #titre i {
+    min-width: 0;
+  }
+  #nomcarte {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #etat {
+    flex: none;
+  }
+  #tete {
+    gap: 9px;
   }
 }
 
@@ -5392,4 +5545,28 @@ body.seuil.part {
   .etats {
     grid-template-columns: 1fr;
   }
+}
+/* linked copies : a framed word in the sheet of the selection */
+.jumeaux {
+  border: 1px solid var(--or);
+  outline: 1px solid rgba(52, 33, 20, 0.18);
+  outline-offset: -4px;
+  background: rgba(255, 250, 232, 0.45);
+  padding: 12px 14px 13px;
+  margin: 14px 0 12px;
+}
+.jumeaux h3 {
+  margin: 0 0 4px;
+}
+.jumeaux p {
+  margin: 0 0 8px;
+}
+.jumeaux .rang {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.jumeaux .fin[aria-pressed="true"] {
+  background: var(--rouge);
+  color: #fff3d6;
 }

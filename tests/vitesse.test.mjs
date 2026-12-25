@@ -102,6 +102,7 @@ try {
         ["smooth", "sculpt", { mode: "smooth", radius: 6 }],
         ["trees", "forest", { mode: "plant", radius: 4 }],
         ["ground", "ground", { radius: 4 }],
+        ["tint", "tint", { mode: "land", radius: 8 }],
         ["bulldozer", "bulldoze", { radius: 5 }],
       ]) {
         await ev(
@@ -162,7 +163,7 @@ try {
       };
       for (const [k, v] of Object.entries(b))
         if (k.startsWith("travel")) juge(k, v.p95, BUT.travel);
-        else if (["raise", "smooth", "trees", "ground", "bulldozer"].includes(k)) juge(k, v.p95, BUT.paint);
+        else if (["raise", "smooth", "trees", "ground", "tint", "bulldozer"].includes(k)) juge(k, v.p95, BUT.paint);
         else if (k.endsWith("release")) juge(k, v, BUT.release);
         else if (k.endsWith("after")) juge(k, v, BUT.block);
       if (N.erreurs.length) {

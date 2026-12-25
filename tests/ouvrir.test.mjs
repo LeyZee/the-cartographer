@@ -278,6 +278,32 @@ for (const [n, b] of [
   ok("refused: " + n, /hexes/.test(e) && !/offset|undefined/.test(e), e);
 }
 {
+  const g = hex(0x14),
+    dw = 1440,
+    dh = 970,
+    tete = g.length - 4 - W * H * 16,
+    big = Buffer.concat([
+      g.subarray(0, tete - 8),
+      i32(dw),
+      i32(dh),
+      Buffer.alloc(dw * dh * 16, cases.subarray(0, 16)),
+      i32(0),
+    ]),
+    Q = await mkdtemp(join(tmpdir(), "cartographe-projet-"));
+  await writeFile(join(Q, "map.hex"), big);
+  const o = spawnSync(process.execPath, [join(ICI, "ouvrir.mjs"), "--see", Q], { encoding: "utf8" });
+  let v = {};
+  try {
+    v = JSON.parse(o.stdout);
+  } catch {}
+  ok(
+    "a project as large as Immortal Empires is offered whole",
+    v.whole && v.hexes?.join() === "1440,970",
+    (o.stderr || o.stdout).slice(0, 200),
+  );
+  await rm(Q, { recursive: true, force: true });
+}
+{
   const M = pose([0, 90, 0], [1, 2, 1]);
   ok(
     "a quarter turn",

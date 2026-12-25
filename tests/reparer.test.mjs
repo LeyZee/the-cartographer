@@ -70,7 +70,8 @@ try {
     );
   ok("the button is there and says how many", r && r.t === `Fix all ${avant}`, JSON.stringify(r));
   ok("it looks like a button", r && parseFloat(r.bord) > 0 && r.h >= 22 && r.meme);
-  if (process.argv[2]) await photo(process.argv[2]);
+  const PH = process.argv[2] && process.argv[2] !== "-" ? process.argv[2] : null;
+  if (PH) await photo(PH + "/repair-1.png");
   const passe = () => ev(`CARTOGRAPHE.T.carte.passe.length`),
     p = await passe();
   await clic(r.x, r.y);
@@ -80,7 +81,7 @@ try {
   ok("one gesture for the whole pile", (await passe()) === p + 1, `${p} then ${await passe()}`);
   const apres = await durs();
   ok("the borders are mended", apres <= d0, `${avant} then ${apres}`);
-  if (process.argv[3]) await photo(process.argv[3]);
+  if (PH) await photo(PH + "/repair-2.png");
   await touche("z", "KeyZ", 2);
   for (let i = 0; i < 40 && (await passe()) !== p; i++) await attend(150);
   await attend(700);

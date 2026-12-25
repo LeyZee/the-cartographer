@@ -1,6 +1,7 @@
 // noyau.js - the map itself and everything one can do to it. The same file runs in the window and in the server: same gestures, same result.
 // Local units: x to the east, z to the north, y up, in game units (u). Raster row 0 is the northern edge.
 import { avecVie, vie } from "./vie.js";
+import { lie, suivent, tampon } from "./jumeaux.js";
 import { jouable } from "./jouable.js";
 import { alertesDetours } from "./detours.js";
 import { BOIS, semisDuBois } from "./bois.js";
@@ -9,12 +10,13 @@ import { CLIMATS, PRIX, TERRE, climatsDe } from "./climats.js";
 import { alertesRaccords } from "./raccords.js";
 import { effaceSentiers, sentier, surSentier } from "./sentiers.js";
 import { adoucit, limites, naturel, peint } from "./sols.js";
+import { teint } from "./teinte.js";
 import { pose as poseFiche } from "./fiches.js";
 import { pose as poseCampagne } from "./campagne.js";
 import { RANGS_ROUTE, alertesRoutes, cases, redresse, trace } from "./voies.js";
 import { alertesRegions, autour, caseP, lieuP, nomme, partage, reclame, tient } from "./regions.js";
 import { alertesMers, partageMers } from "./mers.js";
-import { alertesCotes, choisitCotes, peintCote } from "./cotes.js";
+import { alertesCotes, choisitCotes, ouvreQuai, peintCote } from "./cotes.js";
 import { LOIN, disque19, malPose, modeleDePort, quaiProche } from "./ports.js";
 import { arrive, lies, noue, raccorde, routesSuivent, suit } from "./attaches.js";
 import { conclut, prise, releve, repond } from "./adapte.js";
@@ -743,6 +745,7 @@ export class Carte {
     this.ouvre(op);
     try {
       GESTES[op.op](this, op);
+      suivent(this, op, { assied });
     } catch (e) {
       this.rec.lits = null;
       this.ferme();
@@ -981,6 +984,26 @@ const blanc = (c) =>
       .map(([, v]) => v),
   ));
 /** fields in parcels that share one lie of the land, boulders in heaps, flowers in drifts. What a dab has already covered is not covered twice */
+/** a parcel w by d under a model of crop at scale s : as many rows side by side as it takes, each a little longer or shorter than its neighbour. The game's rows are .3 to .4 of their model (measured on Immortal Empires), never stretched over a whole parcel : seen in the game on 25.12.2026, they stood taller than the houses */
+const rangs = (q, w, d, s, g) => {
+  const X = q.hi[0] - q.lo[0],
+    Y = q.hi[2] - q.lo[2],
+    nx = borne(Math.round(w / (X * s)), 1, 6),
+    nz = borne(Math.round(d / (Y * s)), 1, 6),
+    o = [];
+  for (let a = 0; a < nx; a++)
+    for (let b = 0; b < nz; b++) {
+      const sx = (w / nx / X) * 0.92,
+        sz = (d / nz / Y) * (0.8 + 0.24 * g()),
+        sy = s * (0.88 + 0.24 * g());
+      o.push({
+        x: ((a + 0.5) * w) / nx - w / 2 - ((q.lo[0] + q.hi[0]) / 2) * sx,
+        z: ((b + 0.5) * d) / nz - d / 2 - ((q.lo[2] + q.hi[2]) / 2) * sz + (g() - 0.5) * 0.05,
+        size: [sx, sy, sz].map(net3),
+      });
+    }
+  return o;
+};
 const CULTURES = [
     ["farm_wheat", 0.24],
     ["farm_wheat", 0.24],
@@ -1043,8 +1066,22 @@ function pare(c, op, x, z) {
       a,
       o: k,
       vus: new Set(),
-      cult: CULTURES.map(([q, h]) => [modelesDe(c, new RegExp(q)), h]),
-      roc: modelesDe(c, /rocks\/|gen_rock|stone_0/),
+      cult: CULTURES.map(([q, h]) => {
+        const r = new RegExp(q),
+          jeu = op.rows
+            ? Object.keys(c.sc.modeles)
+                .filter((m) => c.sc.modeles[m].sorte === "objet" && !Object.hasOwn(CROQUIS, m) && r.test(m))
+                .sort()
+            : [];
+        return [jeu.length ? jeu : modelesDe(c, r), h, jeu.length > 0];
+      }),
+      roc: ((l) => (l.length ? l : modelesDe(c, /rocks\/|gen_rock|stone_0/)))(
+        op.rows
+          ? Object.values(CROQUIS)
+              .map((q) => q[0])
+              .filter((m) => /gen_rocks\//.test(m) && c.sc.modeles[m])
+          : [],
+      ),
       fl: HERBES(c).filter((q) => /^shrubs_0/.test(c.essences[q])),
       occ: [...c.inst.values()]
         .filter((i) => !i.fixe && i.s !== "ville")
@@ -1087,7 +1124,7 @@ function pare(c, op, x, z) {
         const X = m.o[0] + i * pa * ca - j * pb * sa,
           Z = m.o[1] + i * pa * sa + j * pb * ca,
           k = i + "," + j;
-        if (m.vus.has(k) || Math.hypot(X - x, Z - z) > r) continue;
+        if (m.vus.has(k) || Math.hypot(X - x, Z - z) > (op.rows ? bord(X, Z) : r)) continue;
         const P = Math.floor(j / H),
           dec = Math.floor(3 * hasard("r" + P)()),
           Q = Math.floor((i + dec) / L),
@@ -1112,18 +1149,22 @@ function pare(c, op, x, z) {
         }
         c.coupe((a, b) => (a - X) ** 2 + (b - Z) ** 2 < 0.3);
         faits.push([X, Z]);
-        const [ms, h] = m.cult[(sorte * m.cult.length) | 0];
+        const [ms, h, vrai] = m.cult[(sorte * m.cult.length) | 0];
         if (!ms.length) continue;
         const n = ms[(t() * ms.length) | 0],
           q = c.sc.modeles[n];
-        c.pose(
-          n,
-          X,
-          Z,
-          -m.a * 57.2958,
-          [(pa * 1.03) / (q.hi[0] - q.lo[0]), h / (q.hi[1] - q.lo[1]), (pb * 1.06) / (q.hi[2] - q.lo[2])],
-          "objet",
-        );
+        if (vrai)
+          for (const a of rangs(q, pa * 1.03, pb * 1.06, h / (q.hi[1] - q.lo[1]), g))
+            c.pose(n, X + a.x * ca - a.z * sa, Z + a.x * sa + a.z * ca, -m.a * 57.2958, a.size, "objet");
+        else
+          c.pose(
+            n,
+            X,
+            Z,
+            -m.a * 57.2958,
+            [(pa * 1.03) / (q.hi[0] - q.lo[0]), h / (q.hi[1] - q.lo[1]), (pb * 1.06) / (q.hi[2] - q.lo[2])],
+            "objet",
+          );
         m.occ.push([X, Z, 0.1]);
       }
     for (const [X, Z] of faits) {
@@ -1623,6 +1664,67 @@ export const lacEn = (c, x, z) => {
 };
 /** the water of a lake, row by row : [row, first cell, last cell] */
 export const bandes = (c, l) => l.s.bandes();
+/** the sheet of water one sees : the cells of the lake, then the low ground beside them, as far as it lies under the water, eight cells at most. Cut at its own cells, it showed their stairs along every beach (seen in the game on 25.12.2026) ; so far, the ground itself draws the line of the shore */
+export const RIVAGE = 8;
+export function nappe(c, l) {
+  const L = l.s.bandes(),
+    T = c.C.T,
+    w = T.w,
+    h = T.h,
+    kx = c.LX / w,
+    kz = c.LZ / h,
+    R = new Map();
+  for (const [j, a, z] of L) (R.get(j) || R.set(j, []).get(j)).push([a, z]);
+  const vu = new Set(),
+    eau = new Set([c.cl.riviere, c.cl.riviere_infranchissable, c.cl.fleuve_navigable]),
+    f = [],
+    met = (x, y, o) => {
+      if (x < 0 || y < 0 || x >= w || y >= h) return;
+      const k = y * w + x;
+      if (vu.has(k) || l.s.has(k)) return;
+      vu.add(k);
+      if (eau.has(T.a[k]) || c.haut((x + 0.5) * kx, c.LZ - (y + 0.5) * kz) >= l.y + 0.01) return;
+      o.push(k);
+    };
+  // the cells just outside : the two ends of each row, and what the rows above and below do not cover
+  for (const [j, a, z] of L) {
+    met(a - 1, j, f);
+    met(z + 1, j, f);
+    for (const y of [j - 1, j + 1]) {
+      let x = a;
+      for (const [p, q] of R.get(y) || []) {
+        if (q < x) continue;
+        if (p > z) break;
+        for (; x < p; x++) met(x, y, f);
+        x = Math.max(x, q + 1);
+      }
+      for (; x <= z; x++) met(x, y, f);
+    }
+  }
+  const o = [...f];
+  for (let n = 1, g = f; n < RIVAGE && g.length; n++) {
+    const s = [];
+    for (const k of g) {
+      const x = k % w,
+        y = (k / w) | 0;
+      met(x - 1, y, s);
+      met(x + 1, y, s);
+      met(x, y - 1, s);
+      met(x, y + 1, s);
+    }
+    o.push(...s);
+    g = s;
+  }
+  o.sort((a, b) => a - b);
+  for (let i = 0; i < o.length;) {
+    const d = o[i];
+    let e = d;
+    i++;
+    while (i < o.length && o[i] === e + 1 && o[i] % w) e = o[i++];
+    L.push([(d / w) | 0, d % w, e % w]);
+  }
+  return L;
+}
 /** the hollow around a point, filled up to y : its cells, or null when the water would run out */
 export function bassin(c, x, z, y, max = 60000) {
   const T = c.C.T,
@@ -2167,10 +2269,11 @@ const TOUCHES = {
       la = op.level == null ? lacEn(c, x, z) : null;
     op.level ??= +(la ? la.y : Math.max(0.12, c.haut(x, z) - 0.1)).toFixed(3);
     const y = op.level,
-      cl = op.sea || la?.mer ? e.mer : e.lac,
+      cl = op.sea || la?.mer || L.find((q) => q.id === op.g?.lac)?.mer ? e.mer : e.lac,
       w = RIVES[op.shore] || RIVES.beach,
       vieux = new Set(L);
-    let l = L.find((q) => q.id === op.id || q === la || (q.y === y && q.s.has(caseT(c, x, z))));
+    op.g ??= {};
+    let l = L.find((q) => q.id === (op.g.lac ?? op.id) || q === la || (q.y === y && q.s.has(caseT(c, x, z))));
     if (!l)
       L.push(
         (l = {
@@ -2181,6 +2284,7 @@ const TOUCHES = {
           ...(op.sea ? { mer: 1 } : {}),
         }),
       );
+    op.g.lac = l.id;
     const prend = (i) => {
       for (const q of L) if (q !== l) q.s.delete(i);
       l.s.add(i);
@@ -2307,6 +2411,9 @@ const TOUCHES = {
   },
   coast(c, op, x, z) {
     peintCote(c, op, x, z);
+  },
+  tint(c, op, x, z) {
+    teint(c, op, x, z);
   },
   ground(c, op, x, z) {
     (op.mode === "natural" ? naturel : op.mode === "blend" ? adoucit : peint)(c, op, x, z);
@@ -2719,6 +2826,9 @@ const GESTES = {
   ground(c, op) {
     for (const [x, z] of traces(op)) TOUCHES.ground(c, op, x, z);
   },
+  tint(c, op) {
+    for (const [x, z] of traces(op)) TOUCHES.tint(c, op, x, z);
+  },
   /** whose land it is : painted by hand, shared out among the towns, or named */
   claim(c, op) {
     for (const [x, z] of traces(op)) reclame(c, op, x, z);
@@ -2782,7 +2892,7 @@ const GESTES = {
   /** a road wiped off, by a brush (points and radius) or a whole stretch (the line of the road, `stretch`) */
   unroad(c, op) {
     let n = 0;
-    if (op.stretch) n = sansRoute(c, pts(op), op.ends ?? [1, 1]);
+    if (op.stretch) n = sansRoute(c, pts(op), op.ends ?? [1, 1], 0, op.road);
     else {
       delete op.m;
       for (const [x, z] of traces(op)) TOUCHES.unroad(c, op, x, z);
@@ -2814,8 +2924,10 @@ const GESTES = {
     const P = courbe(op.free ? U : chemin(c, U));
     if (devient(c, P).filter((h) => h.kind === "blocked").length)
       throw Error("The road would run into the water of a lake or a sea");
+    const de = routeDessinee(c, ...Q[Q.length >> 1]);
     sansRoute(c, O, [0, 0], op.clean ? 0.3 : 0);
     route(c, P, (op.width || 0.6) / 2, op.name, op.kind, op.square);
+    if (de) c.chemins = [...c.chemins.slice(0, -1), { ...c.chemins.at(-1), de }];
   },
   dress(c, op) {
     for (const [x, z] of traces(op)) TOUCHES.dress(c, op, x, z);
@@ -3015,6 +3127,17 @@ const GESTES = {
         nz = (t[0] - b[0]) / n;
       return { nx, nz };
     });
+    const creuse = op.fit
+        ? P.map(
+            (p, i) =>
+              +[-w - 1.6, -w - 0.5, 0, w + 0.5, w + 1.6].some((q) => {
+                const X = p[0] + avant[i].nx * q,
+                  Z = p[1] + avant[i].nz * q;
+                return c.val("T", X, Z) === e.infranchissable || c.haut(X, Z) - fond[i] > 0.5;
+              }),
+          )
+        : null,
+      coupe = creuse?.some(Boolean) ? moyenne(creuse, Math.max(2, Math.round(1.6 / (L / P.length)))) : null; // where it really cuts the rock : elsewhere the meadow stays a meadow
     c.long("H", P, w + 2.6, (i, d, t, x, z) => {
       const l = larg(x, z),
         f = lisse((d - l) / 1.5),
@@ -3049,7 +3172,10 @@ const GESTES = {
       if (d < larg(x, z) && !eau.includes(c.C.T.a[i])) c.C.T.a[i] = e.vallee_ou_passe;
     });
     c.long("S", P, w + 1.4, (i, d, t, x, z) => {
-      if (d < larg(x, z) + 0.7 + 0.5 * bruit((x - DU[0]) * 1.4, (z - DU[1]) * 1.4, 8))
+      if (
+        (!coupe || coupe[Math.round(t)] > 0.45 + 0.4 * bruit((x - DU[0]) * 0.9, (z - DU[1]) * 0.9, 12)) &&
+        d < larg(x, z) + 0.7 + 0.5 * bruit((x - DU[0]) * 1.4, (z - DU[1]) * 1.4, 8)
+      )
         c.C.S.a[i] = c.sol(
           d < w * 0.75 && bruit(x - DU[0], z - DU[1], 31) > -0.1 ? op.ground || "grass_tundra" : "scree_mountain",
           x,
@@ -3320,7 +3446,7 @@ const GESTES = {
       },
     ];
     c.sale.noms = true;
-    if (q0) GESTES.harbour(c, { town: op.name }, q0);
+    if (q0) GESTES.harbour(c, { town: op.name, landing: op.landing }, q0);
     return i;
   },
   /** a town takes a quay, or leaves it : { town, on, x, z }. It goes to the nearest shore where one fits, wears the harbour of its people when it is at hand, and looks at the water */
@@ -3379,6 +3505,11 @@ const GESTES = {
         (P, bouts) => sansRoute(c, P, bouts),
         (U, w, tel) => route(c, courbe(tel ? U : chemin(c, U)), w, null, null, true),
       );
+    if (op.landing)
+      ouvreQuai(
+        c,
+        c.villes.find((w) => w.nom === v.nom),
+      );
     c.rec.dit = [
       ...(c.rec.dit || []),
       `${v.en || v.nom} has its quay on the ${q.fleuve ? "river" : "sea"}` +
@@ -3413,6 +3544,17 @@ const GESTES = {
     }
   },
   move(c, op) {
+    if (op.inside) {
+      const L = (op.targets || [op.target])
+        .map((id) => c.inst.get(id))
+        .filter((i) => i && i.s === "mont" && !i.fixe && !i.t?.lock);
+      if (!L.length) throw Error("Nothing to move under these names");
+      for (const i of L) {
+        const [x, z] = dedansCarte(c, i);
+        GESTES.move(c, { op: "move", target: i.id, x: net3(x), z: net3(z) });
+      }
+      return;
+    } // each by its own way, unlike a group
     if (op.targets) return ensemble(c, op);
     const i = c.inst.get(op.target);
     if (!i || i.fixe) throw Error("Nothing to move under this name");
@@ -3424,7 +3566,7 @@ const GESTES = {
     const V0 = op.follow && i.ville && c.villes.find((v) => v.nom === i.ville),
       port0 = i.ville && c.villes.find((v) => v.nom === i.ville)?.port;
     if (port0 && Math.hypot((op.x ?? i.p[0]) - i.p[0], (op.z ?? i.p[2]) - i.p[2]) > 0.3)
-      return GESTES.harbour(c, { town: i.ville, x: op.x ?? i.p[0], z: op.z ?? i.p[2] });
+      return GESTES.harbour(c, { town: i.ville, x: op.x ?? i.p[0], z: op.z ?? i.p[2], landing: op.landing });
     const rues = V0 && Math.hypot((op.x ?? V0.x) - V0.x, (op.z ?? V0.z) - V0.z) > 0.8 ? routesSuivent(c, V0, op) : null;
     c.garde(i.id);
     const x = op.x ?? i.p[0],
@@ -3463,6 +3605,13 @@ const GESTES = {
         (P, bouts) => sansRoute(c, P, bouts),
         (U, w, tel) => route(c, courbe(tel ? U : chemin(c, U)), w, null, null, true),
       );
+  },
+  /** linked copies (jumeaux.js) : what one of them becomes, the others become */
+  link(c, op) {
+    lie(c, op, { tenueDe });
+  },
+  stamp(c, op) {
+    tampon(c, op, { assied });
   },
   /** the same objects again, a little further : { ids, dx, dz }. What stood on one of them stands on its copy */
   copy(c, op) {
@@ -3565,8 +3714,30 @@ const GESTES = {
         vie(op.model) || vie(i.m)
           ? Array(3).fill(vie(op.model)?.size || 1)
           : n.t.size.map((v) => net3(borne(v * r, 0.01, 40)));
+      if (op.scale) n.t.size = Array(3).fill(net3(borne(op.scale, 0.01, 40)));
       if (op.fire) n.t.fire = true;
       else delete n.t.fire;
+      if (op.rows && !i.ville) {
+        const q0 = c.sc.modeles[i.m],
+          M = i.M,
+          l = (k) => Math.hypot(M[k], M[k + 2]),
+          a0 = l(0),
+          b0 = l(6),
+          y = tenueDe(c, i).rot[1],
+          w = a0 * (q0.hi[0] - q0.lo[0]),
+          d = b0 * (q0.hi[2] - q0.lo[2]),
+          g = hasard(i.id);
+        for (const [k, r] of rangs(m, w, d, n.t.size[1], g).entries()) {
+          const X = i.p[0] + (r.x * M[0]) / a0 + (r.z * M[6]) / b0,
+            Z = i.p[2] + (r.x * M[2]) / a0 + (r.z * M[8]) / b0,
+            t = { ...n.t, rot: [n.t.rot[0], y, n.t.rot[2]], size: r.size };
+          if (!k) {
+            n.p[0] = X;
+            n.p[2] = Z;
+            n.t = t;
+          } else N.push(c.pose(op.model, X, Z, y, r.size, "objet", { t }));
+        }
+      }
       c.inst.set(i.id, n);
       V.push(i);
       N.push(n);
@@ -3586,6 +3757,96 @@ const GESTES = {
         c.disque("T", n.p[0], n.p[2], c.rayon(n) * 0.7, (k, d, X, Z) => {
           if (!c.val("R", X, Z) && !eaux(c).includes(c.C.T.a[k])) c.C.T.a[k] = c.cl.infranchissable;
         });
+    }
+  },
+  /** the ground comes to the foot of these objects, which do not move : { target or targets, edge how far it takes to join the land around }. Roads and water stay as they are */
+  /** a wall in one stroke (rempart.js) : { pieces [{ model, x, z, yaw, size, lift }] }. Each one is an object like any other afterwards */
+  rampart(c, op) {
+    const L = op.pieces || [];
+    if (!L.length) throw Error("A wall needs at least one piece");
+    if (L.length > 600) throw Error("600 pieces at most in one stroke");
+    for (const p of L) {
+      const m = c.sc.modeles[p.model];
+      if (!m) throw Error("Unknown model: " + p.model);
+      if (m.sorte === "mont" || m.sorte === "ville") throw Error("A wall is made of objects");
+      if (!(p.x >= 0 && p.z >= 0 && p.x <= c.LX && p.z <= c.LZ)) throw Error("The wall would leave the map");
+    }
+    for (const p of L)
+      assied(
+        c,
+        c.pose(p.model, p.x, p.z, 0, 1, "objet", {
+          t: tenue(
+            { rot: [0, p.yaw || 0, 0], size: p.size || [1, 1, 1], lift: p.lift || 0 },
+            { rot: [0, 0, 0], size: [1, 1, 1], lift: 0, hold: "ground" },
+            "objet",
+          ),
+        }),
+      );
+  },
+  bed(c, op) {
+    const L = [...new Set(op.targets || [op.target])]
+        .map((id) => c.inst.get(id))
+        .filter((i) => i && !i.fixe && !i.ville && i.s !== "mont" && i.t?.hold !== "on"),
+      a = c.C.H.a,
+      eau = eaux(c);
+    if (!L.length)
+      throw Error(
+        "Nothing here the ground could be brought to: a town, a mountain, or what stands on another object, keeps its own",
+      );
+    if (L.length > 400) throw Error("400 objects at most at once");
+    const P = L.map((i) => {
+      const m = c.sc.modeles[i.m],
+        M = c.mDe(i),
+        y = c.yDe(i),
+        k = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => [
+          q & 1 ? m.hi[0] : m.lo[0],
+          q & 2 ? m.hi[1] : m.lo[1],
+          q & 4 ? m.hi[2] : m.lo[2],
+        ]),
+        pied = y + Math.min(...k.map((p) => p[0] * M[1] + p[1] * M[4] + p[2] * M[7])),
+        n = Math.hypot(M[0], M[2]) || 1,
+        u = [M[0] / n, M[2] / n],
+        X = k.map((p) => p[0] * M[0] + p[1] * M[3] + p[2] * M[6]),
+        Z = k.map((p) => p[0] * M[2] + p[1] * M[5] + p[2] * M[8]),
+        U = X.map((x, q) => x * u[0] + Z[q] * u[1]),
+        V = X.map((x, q) => -x * u[1] + Z[q] * u[0]);
+      return {
+        i,
+        y,
+        pied: Math.max(pied, 0.02),
+        u,
+        a0: Math.min(...U),
+        a1: Math.max(...U),
+        b0: Math.min(...V),
+        b1: Math.max(...V),
+      };
+    });
+    const D = new Map();
+    for (const p of P) {
+      const [x, , z] = p.i.p,
+        saut = Math.abs(p.pied - c.haut(x, z)),
+        bord = op.edge || Math.max(0.5, saut * 2.2),
+        r = Math.hypot(Math.max(-p.a0, p.a1), Math.max(-p.b0, p.b1)) + bord;
+      c.disque("H", x, z, r, (k, d, X, Z) => {
+        const dx = X - x,
+          dz = Z - z,
+          s = dx * p.u[0] + dz * p.u[1],
+          t = -dx * p.u[1] + dz * p.u[0],
+          e = Math.hypot(Math.max(p.a0 - s, 0, s - p.a1), Math.max(p.b0 - t, 0, t - p.b1)) / bord;
+        if (e >= 1 || c.val("R", X, Z) || eau.includes(c.val("T", X, Z))) return;
+        const q = D.get(k);
+        if (!q || e < q[0]) D.set(k, [e, p.pied]);
+      });
+    }
+    if (!D.size) throw Error("The ground here is a road or water: it stays as it is");
+    for (const [k, [e, y]] of D) a[k] = y + (a[k] - y) * lisse(e);
+    for (const p of P) {
+      if (p.i.t?.hold === "fixed") continue;
+      const n = { ...p.i, p: [...p.i.p], t: { ...tenueDe(c, p.i) } };
+      c.garde(p.i.id);
+      n.t.lift = net3(p.y - c.haut(n.p[0], n.p[2]));
+      c.inst.set(n.id, n);
+      assied(c, n);
     }
   },
   remove(c, op) {
@@ -3773,6 +4034,21 @@ const GESTES = {
 };
 /** the gestures that lay grounds by themselves. "calm" says they were made since 22.12.2026 : no meadow full of red dots, no unbroken band of dark sand by the water. The others are replayed as they were */
 export const CALMES = new Set(["river", "bend", "water", "dress", "ground"]);
+/** what a gesture made from today on takes with it, whoever makes it : the hand in the window or a helper through the server. One read again from an older map stays as it was */
+export function marqueNeuve(c, op) {
+  if (CALMES.has(op.op)) op.calm = true;
+  if (op.op === "bend") op.spring = true;
+  if (op.op === "pass") op.fit = true;
+  if (op.op === "dress") op.rows = true;
+  if (
+    ["harbour", "coasts"].includes(op.op) ||
+    (op.op === "town" && op.harbour) ||
+    (op.op === "move" && c.villes.some((v) => v.port && v.nom === c.inst.get(op.target)?.ville))
+  )
+    op.landing = true;
+  if (op.landing || op.op === "coast") op.soft = true;
+  return op;
+}
 const eaux = (c) => [c.cl.riviere, c.cl.riviere_infranchissable, c.cl.lac, c.cl.mer, c.cl.fleuve_navigable];
 /** 0 on a town, 1 away from it : ranges leave the towns standing on their own ground */
 const abri = (c, x, z) => {
@@ -3905,11 +4181,14 @@ function auSec(c, v) {
 }
 const quaiVoulu = (c, nom, x, z) => {
   const q = quaiProche(c, x, z, nom);
-  if (!q)
-    throw Error(
-      `No quay fits within ${LOIN} hexes: a harbour wants the open sea, or a river ships sail, with room for the 16 hexes of its houses`,
-    );
-  return q;
+  if (q) return q;
+  const w = quaiProche(c, x, z, nom, 60);
+  throw Error(
+    `No quay fits within ${LOIN} hexes: a harbour wants the open sea, or a river ships sail, with room for the 16 hexes of its houses. ` +
+      (w
+        ? `The nearest place for one is hex ${w.k % c.W}, ${(w.k / c.W) | 0}, ${w.loin} hexes away: found a new town there, as a harbour`
+        : "There is none within 60 hexes"),
+  );
 };
 /** levels the 16 hexes of a harbour and the beach, low enough for its quay. The water in front is left as it is, the few wet hexes under the houses are filled */
 function quai(c, q, sauf) {
@@ -3955,7 +4234,29 @@ function quai(c, q, sauf) {
       c.ote(i.id);
 }
 /** a whole stretch goes, half a road wider than its line ; at an end where other roads go on, what they need stays */
-function sansRoute(c, O, libres, marge = 0) {
+/** the drawn road that runs here, by the name of the gesture that laid it, or null : a road once cut in two keeps one name */
+const souche = (id) => String(id).replace(/(-\d+)+$/, "");
+/** the road a piece belongs to : what was led elsewhere or smoothed keeps the name of the road it was part of */
+const lignee = (q) => q.de || souche(q.id);
+export function routeDessinee(c, x, z, r = 0.6) {
+  let d0 = r,
+    n = null;
+  for (const q of c.chemins)
+    for (let k = 0; k + 1 < q.P.length; k++) {
+      const [ax, az] = q.P[k],
+        dx = q.P[k + 1][0] - ax,
+        dz = q.P[k + 1][1] - az,
+        t = borne(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1),
+        d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+      if (d < d0 - 1e-6) {
+        d0 = d;
+        n = lignee(q);
+      }
+    }
+  return n;
+}
+/** road : the drawn road that goes. What belongs to another drawn road stays, even where the two touch ; "" keeps every drawn road. */
+function sansRoute(c, O, libres, marge = 0, road) {
   const P = courbe(O, 0.3),
     S = longueurs(P),
     L = S.at(-1),
@@ -3974,6 +4275,16 @@ function sansRoute(c, O, libres, marge = 0) {
   }
   demi = Math.max(demi, 0.3) + marge;
   const g = demi * 1.1;
+  const autres = road === undefined ? null : new Set();
+  if (autres) {
+    const w = (c.LX / c.C.R.w) * 0.75,
+      elle = (q) => souche(q.id) === road || lignee(q) === road;
+    for (const q of c.chemins)
+      if (!elle(q) && q.P.length > 1)
+        c.long("R", q.P, (q.demi || 0.3) + w, (i) => {
+          autres.add(i);
+        });
+  }
   const rang = new Map();
   c.long("R", P, demi + 0.05, (i, d, t) => rang.set(i, t));
   const s = (t) => {
@@ -3984,6 +4295,7 @@ function sansRoute(c, O, libres, marge = 0) {
     c,
     (k, m, f) => c.long(k, P, demi + 0.05 + m, (i, d, t, x, z) => f(i, x, z)),
     (i) => {
+      if (autres?.has(i)) return false;
       const t = rang.get(i);
       if (t == null) return false;
       const q = s(t);
@@ -3994,7 +4306,7 @@ function sansRoute(c, O, libres, marge = 0) {
 /** droit : the road and its bridges are laid as one line, on the hexes. A gesture made before that rule does not carry the word, and is replayed as it was */
 function route(c, P, demi, nom, rang, droit) {
   let D = [];
-  if (droit) ({ P, D } = carre(c, P, droit === 2));
+  if (droit) ({ P, D } = carre(c, P, droit >= 2));
   const a = c.C.H.a,
     y = moyenne(
       P.map((p) => {
@@ -4012,9 +4324,20 @@ function route(c, P, demi, nom, rang, droit) {
     const f = lisse((d - 0.4) / 0.9);
     a[i] = y[Math.round(t)] * (1 - f) + a[i] * f;
   });
+  /* earth on scree or on red waste is hardly seen : there the road is of dark earth. From square 3 on, for a gesture made before is replayed as it was */ const S_ =
+      c.sc.noms_sols,
+    pales =
+      droit >= 3 && S_.mud_wet1 != null
+        ? new Set(
+            Object.keys(S_)
+              .filter((k) => /^(scree_mountain|scree_sandy|wasteland_badlands)\d$/.test(k))
+              .map((k) => S_[k]),
+          )
+        : null,
+    terre = (i) => (pales?.has(c.C.S.a[i]) ? S_.mud_wet1 : S_.mud_dry1);
   c.long("S", P, demi + 0.15, (i, d, t, x, z) => {
     if (d < demi + 0.08 * bruit((x - DU[0]) * 3, (z - DU[1]) * 3, 15) && !mouille(x, z) && trace(rang, x, z))
-      c.C.S.a[i] = c.sc.noms_sols.mud_dry1;
+      c.C.S.a[i] = terre(i);
   });
   c.long("R", P, demi, (i) => {
     c.C.R.a[i] = 1;
@@ -4031,7 +4354,7 @@ function route(c, P, demi, nom, rang, droit) {
       c.pres(P, i.p[0], i.p[2])[0] < (i.s === "mont" ? c.rayon(i) * 0.6 : 0.45)
     )
       c.ote(i.id);
-  c.chemins = [...c.chemins, { id: c.rec.op.id, nom: nom || "", P, ...(rang ? { rang } : {}) }];
+  c.chemins = [...c.chemins, { id: c.rec.op.id, nom: nom || "", P, demi: net3(demi), ...(rang ? { rang } : {}) }];
   posePonts(c, D);
   ponts(c, P);
 }
@@ -4651,9 +4974,13 @@ function efface(c, zone, dans, marge = 0.3) {
       return m && !g;
     };
   const chemins = new Set(
-    [c.sc.noms_sols.mud_dry0, c.sc.noms_sols.mud_dry1, c.sc.noms_sols.mud_dry2, c.sc.noms_sols.mud_dry3].filter(
-      (v) => v != null,
-    ),
+    [
+      c.sc.noms_sols.mud_dry0,
+      c.sc.noms_sols.mud_dry1,
+      c.sc.noms_sols.mud_dry2,
+      c.sc.noms_sols.mud_dry3,
+      c.sc.noms_sols.mud_wet1,
+    ].filter((v) => v != null),
   );
   zone("S", marge, (i, x, z) => {
     if (chemins.has(c.C.S.a[i]) && pr(x, z)) S0.push([i, x, z]);
@@ -5439,6 +5766,51 @@ function sansAllure(c, dit) {
       `${L.length > 3 ? L.length + " towns" : L.map((v) => v.en || v.nom).join(", ")} borrowed the walls of another town: the look of their own people is read in the game and its Assembly Kit`,
     );
 }
+/** the objects drawn for the example alone : the game has none of them, and their nearest kin in it */
+const B_ = "rigidmodels/campaign/settlements/bretonnia/",
+  G_ = "rigidmodels/campaign/generic_props/",
+  P_ = "rigidmodels/campaign/vegetation/shrubs/";
+export const CROQUIS = {
+  [B_ + "brt_farm_vineyard.rigid_model_v2"]: [P_ + "farm_vineyard_01.wsmodel", "vineyards", 0.3, 1],
+  [B_ + "brt_farm_wheat.rigid_model_v2"]: [P_ + "farm_wheat_02.wsmodel", "wheat fields", 0.32, 1],
+  [B_ + "brt_farm_crop.rigid_model_v2"]: [P_ + "farm_crop_01.wsmodel", "crop fields", 0.34, 1],
+  [G_ + "rocks/example_rock_1.rigid_model_v2"]: [
+    G_ + "gen_rocks/gen_large_rocks_low_03.rigid_model_v2",
+    "large rocks",
+    0.42,
+  ],
+  [G_ + "rocks/example_rock_2.rigid_model_v2"]: [
+    G_ + "gen_rocks/gen_small_rocks_low_02.rigid_model_v2",
+    "small rocks",
+    0.4,
+  ],
+  [B_ + "example_menhirs.rigid_model_v2"]: [G_ + "rocks/wef_standing_stone_01.rigid_model_v2", "standing stones"],
+  [B_ + "example_windmill.rigid_model_v2"]: [B_ + "brt_house_box_tower_2.rigid_model_v2", "windmills"],
+  [B_ + "example_grail_chapel.rigid_model_v2"]: [B_ + "brt_lotl_statue.rigid_model_v2", "chapels"],
+};
+function croquis(c, al, dit) {
+  const m = new Map();
+  for (const i of c.inst.values())
+    if (!i.t?.lock && !i.fixe && Object.hasOwn(CROQUIS, i.m)) m.set(i.m, [...(m.get(i.m) || []), i]);
+  for (const [k, l] of m) {
+    const [par, mot, scale, rows] = CROQUIS[k];
+    dit(
+      "sketch",
+      1,
+      l[0].p[0],
+      l[0].p[2],
+      `The ${mot} of the example are only a drawing: the game has no such object (${l.length} on this map)`,
+    );
+    al.at(-1).fix = {
+      op: "swap",
+      like: k,
+      model: par,
+      ...(scale ? { scale } : {}),
+      ...(rows ? { rows: true } : {}),
+      note: { title: `Took the ${mot} of the game` },
+    };
+  }
+}
 function enDecor(c, al, dit) {
   if (!c.regions.length || !al.some((q) => q.type === "unreachable")) return;
   for (const r of jouable(c).cut) {
@@ -5619,13 +5991,29 @@ const VOIS = [
   [-1, 1],
   [-1, -1],
 ];
-export function marche(m, x, z, buts, fin = Infinity) {
-  const D = new Float64Array(m.w * m.h).fill(Infinity),
-    V = new Int32Array(m.w * m.h).fill(-1),
+/** feuille : a sheet of memory the caller lends for many short marches in a row ; each one wipes only what the one before wrote */
+export function marche(m, x, z, buts, fin = Infinity, feuille = null) {
+  if (feuille && !feuille.D)
+    Object.assign(feuille, {
+      D: new Float64Array(m.w * m.h).fill(Infinity),
+      V: new Int32Array(m.w * m.h).fill(-1),
+      sales: [],
+    });
+  else if (feuille) {
+    for (const i of feuille.sales) {
+      feuille.D[i] = Infinity;
+      feuille.V[i] = -1;
+    }
+    feuille.sales = [];
+  }
+  const sales = feuille?.sales,
+    D = feuille?.D || new Float64Array(m.w * m.h).fill(Infinity),
+    V = feuille?.V || new Int32Array(m.w * m.h).fill(-1),
     t = new Tas(),
     d = m.ou(x, z),
     reste = buts && new Set(buts.map((b) => m.ou(b.x, b.z)));
   D[d] = 0;
+  sales?.push(d);
   t.push(0, d);
   while (t.n) {
     const [k, i] = t.pop();
@@ -5646,6 +6034,7 @@ export function marche(m, x, z, buts, fin = Infinity) {
         (((m.cout[i] + m.cout[j]) / 2) * Math.hypot(u * m.kx, v * m.kz)) / HEX_U +
         (!m.gue[i] && (m.gue[j] || (u && v && m.gue[b * m.w + X] && m.gue[Y * m.w + a])) ? GUE : 0);
       if (q < D[j]) {
+        if (sales && D[j] === Infinity) sales.push(j);
         D[j] = q;
         V[j] = i;
         t.push(q, j);
@@ -5718,15 +6107,25 @@ export function trajet(c, A, B, m = terrainDeMarche(c)) {
   };
 }
 /** the whole kingdom : what matters at this scale, in one sweep instead of one march per pair of towns */
-function controlesRoyaume(c) {
-  const m = terrainDeMarche(c),
-    N = m.w * m.h,
-    V = c.villes,
-    al = [],
-    routes = [],
-    dit = (type, level, x, z, text) =>
-      al.push({ type, level, x: +x.toFixed(2), z: +z.toFixed(2), hex: c.hex(x, z), text }),
-    E = eloignement(m.roc, m.w, m.h, m.kx, m.kz);
+/** the band along the edge where the game lays a dark storm : it hid a harbour in the game on 25.12.2026. Its width is a guess from the pictures, ten to fifteen hexes, not a measure */
+export const TEMPETE = 15;
+function presDuBord(c, dit) {
+  if (c.sc.morceau_de) return;
+  for (const v of c.villes) {
+    const [q, l] = c.hex(v.x, v.z),
+      d = Math.max(0, Math.min(q, l, c.W - 1 - q, c.H - 1 - l));
+    if (d < TEMPETE)
+      dit(
+        "rim",
+        v.port ? 2 : 1,
+        v.x,
+        v.z,
+        `${v.en || v.nom} stands ${d} hexes from the edge of the map: the game lays a dark storm there and may hide it. Keep a town ${TEMPETE} hexes inside`,
+      );
+  }
+}
+function voisinage(m, V, E) {
+  const N = m.w * m.h;
   // the land floods from its widest places to its tightest : where two towns meet is the narrowest place between them
   const Q = 2000,
     rang = new Int32Array(N),
@@ -5787,6 +6186,32 @@ function controlesRoyaume(c) {
     }
     return null;
   };
+  return {
+    lien,
+    serre,
+    pere,
+    taille,
+    v1,
+    proches: (i, n = 4) =>
+      V.map((b, j) => [Math.hypot(V[i].x - b.x, V[i].z - b.z), j])
+        .filter((q) => q[1] !== i)
+        .sort((p, q) => p[0] - q[0])
+        .slice(0, n)
+        .filter(([, j]) => serre(i, j)),
+  };
+}
+function controlesRoyaume(c) {
+  const m = terrainDeMarche(c),
+    N = m.w * m.h,
+    V = c.villes,
+    al = [],
+    routes = [],
+    dit = (type, level, x, z, text) =>
+      al.push({ type, level, x: +x.toFixed(2), z: +z.toFixed(2), hex: c.hex(x, z), text }),
+    E = eloignement(m.roc, m.w, m.h, m.kx, m.kz);
+  presDuBord(c, dit);
+  const { lien, serre, pere, taille, v1 } = voisinage(m, V, E),
+    feuille = {};
   V.forEach((a, i) => {
     enfonce(c, a, dit);
     const pr = V.map((b, j) => [Math.hypot(a.x - b.x, a.z - b.z), j])
@@ -5804,6 +6229,8 @@ function controlesRoyaume(c) {
         a.x,
         a.z,
         neufs.map(([, j]) => V[j]),
+        Infinity,
+        feuille,
       );
       for (const [, j] of neufs) {
         const t = r.tours(V[j].x, V[j].z),
@@ -5892,6 +6319,13 @@ const alertesPorts = (c, dit) => {
       );
   }
 };
+/** where a mountain has to stand for its foot to stay on the map : [x, z, how far that is] */
+const dedansCarte = (c, i) => {
+  const r = c.rayon(i) * 0.9,
+    x = borne(i.p[0], Math.min(r, c.LX / 2), Math.max(c.LX - r, c.LX / 2)),
+    z = borne(i.p[2], Math.min(r, c.LZ / 2), Math.max(c.LZ - r, c.LZ / 2));
+  return [x, z, Math.hypot(x - i.p[0], z - i.p[2])];
+};
 export function controles(c) {
   if (c.sc.royaume) return controlesRoyaume(c);
   const m = terrainDeMarche(c),
@@ -5930,34 +6364,68 @@ export function controles(c) {
     alertesCotes(c, avec);
   }
   // towns : reach, turns, narrowest place
+  const G = V.length > 40 ? voisinage(m, V, E) : null,
+    dites = new Set(),
+    feuille = {},
+    etroit = (a, b, larg, q) => {
+      if (larg < 3 && q >= 0 && !vu.has(q)) {
+        vu.set(q, 1);
+        const [x, z] = m.xz(q);
+        if (![...vu.keys()].some((k2) => k2 !== q && Math.hypot(m.xz(k2)[0] - x, m.xz(k2)[1] - z) < 5))
+          dit("narrow", 2, x, z, `The way from ${a.en} to ${b.en} is only ${larg.toFixed(1)} hexes wide here`);
+      }
+    }; // past forty towns, each one is measured to its nearest only
   V.forEach((a, i) => {
-    const r = marche(m, a.x, a.z),
-      l = plusLarge(m, E, a.x, a.z);
-    let relie = 0;
-    V.forEach((b, j) => {
-      if (i === j) return;
-      const t = r.tours(b.x, b.z);
-      if (Number.isFinite(t)) relie++;
-      if (j > i) {
-        const k = m.ou(b.x, b.z),
-          q = l.P[k],
-          larg = (2 * l.B[k]) / HEX_U;
+    let relie = 0,
+      r;
+    if (G) {
+      relie = G.lien[i].length;
+      const L = G.proches(i)
+        .map((q) => q[1])
+        .filter((j) => !dites.has(Math.min(i, j) + "," + Math.max(i, j)));
+      r =
+        L.length || (!relie && c.sc.morceau_de)
+          ? marche(m, a.x, a.z, relie ? L.map((j) => V[j]) : undefined, Infinity, feuille)
+          : null;
+      for (const j of L) {
+        dites.add(Math.min(i, j) + "," + Math.max(i, j));
+        const b = V[j],
+          t = r.tours(b.x, b.z),
+          [larg, q] = G.serre(i, j),
+          va = Number.isFinite(t);
         routes.push({
           from: a.en,
           to: b.en,
-          turns: Number.isFinite(t) ? +t.toFixed(1) : null,
-          narrowest_hex: Number.isFinite(t) ? Math.min(99, +larg.toFixed(1)) : null,
+          turns: va ? +t.toFixed(1) : null,
+          narrowest_hex: va ? Math.min(99, +larg.toFixed(1)) : null,
           at: q >= 0 ? m.xz(q).map((v) => +v.toFixed(1)) : null,
         });
-        if (Number.isFinite(t) && larg < 3 && q >= 0 && !vu.has(q)) {
-          vu.set(q, 1);
-          const [x, z] = m.xz(q);
-          if (![...vu.keys()].some((k2) => k2 !== q && Math.hypot(m.xz(k2)[0] - x, m.xz(k2)[1] - z) < 5))
-            dit("narrow", 2, x, z, `The way from ${a.en} to ${b.en} is only ${larg.toFixed(1)} hexes wide here`);
-        }
+        if (va) etroit(a, b, larg, q);
       }
-    });
+    } else {
+      r = marche(m, a.x, a.z);
+      const l = plusLarge(m, E, a.x, a.z);
+      V.forEach((b, j) => {
+        if (i === j) return;
+        const t = r.tours(b.x, b.z);
+        if (Number.isFinite(t)) relie++;
+        if (j > i) {
+          const k = m.ou(b.x, b.z),
+            q = l.P[k],
+            larg = (2 * l.B[k]) / HEX_U;
+          routes.push({
+            from: a.en,
+            to: b.en,
+            turns: Number.isFinite(t) ? +t.toFixed(1) : null,
+            narrowest_hex: Number.isFinite(t) ? Math.min(99, +larg.toFixed(1)) : null,
+            at: q >= 0 ? m.xz(q).map((v) => +v.toFixed(1)) : null,
+          });
+          if (Number.isFinite(t)) etroit(a, b, larg, q);
+        }
+      });
+    }
     const sort =
+      !relie &&
       c.sc.morceau_de &&
       r.D.some((d, k) => d < Infinity && (k % m.w < 2 || k % m.w >= m.w - 2 || k < 2 * m.w || k >= N - 2 * m.w)); // in a region, the way may go through the land around it
     if (!relie && !sort && V.length > 1)
@@ -6380,9 +6848,45 @@ export function controles(c) {
       al.some((q) => q.type === "no_road" && q.level === 2 && q.x === al[i].x && q.z === al[i].z)
     )
       al.splice(i, 1); // said once is enough
+  // past the edge there is no ground for a mountain to lie on : its foot hangs in the air
+  {
+    const L = [];
+    for (const i of c.inst.values())
+      if (i.s === "mont" && !i.fixe) {
+        const [x, z, d] = dedansCarte(c, i);
+        if (d > 0.15) L.push([d, i, x, z]);
+      }
+    L.sort((p, q) => q[0] - p[0]);
+    for (const [d, i, x, z] of L.slice(0, 1)) {
+      dit(
+        "off_edge",
+        1,
+        borne(i.p[0], 0.5, c.LX - 0.5),
+        borne(i.p[2], 0.5, c.LZ - 0.5),
+        `${L.length > 1 ? `${L.length} mountains go past the edge of the map, this one the furthest, by` : "A mountain goes past the edge of the map by"} ${Math.max(1, Math.round(d / HEX_U))} ${Math.round(d / HEX_U) > 1 ? "hexes" : "hex"}: there is no ground there, its foot would hang in the air`,
+      );
+      {
+        const T = L.filter((q) => !q[1].t?.lock).map((q) => q[1].id);
+        if (T.length)
+          al.at(-1).fix = {
+            op: "move",
+            inside: true,
+            targets: T,
+            note: {
+              title:
+                T.length > 1 ? `Brought ${T.length} mountains back on the map` : "Brought a mountain back on the map",
+            },
+          };
+      }
+    }
+  }
   enDecor(c, al, dit);
   sansAllure(c, dit);
+  presDuBord(c, dit);
+  croquis(c, al, dit);
   const ordre = {
+    sketch: 1.05,
+    rim: 1.18,
     stand_in: 9.5,
     scenery: 0.5,
     port_bad: 1.15,
@@ -6390,8 +6894,11 @@ export function controles(c) {
     river_join: 2.1,
     bridge_long: 2.75,
     peak_road: 4.4,
+    off_edge: 4.5,
     tree_slope: 6.5,
     landing_none: 1.16,
+    land_alone: 6.3,
+    coast_point: 2.32,
     landing_shut: 2.3,
     landing_gate: 2.95,
     coast_bare: 2.97,
@@ -6571,9 +7078,10 @@ function ensemble(c, op) {
       if (op.turn) q.turn = op.turn;
       if (op.grow) q.grow = op.grow;
     }
+    if (porte && op.grow) q.grow = op.grow;
     if (op.raise && !porte)
       q.lift = net3((i.t ? i.t.lift : i.s === "mont" ? i.p[1] : c.yDe(i) - c.haut(i.p[0], i.p[2])) + op.raise);
     for (const f of ["group", "lock", "fire"]) if (op[f] !== undefined) q[f] = op[f];
-    if (Object.keys(q).length) redresseObjet(c, i, q);
-  }
+    if (Object.keys(q).length) redresseObjet(c, c.inst.get(i.id), q);
+  } // what stands on one of them may have come along already
 }

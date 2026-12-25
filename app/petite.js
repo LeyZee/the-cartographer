@@ -29,65 +29,68 @@ const lue = (u) => {
 };
 if (typeof WorkerGlobalScope !== "undefined")
   onmessage = async ({ data: d }) => {
-    if (d.sc) {
-      fixe = d.sc;
-      return;
+    try {
+      await peins(d);
+    } catch (e) {
+      console.error(e);
+      postMessage({ n: d.n, C: d.C, faute: e.message }, d.C ? Object.values(d.C).map((q) => q.a.buffer) : []);
     }
-    const dessus = d.o.dessus ? await lue(d.o.dessus) : null;
-    const c = Object.create(Carte.prototype),
-      n = d.arb.length / 3,
-      cv = new OffscreenCanvas(d.w, d.h);
-    Object.assign(c, {
-      sc: fixe,
-      W: fixe.hex[0],
-      H: fixe.hex[1],
-      UX: fixe.UX,
-      UZ: fixe.UZ,
-      regions: d.regions,
-      routeHex: d.route,
-      clos: d.clos,
-      LX: fixe.u[0],
-      LZ: fixe.u[1],
-      cl: fixe.classes,
-      C: d.C,
-      essences: d.essences,
-      inst: new Map(d.monts.map((i) => [i.id, i])),
-      villes: d.villes,
-      lieux: d.lieux,
-      armees: d.armees,
-      eau: d.eau,
-      arb: Array.from({ length: n }, (_, i) => ({
-        x: d.arb[3 * i],
-        z: d.arb[3 * i + 1],
-        e: d.arb[3 * i + 2],
-        mort: 0,
-      })),
-    });
-    const x = cv.getContext("2d"),
-      e = d.w / c.LX;
-    x.putImageData(
-      new ImageData(
-        dessine(c, d.w, d.h, {
-          couleurs: d.o.couleurs,
-          cadre: d.o.cadre,
-          leger: d.o.leger,
-          gras: d.o.gras,
-          forces: d.o.forces,
-          dessus,
-        }),
-        d.w,
-        d.h,
-      ),
-      0,
-      0,
-    );
-    x.setLineDash([6, 4]);
-    x.lineWidth = 1.6;
-    x.strokeStyle = "#761e16";
-    for (const r of d.o.cadres || []) x.strokeRect(r.x0 * e, d.h - r.z1 * e, (r.x1 - r.x0) * e, (r.z1 - r.z0) * e);
-    const im = cv.transferToImageBitmap();
-    postMessage({ n: d.n, im, C: d.C }, [im, ...Object.values(d.C).map((q) => q.a.buffer)]);
   };
+async function peins(d) {
+  if (d.sc) {
+    fixe = d.sc;
+    return;
+  }
+  const dessus = d.o.dessus ? await lue(d.o.dessus) : null;
+  const c = Object.create(Carte.prototype),
+    n = d.arb.length / 3,
+    cv = new OffscreenCanvas(d.w, d.h);
+  Object.assign(c, {
+    sc: fixe,
+    W: fixe.hex[0],
+    H: fixe.hex[1],
+    UX: fixe.UX,
+    UZ: fixe.UZ,
+    regions: d.regions,
+    routeHex: d.route,
+    clos: d.clos,
+    LX: fixe.u[0],
+    LZ: fixe.u[1],
+    cl: fixe.classes,
+    C: d.C,
+    essences: d.essences,
+    inst: new Map(d.monts.map((i) => [i.id, i])),
+    villes: d.villes,
+    lieux: d.lieux,
+    armees: d.armees,
+    eau: d.eau,
+    arb: Array.from({ length: n }, (_, i) => ({ x: d.arb[3 * i], z: d.arb[3 * i + 1], e: d.arb[3 * i + 2], mort: 0 })),
+  });
+  const x = cv.getContext("2d"),
+    e = d.w / c.LX;
+  x.putImageData(
+    new ImageData(
+      dessine(c, d.w, d.h, {
+        couleurs: d.o.couleurs,
+        cadre: d.o.cadre,
+        leger: d.o.leger,
+        gras: d.o.gras,
+        forces: d.o.forces,
+        dessus,
+      }),
+      d.w,
+      d.h,
+    ),
+    0,
+    0,
+  );
+  x.setLineDash([6, 4]);
+  x.lineWidth = 1.6;
+  x.strokeStyle = "#761e16";
+  for (const r of d.o.cadres || []) x.strokeRect(r.x0 * e, d.h - r.z1 * e, (r.x1 - r.x0) * e, (r.z1 - r.z0) * e);
+  const im = cv.transferToImageBitmap();
+  postMessage({ n: d.n, im, C: d.C }, [im, ...Object.values(d.C).map((q) => q.a.buffer)]);
+}
 let reserve = null;
 /** the worker has painted : its buffers serve again for the next picture */
 export const rends = (C) => {
@@ -130,7 +133,12 @@ export async function colis(c, w, h, n, o, perime = () => false) {
     arb[3 * i + 2] = a.e;
     if (!(i & 16383) && !(await souffle())) return laisse();
   }
-  const route = routesHex(c);
+  const route = new Uint8Array(c.W * c.H),
+    hR = c.C.R.h;
+  for (let j = 0; j < hR; j += 200) {
+    routesHex(c, route, j, Math.min(hR, j + 200));
+    if (!(await souffle())) return laisse();
+  } // 60 ms in one go on a great map
   return [
     {
       n,

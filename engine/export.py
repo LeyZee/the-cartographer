@@ -10,10 +10,10 @@ import time
 
 import numpy as np
 from PIL import Image
-from scipy.spatial import cKDTree
 
 import game
 import map_folder as F
+import pictures
 
 VERTEX = np.dtype([("p", "<f4", 3), ("uv", "<f2", 2), ("n", "i1", 3), ("m", "u1")])
 
@@ -58,8 +58,9 @@ class Export:
         self.save(numbers[self.layer("S", np.uint8, w * 8, h * 8)], F.GROUND)
         self.save(self.layer("T", np.uint8, w * 4, h * 4), F.TERRAIN)
 
-        roads = self.layer("R", np.uint8, w * 4, h * 4).reshape(h * 2, 2, w * 2, 2).max((1, 3)) > 0
-        self.save(np.where(roads[..., None], np.uint8(F.ROAD), np.uint8(F.NO_ROAD)), F.ROADS)
+        roads = np.where(self.layer("R", np.uint8, w * 4, h * 4) > 0, np.uint8(255), np.uint8(0))
+        self.save(roads, F.EXACT_ROADS)
+        self.save(F.roads_per_hex(roads), F.ROADS)
 
     def tree_picture(self):
         """The colours Terry gives to the trees, taken from the Assembly Kit. Without the kit, map.json is enough."""
@@ -73,11 +74,9 @@ class Export:
         w, h = self.w * 2, self.h * 2
         x = (np.arange(w) + 0.5) * self.width / w
         z = self.depth - (np.arange(h) + 0.5) * self.depth / h
-        x, z = np.meshgrid(x, z)
-        away, nearest = cKDTree([t[:2] for t in known]).query(np.c_[x.ravel(), z.ravel()])
-        picture = np.array([colours[t[2]] for t in known], np.uint8)[nearest]
-        picture[away > 0.43] = 255
-        self.save(picture.reshape(h, w, 3), "trees_2px_per_hex.png")
+        nearest = pictures.closest([t[:2] for t in known], x, z, 0.43)
+        picture = np.array([colours[t[2]] for t in known] + [[255, 255, 255]], np.uint8)[nearest]
+        self.save(picture, "trees_2px_per_hex.png")
 
     def objects(self):
         entities = []

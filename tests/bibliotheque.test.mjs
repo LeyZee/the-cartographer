@@ -32,7 +32,26 @@ try {
   await debout(U);
   const l = await (await fetch(U + "/api/objets")).json();
   ok("the library of the game", l.length > 2000, l.length + " objects");
-  ok("nothing that moves, no decal", !l.some(([m]) => /_anim\b|\/decals\//.test(m)));
+  ok("no decal", !l.some(([m]) => /\/decals\//.test(m)));
+  {
+    const P = new Set(l.map(([m]) => m.replace(/\.(wsmodel|rigid_model_v2)$/, "")));
+    ok(
+      "what moves is there only when it has no still twin",
+      ![...P].some((m) => /_anim(_|$)/.test(m) && P.has(m.replace(/_anim(?=_|$)/, ""))),
+    );
+    for (const q of [
+      "gen_windmill",
+      "bad_moon",
+      "ogr_firemouth",
+      "campaign_lava_pool_large",
+      "gen_crack_01",
+      "tze_impossible_fortress",
+    ])
+      ok(
+        "it has " + q,
+        [...P].some((m) => m.includes(q)),
+      );
+  }
   const TOUR = l.find(([m]) => /bretonnia_tower_wall/.test(m))[0],
     RUINE = l.find(([m]) => /gen_ruined_shack_05/.test(m))[0],
     MONT = l.find(([m]) => /norsca_mountain_09/.test(m))[0];

@@ -11,7 +11,7 @@ import { ICI } from "./charger.mjs";
 import { tacheter } from "./app/sols.js";
 import { refus } from "./app/taille.js";
 import { litHauteurs, pose } from "./hauteurs.mjs";
-import { UX, UZ, hasardDe, terreDe } from "./app/depart.js";
+import { UX, UZ, coteDe, hasardDe } from "./app/depart.js";
 const [nom, L_, H_, depart_ = "land", modele = "example", titre = "", image = "", sommet_ = "6", mer_ = "0"] =
     process.argv.slice(2),
   CARTES = process.env.CARTOGRAPHE_CARTES || join(ICI, "maps"),
@@ -50,7 +50,7 @@ const LX = W * UX,
   { dx, dz } = hasardDe(nom),
   br = (x, z, q) => bruit(x + dx, z + dz, q),
   NIV = 0.5; // every name gives other ground
-const terre = terreDe(nom, W, H, depart, bords);
+const terre = coteDe(nom, W, H, depart, bords);
 const doux = (x, z) =>
   0.95 + 0.3 * br(x / 11, z / 11, 1) + 0.13 * br(x / 4.5, z / 4.5, 2) + 0.03 * br(x / 1.4, z / 1.4, 3);
 for (let j = 0; j < RH; j++)

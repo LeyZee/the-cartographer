@@ -181,6 +181,11 @@ export function pontsLongs(c, S) {
 }
 /** the rivers whose water goes nowhere : their low end meets neither the sea, a lake, a marsh, another river nor the edge of the map. On flat ground the water does not say which end is the low one : an end that arrives is enough, the other is its spring */
 export function sansFin(c) {
+  const bas = (r) => {
+    let m = 0;
+    for (let i = 1; i < r.y.length; i++) if (r.y[i] < r.y[m]) m = i;
+    return m;
+  }; // two springs that run down to one river between them : the lowest point is what must arrive
   const eaux = new Set(
       ["mer", "lac", "ether", "fleuve_navigable", "marais"].map((n) => c.cl[n]).filter((v) => v != null),
     ),
@@ -207,9 +212,110 @@ export function sansFin(c) {
         return bon;
       },
       e = r.y[n] <= r.y[0] ? n : 0;
-    if (!arrive(e) && !(Math.abs(r.y[n] - r.y[0]) < 0.05 && arrive(n - e))) o.push({ r, x: r.x[e], z: r.z[e] });
+    if (!arrive(e) && !(Math.abs(r.y[n] - r.y[0]) < 0.05 && arrive(n - e)) && !arrive(bas(r)))
+      o.push({ r, x: r.x[e], z: r.z[e] });
   }
   return o;
+}
+/** the shortest honest way from the low end of a river to water or to the edge of the map : never uphill by more than `monte`, never through a town, a mountain or closed ground. -> the gesture that leads it there, or null when the author has to choose */
+export function achemine(c, r, x, z, loin = 26, monte = 0.5) {
+  const n = r.x.length - 1,
+    bout = Math.hypot(r.x[n] - x, r.z[n] - z) < Math.hypot(r.x[0] - x, r.z[0] - z) ? n : 0;
+  if (Math.hypot(r.x[bout] - x, r.z[bout] - z) > 0.01 || r.y[bout] > r.y[n - bout] + 0.01) return null; // the low point is not an end : two springs, nothing to prolong
+  const y = r.y[bout],
+    pas = bout ? -1 : 1;
+  let k = bout;
+  while (k + pas >= 0 && k + pas <= n && Math.hypot(r.x[k] - x, r.z[k] - z) < 1.2) k += pas;
+  if (Math.abs(k - bout) < 2) k = bout + 2 * pas;
+  if (k < 0 || k > n) return null;
+  const E = c.cl,
+    eaux = new Set(["mer", "lac", "ether", "fleuve_navigable"].map((q) => E[q]).filter((v) => v != null)),
+    clos = new Set(
+      Object.keys(E)
+        .filter((q) => /infranchissable|montagne|falaise|gouffre/.test(q) && !/riviere/.test(q))
+        .map((q) => E[q]),
+    ),
+    dx = x - r.x[k],
+    dz = z - r.z[k],
+    l = Math.hypot(dx, dz) || 1;
+  const V = c.villes.filter((v) => Math.hypot(v.x - x, v.z - z) < loin + 4),
+    M = [...c.inst.values()].filter((i) => i.s === "mont" && Math.hypot(i.p[0] - x, i.p[2] - z) < loin + 8),
+    A = c.eau
+      .filter((s) => s !== r)
+      .flatMap((s) => s.x.map((X, i) => [X, s.z[i], s.y[i], s.demi[i] || 0.5]))
+      .filter((q) => Math.hypot(q[0] - x, q[1] - z) < loin + 1),
+    L = [];
+  for (let a = 0; a < 72; a++) {
+    const u = Math.cos((a * Math.PI) / 36),
+      v = Math.sin((a * Math.PI) / 36),
+      droit = (u * dx + v * dz) / l;
+    if (droit < -0.35) continue;
+    let haut = 0; // a river does not turn back on itself
+    for (let d = 0.4; d <= loin; d += 0.4) {
+      const X = x + u * d,
+        Z = z + v * d;
+      if (X < 0.1 || Z < 0.1 || X > c.LX - 0.1 || Z > c.LZ - 0.1) {
+        const p = [Math.min(Math.max(X, 0.1), c.LX - 0.1), Math.min(Math.max(Z, 0.1), c.LZ - 0.1)];
+        note(p, d);
+        break;
+      }
+      const t = c.val("T", X, Z);
+      if (eaux.has(t) || lacEn(c, X, Z) != null) {
+        note([X + u * 0.8, Z + v * 0.8], d);
+        break;
+      }
+      const q = A.find((q) => Math.hypot(q[0] - X, q[1] - Z) < q[3] + 0.2);
+      if (q) {
+        if (q[2] <= y + 0.12) note([q[0], q[1]], d);
+        break;
+      }
+      if (
+        clos.has(t) ||
+        V.some((w) => Math.hypot(w.x - X, w.z - Z) < 2.6) ||
+        M.some((i) => Math.hypot(i.p[0] - X, i.p[2] - Z) < c.rayon(i) * 0.7)
+      )
+        break;
+      haut = Math.max(haut, c.haut(X, Z) - y);
+      if (haut > monte + 0.14) break;
+    }
+    function note(p, d) {
+      const prix = d * (1 + 0.5 * (1 - droit)) + 6 * Math.max(0, haut - 0.14);
+      L.push({ prix, p, d });
+    }
+  }
+  // it leaves in the direction it came with, then bends towards the water : the bend too stays clear of the towns
+  const trait = ({ p, d }) => [
+      [r.x[k], r.z[k]],
+      ...(d > 2.5 ? [[x + (dx / l) * 0.28 * d, z + (dz / l) * 0.28 * d]] : []),
+      p,
+    ],
+    large = (r.demi[bout] || 0.5) + 2,
+    loinDe = (P, w) => {
+      let m = 99;
+      for (let i = 1; i < P.length; i++)
+        for (let t = 0; t <= 1; t += 0.05)
+          m = Math.min(
+            m,
+            Math.hypot(
+              P[i - 1][0] + (P[i][0] - P[i - 1][0]) * t - w.x,
+              P[i - 1][1] + (P[i][1] - P[i - 1][1]) * t - w.z,
+            ),
+          );
+      return m;
+    };
+  const mieux = L.sort((a, b) => a.prix - b.prix).find((q) => {
+    const P = trait(q);
+    return P.every(([X, Z]) => X >= 0 && Z >= 0 && X <= c.LX && Z <= c.LZ) && V.every((w) => loinDe(P, w) > large);
+  });
+  if (!mieux) return null;
+  return {
+    op: "bend",
+    follow: true,
+    join: true,
+    target: r.id,
+    end: "mouth",
+    points: trait(mieux).map((p) => p.map((w) => +w.toFixed(3))),
+  };
 }
 export function alertesDetours(c, dit, S) {
   for (const { r, x, z } of sansFin(c))
@@ -219,6 +325,7 @@ export function alertesDetours(c, dit, S) {
       x,
       z,
       `${r.nom || "A river"} stops on dry land: lead it to the sea, to a lake, to another river or to the edge of the map`,
+      achemine(c, r, x, z),
     );
   for (const { i, x, z } of picsSurRoute(c, S)) {
     const g = rapetisse(c, i, S);

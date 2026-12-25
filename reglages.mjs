@@ -4,7 +4,24 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dossierDuJeu, trouve } from "./trouve-jeu.mjs";
-const F = join(dirname(fileURLToPath(import.meta.url)), "settings.json"),
+/** put here by the setup : installed.json, beside this folder, says where the maps, the settings and Python are. An update replaces this folder, never them */
+export const POSE = (() => {
+  try {
+    return JSON.parse(
+      readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "installed.json"), "utf8").replace(
+        /^\ufeff/,
+        "",
+      ),
+    );
+  } catch {
+    return null;
+  }
+})();
+if (POSE) {
+  process.env.CARTOGRAPHE_CARTES ||= POSE.maps;
+  process.env.CARTOGRAPHE_SETTINGS ||= POSE.settings;
+}
+const F = process.env.CARTOGRAPHE_SETTINGS || join(dirname(fileURLToPath(import.meta.url)), "settings.json"),
   VIDE = { browser: "", python: "", blender: "", game: "", places: "" },
   E = process.env;
 if (!existsSync(F))
@@ -34,7 +51,7 @@ const blenders = () =>
 const TROUVE = {
   browser: () => la(dansPF("Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/chrome.exe")),
   blender: () => E.BLENDER || la(blenders()),
-  python: () => "python",
+  python: () => (POSE?.python && existsSync(POSE.python) ? POSE.python : "python"),
 };
 const NOMS = {
   browser: ["A browser with WebGL2, Microsoft Edge or Google Chrome,", "draws the window and the pictures"],

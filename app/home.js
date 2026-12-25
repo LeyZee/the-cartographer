@@ -59,6 +59,52 @@ boite.onclick = (e) => {
 const compte = (n, un, l) => `${n.toLocaleString("en-US")} ${n === 1 ? un : l}`,
   contenu = (m) => `${compte(m.towns.length, "town", "towns")}, ${compte(m.gestures, "gesture", "gestures")}`,
   nomme = (m) => html("b", {}, html("bdi", { "data-as-typed": "" }, Nom(m)));
+/** the very first start : the example takes a few seconds, and the page says so instead of staying empty */
+const attends = () => {
+  $("#derniere").replaceChildren(
+    html(
+      "p",
+      { class: "mot", role: "status" },
+      "The example map is being drawn: a few seconds, this once. You can begin your own map now.",
+    ),
+  );
+  setTimeout(liste, 1200);
+};
+/** maps whose files are spoiled : named, the others stay in reach */
+const abimees = (l) => {
+  if (l.length)
+    $("#recentes").append(
+      html(
+        "div",
+        { class: "perdues" },
+        ...l.map((n) =>
+          html(
+            "p",
+            {},
+            html("b", { "data-as-typed": "" }, Nom({ name: n })),
+            html("small", {}, "This map cannot be read. Its files are still there, and nothing was changed."),
+          ),
+        ),
+      ),
+    );
+};
+const liste = () =>
+  lit("/api/cartes?lost")
+    .then((r) => {
+      cartes(r.maps);
+      perdues(r.lost);
+      abimees(r.broken || []);
+      if (r.drawing && !r.maps.length) attends();
+      else if (r.failed && !r.maps.length)
+        $("#derniere").replaceChildren(
+          html("p", { class: "mot mal" }, "The example map could not be drawn. You can still begin a map of your own."),
+        );
+    })
+    .catch(() => {
+      $("#derniere").replaceChildren(
+        html("p", { class: "mot mal" }, "The Cartographer's server is closed. Open The Cartographer again."),
+      );
+    });
 const image = (m) =>
   m.picture
     ? html("img", { alt: "", src: `/cartes/${encodeURIComponent(m.name)}/images/card.jpg?${m.picture}` })
@@ -323,8 +369,15 @@ const regarde = async () => {
   if (n && JSON.stringify(n) !== JSON.stringify(etat)) {
     const neuf = !etat;
     etat = n;
-    if (neuf) montre = !["ready", "update"].includes(n.game.state) || !["ready", "update"].includes(n.kit.state);
-    if (!$("#machine input:focus")) ordi();
+    if (neuf)
+      montre =
+        !!n.wrong ||
+        n.game.state === "away" ||
+        (["ready", "update"].includes(n.game.state) && !["ready", "update"].includes(n.kit.state));
+    /* without the game, drawing comes first : the seal above says it, and opens the rest */ if (
+      !$("#machine input:focus")
+    )
+      ordi();
   }
 };
 setInterval(() => {
@@ -353,19 +406,7 @@ const langues = () =>
   );
 await parle(langueVoulue());
 langues();
-await Promise.all([
-  lit("/api/cartes?lost")
-    .then((r) => {
-      cartes(r.maps);
-      perdues(r.lost);
-    })
-    .catch(() => {
-      $("#derniere").replaceChildren(
-        html("p", { class: "mot mal" }, "The Cartographer's server is closed. Open The Cartographer again."),
-      );
-    }),
-  regarde(),
-]);
+await Promise.all([liste(), regarde()]);
 document.documentElement.dataset.pret = "1";
 $("#derniere button")?.focus({ preventScroll: true });
 addEventListener("pageshow", (e) => {

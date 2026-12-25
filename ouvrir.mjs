@@ -8,10 +8,11 @@ import { basename, dirname, join } from "node:path";
 import { exemple, ICI } from "./charger.mjs";
 import { bruit, hasard, lisse } from "./app/noyau.js";
 import { tacheter } from "./app/sols.js";
+import { COTE, HAUT, MINI } from "./app/taille.js";
 import { litBois, litHex, litTerry, trouve } from "./projet.mjs";
 const UX = 0.666325,
   UZ = (UX * 2) / Math.sqrt(3),
-  MAX = 480,
+  MAX = HAUT,
   dit = (m) => {
     console.log(m);
     process.exit(1);
@@ -114,7 +115,7 @@ if (voir) {
       terry: F.terry || null,
       title: h?.carte || y?.nom,
       towns: h ? new Set(h.region.filter((r, i) => h.place[i] === 0)).size : 0,
-      whole: W <= MAX && H <= MAX,
+      whole: W <= COTE && H <= HAUT,
       max: MAX,
       picture: { w, h: g, cells: v },
     }),
@@ -152,8 +153,8 @@ const GW = h ? h.W : Math.round(y.haut.w / 8),
 let [c0, r0, W, H] = cadre === "all" ? [0, 0, GW, GH] : cadre.split(",").map(Number);
 if (![c0, r0, W, H].every(Number.isInteger)) dit("The frame is column,row,width,height, in whole hexes");
 c0 -= c0 & 1; // an even column first : odd ones stand half a hex higher
-if (W < 40 || H < 40 || W > MAX || H > MAX)
-  dit(`A frame of 40 to ${MAX} hexes each way is needed: this project has ${GW} x ${GH}`);
+if (W < MINI || H < MINI || W > COTE || H > HAUT)
+  dit(`A frame of ${MINI} to ${MAX} hexes each way is needed: this project has ${GW} x ${GH}`);
 if (c0 < 0 || r0 < 0 || c0 + W > GW || r0 + H > GH) dit(`This frame goes beyond the project, ${GW} x ${GH} hexes`);
 const LX = W * UX,
   LZ = H * UZ,
@@ -583,9 +584,7 @@ if (h) {
       return k;
     })([...new Set(h.terres)]),
     beau = (n) =>
-      n
-        .split("_")
-        .slice(pre)
+      (/_region_./.test(n) ? n.replace(/^.*?_region_/, "").split("_") : n.split("_").slice(pre))
         .map((q) => q.charAt(0).toUpperCase() + q.slice(1))
         .join(" ") || n,
     P = new Map(),

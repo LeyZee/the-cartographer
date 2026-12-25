@@ -66,8 +66,8 @@ try {
   const l = (await rpc("tools/list")).result.tools;
   ok(
     "tools",
-    l.length === 71 &&
-      JSON.stringify(l).length < 84e3 &&
+    l.length === 76 &&
+      JSON.stringify(l).length < 91e3 &&
       l.every((t) => t.description.length > 20 && t.inputSchema.type === "object"),
     l.length,
   );

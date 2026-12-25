@@ -166,6 +166,7 @@ try {
   IM && (await photo(join(IM, "zones.png")));
   await N.glisse([m, [m[0] + 30, m[1]], m, [m[0] - 30, m[1]], m]);
   await attend(900);
+  for (let i = 0; i < 40 && (await ev(`CARTOGRAPHE.T.carte.passe.length`)) !== 1; i++) await attend(200);
   const d = await ev(`[document.querySelector("#dit").textContent,CARTOGRAPHE.T.carte.passe.length]`);
   ok("the hand is told too, and its dab goes away", /Protected/.test(d[0]) && d[1] === 1, JSON.stringify(d));
   ok("no error in the page", !N.erreurs.length, N.erreurs.join("\n"));

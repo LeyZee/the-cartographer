@@ -197,7 +197,10 @@ const paysDe = (k, n) => {
 const net = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 // ---- every gesture : what the AI writes -> what the core applies
-const routeDe = async (k, p) => (await api(`/api/carte/${k.n}/road?x=${p[0]}&z=${p[1]}`)).road;
+const routeDe = async (k, p) => {
+  const j = await api(`/api/carte/${k.n}/road?x=${p[0]}&z=${p[1]}`);
+  return j.road && { ...j.road, drawn: j.drawn };
+};
 const POINTS = {
     type: "array",
     minItems: 1,
@@ -581,7 +584,7 @@ const G = {
       ...(a.width ? { width: u(a.width) } : {}),
       kind: a.kind || "road",
       tidy: true,
-      square: 2,
+      square: 3,
       name: a.name,
       guide: a.find_the_way || undefined,
     }),
@@ -615,7 +618,7 @@ const G = {
         old,
         points: [r.P[i], ...P.slice(1, -1), r.P[j]].map((p) => p.map((v) => +v.toFixed(3))),
         width: +(r.demi * 2).toFixed(3),
-        square: 2,
+        square: 3,
         free: a.straight || undefined,
       };
     },
@@ -637,12 +640,12 @@ const G = {
         width: +(q.road.demi * 2).toFixed(3),
         free: true,
         clean: true,
-        square: 2,
+        square: 3,
       };
     },
   ],
   erase_road: [
-    "Wipe a road off the map: its drawing, its passage and its bridges. With one point and no radius, the whole stretch goes, from one crossroads or dead end to the next; with a radius, only what lies under the line.",
+    "Wipe a road off the map: its drawing, its passage and its bridges. With one point and no radius, the whole stretch goes, from one crossroads or dead end to the next, and never another drawn road, even one that touches it; with a radius, only what lies under the line.",
     { points: POINTS, radius: N("In hexes: a brush instead of a whole stretch", 0.5, 20) },
     ["points"],
     async (k, a) => {
@@ -655,6 +658,7 @@ const G = {
         stretch: true,
         points: r.P.map((p) => p.map((v) => +v.toFixed(3))),
         ends: r.bouts.map((b) => (b === "cross" ? 0 : 1)),
+        road: r.drawn || "",
       };
     },
   ],
@@ -679,6 +683,27 @@ const G = {
       ...(a.kinds ? { kinds: a.kinds } : {}),
       ...(a.towns?.length ? { towns: a.towns } : {}),
       ...(a.armies?.length ? { armies: a.armies } : {}),
+    }),
+  ],
+  tint_ground: [
+    "Tint the ground without changing its texture: wide soft patches that break its repetition. land does it by itself (damp ground darker, backs of hills lighter, roadsides worn). The game's own map keeps three quarters of its land neutral and uses next to no colour. Not seen in game yet.",
+    {
+      points: POINTS,
+      radius: N("In hexes. Wide is better: 6 to 20", 1, 40),
+      mode: S("Default land", ["land", "light", "dark", "colour", "clear"]),
+      colour: S("#rrggbb, with mode colour"),
+      strength: N("Default 0.5", 0.05, 1),
+      soft_edge: N("Default 0.8", 0.35, 1),
+    },
+    ["points", "radius"],
+    (k, a) => ({
+      op: "tint",
+      points: ligne(k, a.points),
+      radius: u(a.radius),
+      mode: a.mode || (a.colour ? "colour" : "land"),
+      colour: a.colour,
+      strength: a.strength ?? 0.5,
+      edge: a.soft_edge ?? 0.8,
     }),
   ],
   dress: [
@@ -907,6 +932,25 @@ const G = {
     ["town"],
     (k, a) => ({ op: "harbour", town: a.town, ...(a.harbour === false ? { on: false } : {}) }),
   ],
+  draw_wall: [
+    "Draw a whole wall in one gesture: whole pieces of one model meet without a gap along the line, a tower of the same family stands at each corner, and the wall goes down a slope in steps. Each piece stays an object of its own.",
+    {
+      wall: S("Model of one straight piece of wall, from list_library"),
+      points: POINTS,
+      towers: B("False for a wall without towers"),
+      closed: B("The wall comes back to its first point"),
+      scale: N("1 is the size of the model", 0.05, 40),
+    },
+    ["wall", "points"],
+    async (k, a) => {
+      const m = await modeleDe(k, a.wall),
+        P = a.points.map((p) => vers(k, p)),
+        r = await api(
+          `/api/carte/${k.n}/rampart?wall=${encodeURIComponent(m.model)}&points=${encodeURIComponent(JSON.stringify(P))}&scale=${a.scale || 1}${a.towers === false ? "&tower=no" : ""}${a.closed == null ? "" : "&closed=" + (a.closed ? 1 : 0)}`,
+        );
+      return { op: "rampart", pieces: r.pieces, note: { title: "Drew a wall" } };
+    },
+  ],
   place_object: [
     "Place one object or one mountain of the game, standing, tipped over, raised or on another object. See list_library for the models.",
     {
@@ -915,11 +959,21 @@ const G = {
       facing: N("Degrees", -360, 360),
       scale: N("1 is the size of the model", 0.05, 40),
       ...TENUE,
+      join: B(
+        "A wall, a tower, a fence or a bridge joins the end of the one that stands nearest to at, without a gap, and turns the corner if at lies to one side",
+      ),
     },
     ["model", "at"],
     async (k, a) => {
       const m = await modeleDe(k, a.model),
         [x, z] = vers(k, a.at);
+      if (a.join) {
+        const size = a.stretch || Array(3).fill(a.scale || 1),
+          q = await api(
+            `/api/carte/${k.n}/joint?model=${encodeURIComponent(m.model)}&x=${x}&z=${z}&yaw=${a.facing || 0}&size=${JSON.stringify(size)}`,
+          );
+        return { op: "place", model: m.model, x: q.x, z: q.z, hold: "ground", rot: [0, q.yaw, 0], size, lift: q.lift };
+      }
       return {
         op: "place",
         model: m.model,
@@ -1031,6 +1085,45 @@ const G = {
     },
     ["ids", "by"],
     (k, a) => ({ op: "copy", ids: a.ids, dx: +(a.by[0] * k.UX).toFixed(3), dz: +(-a.by[1] * k.UZ).toFixed(3) }),
+  ],
+  link_objects: [
+    "Link objects into a set, such as a farm: what changes in one copy changes in all, wherever each stands and however it is turned. Copy it with place_copy. All the pieces of a copy moved together move that copy alone. With a piece of a set among the ids, the others join it, in every copy.",
+    {
+      ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 400 },
+      apart: B("These copies become ordinary objects again"),
+    },
+    ["ids"],
+    (k, a) => ({ op: "link", targets: a.ids, ...(a.apart ? { off: true } : {}) }),
+  ],
+  place_copy: [
+    "Place one more copy of a linked set (see link_objects). Turn each copy, so that no two look alike.",
+    {
+      like: S("Id of any piece of the set, from inspect"),
+      at: LIEU,
+      turn: N("Degrees. By default as the copy given", -360, 360),
+      scale: N("1 is the first copy's size", 0.05, 20),
+    },
+    ["like", "at"],
+    (k, a) => {
+      const [x, z] = vers(k, a.at);
+      return {
+        op: "stamp",
+        like: a.like,
+        x,
+        z,
+        ...(a.turn != null ? { turn: a.turn } : {}),
+        ...(a.scale ? { size: a.scale } : {}),
+      };
+    },
+  ],
+  ground_to_object: [
+    "Bring the ground to the foot of objects that stand too high or too low: they do not move, the land rises or sinks under them and joins the land around. Roads and water stay.",
+    {
+      ids: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 400 },
+      edge: N("How far the ground takes to join the land around. By default twice the step", 0.2, 8),
+    },
+    ["ids"],
+    (k, a) => ({ op: "bed", targets: a.ids, ...(a.edge ? { edge: a.edge } : {}) }),
   ],
   remove_objects: [
     "Remove objects by id (from inspect).",
@@ -1225,10 +1318,10 @@ async function opDe(k, nom, a) {
     a.owner ??= a.dukedom;
     delete a.dukedom;
   }
-  for (const q of g[2]) if (a[q] == null) throw Error(`${nom} needs "${q}"`);
   for (const q in a)
     if (!g[1][q] && !["map", "picture", "dry_run", ...Object.keys(DIRE)].includes(q))
       throw Error(`${nom} does not know "${q}". It takes: ${Object.keys(g[1]).join(", ")}`);
+  for (const q of g[2]) if (a[q] == null) throw Error(`${nom} needs "${q}"`);
   if (nom === "shape_land" && (a.amount == null) === (a.level == null))
     throw Error('shape_land needs either "amount" or "level"');
   return net({
@@ -1326,11 +1419,13 @@ async function gestes(k, liste, voir, blanc) {
       faits.push(
         `${nom} done, gesture ${r.id}` +
           (r.touches ? `. CAREFUL: it changes ${r.touches}` : "") +
+          (r.place ? `. CAREFUL: ${r.place}. find_places gives hexes that suit a town, undo takes this one back` : "") +
           (r.gone ? `. Gone: ${r.gone.join(", ") || "nothing"}` : "") +
           (r.towns_left ? `. Still standing: ${r.towns_left.join(", ")}; name them in "towns" to raze them` : "") +
           (r.armies_left ? `. Armies left: ${r.armies_left.join(", ")}` : "") +
           (r.crossing && (nom !== "draw_river" || liste.length < 2) ? `. ${r.crossing}` : "") +
           (r.water ? `. ${r.water}` : "") +
+          (r.followed ? `. ${r.followed}` : "") +
           (r.bridges_over_ships || [])
             .map((b) =>
               b.reaches_both_banks
@@ -1572,7 +1667,7 @@ const OUT = {
     },
   ],
   fix_warnings: [
-    "Mend the warnings that have an exact repair: bridges and banks, borders between grounds, twin peaks, stray pieces of regions, quays, seas and coasts without a decision. check says which ones. It goes on until none is left or the limit is reached; each repair is a gesture that undo takes back.",
+    "Mend the warnings that have an exact repair: bridges and banks, rivers that stop on dry land, objects the game does not have, borders between grounds, twin peaks, stray pieces of regions, quays, seas and coasts without a decision. check says which ones. It goes on until none is left or the limit is reached; each repair is a gesture that undo takes back.",
     {
       type: S("Only this kind, the word in brackets in check. Without it, every kind"),
       limit: N("Repairs at most, 40 by default", 1, 200),
@@ -2059,7 +2154,7 @@ const OUT = {
     },
   ],
   list_library: [
-    "The objects that can be placed: with whole_game about 2600 of the game, else those this map uses already. Each has a plain name, a kind and a people. The kinds fx, lamp and sound are fires, smokes, mists, lights and sounds of the game, placed like objects (life:...). search forgives misspellings, and reads English and French words: torch, field, graveyard, cliff. Without search, kind nor people, lists the kinds. place_object brings a new one to the map by itself; see_objects shows it first.",
+    "The objects that can be placed: with whole_game about 2800 of the game, else those this map uses already. Each has a plain name, a kind and a people. The kinds fx, lamp and sound are fires, smokes, mists, lights and sounds of the game, placed like objects (life:...). search forgives misspellings, and reads English and French words: torch, field, graveyard, cliff. Without search, kind nor people, lists the kinds. place_object brings a new one to the map by itself; see_objects shows it first.",
     {
       search: S("Words: what it is, what it looks like, or its file name"),
       kind: S(
@@ -2270,7 +2365,7 @@ const OUT = {
     true,
   ],
   open_project: [
-    "Open a map made with CAIME (map.hex) or Terry (.terry), as a copy: the project itself is only read, never changed. Without a path, lists the projects found on this computer. With a path and no name, says what the project holds. A project of more than 480 hexes a side needs a frame.",
+    "Open a map made with CAIME (map.hex) or Terry (.terry), as a copy: the project itself is only read, never changed. Without a path, lists the projects found on this computer. With a path and no name, says what the project holds. The largest maps of the game open whole; give a frame to take only a part.",
     {
       path: S("The folder of the project, or its map.hex or .terry file"),
       name: S("Name of the new map: letters, digits and dashes"),
@@ -2284,7 +2379,7 @@ const OUT = {
         minItems: 4,
         maxItems: 4,
         description:
-          "Only this part: column and row of the north-west corner, width, height, in hexes. 40 to 480 each way",
+          "Only this part: column and row of the north-west corner, width, height, in hexes. 40 at least each way",
       },
     },
     [],
@@ -2476,10 +2571,10 @@ async function appelle(p) {
     }
     const o = OUT[n];
     if (!o) throw Error("Unknown tool: " + n);
-    for (const q of o[2]) if (a[q] == null) throw Error(`${n} needs "${q}"`);
     for (const q in a)
       if (!o[1][q] && q !== "map" && !(q === "picture" && !a[q]))
         throw Error(`${n} does not know "${q}". It takes: ${[...Object.keys(o[1]), "map"].join(", ")}`);
+    for (const q of o[2]) if (a[q] == null) throw Error(`${n} needs "${q}"`);
     return { content: await o[3](o[4] ? null : await carte(a), a) };
   } catch (e) {
     return { content: [texte(e.message)], isError: true };
@@ -2489,7 +2584,20 @@ async function appelle(p) {
 const mots = process.argv.slice(2),
   entree = async (s) => {
     const { readFileSync } = await import("node:fs"),
-      t = s == null ? "{}" : s === "-" ? readFileSync(0, "utf8") : s[0] === "@" ? readFileSync(s.slice(1), "utf8") : s;
+      t =
+        s == null
+          ? "{}"
+          : s === "-"
+            ? readFileSync(0, "utf8")
+            : s[0] === "@"
+              ? (() => {
+                  try {
+                    return readFileSync(s.slice(1), "utf8");
+                  } catch (e) {
+                    throw Error(`${s.slice(1)} ${e.code === "ENOENT" ? "is not there" : "cannot be read"}`);
+                  }
+                })()
+              : s;
     try {
       return JSON.parse(t.replace(/^\ufeff/, ""));
     } catch (e) {

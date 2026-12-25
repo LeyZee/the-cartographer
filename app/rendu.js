@@ -1,6 +1,6 @@
 // rendu.js - the live view : the game's camera, models, ground textures and light, tuned by eye on pictures of the game.
 // Every object reads the height of the ground on the graphics card, so sculpting only sends the few pixels that moved.
-import { borne, lisse, bandes, filDeRoute, solDuJeu } from "./noyau.js";
+import { borne, lisse, nappe, filDeRoute, solDuJeu } from "./noyau.js";
 import { enRuine, regionEn, teintes } from "./regions.js";
 import { feuxDe } from "./objets.js";
 import { cerne, perle, semblant, vie } from "./vie.js";
@@ -97,7 +97,7 @@ const SOL_FS =
   TETE +
   HAUT +
   COMMUN +
-  `in vec3 vP;out vec4 o;uniform usampler2D uP;uniform sampler2D uPT;uniform float uReg;uniform uvec2 uRegS;uniform sampler2D uMega,uRuban;uniform float uRub;uniform usampler2D uT,uR;uniform float uJeu,uTemps;uniform vec4 uPinceau,uPinceau2,uRase;uniform vec3 uPinceauC;uniform uvec4 uClos,uClos2,uBois;uniform uint uGue,uFleuve;uniform float uRelief,uPente,uPas,uRoy;uniform uint uEther;
+  `in vec3 vP;out vec4 o;uniform usampler2D uP;uniform sampler2D uPT;uniform float uReg;uniform uvec2 uRegS;uniform sampler2D uMega,uRuban,uTeinte;uniform float uRub;uniform usampler2D uT,uR;uniform float uJeu,uTemps;uniform vec4 uPinceau,uPinceau2,uRase;uniform vec3 uPinceauC;uniform uvec4 uClos,uClos2,uBois;uniform uint uGue,uFleuve;uniform float uRelief,uPente,uPas,uRoy;uniform uint uEther;
 /* the region under a place : the nearest hex among the columns around, the grid square on the whole kingdom */
 uint pays(vec2 p){ivec2 z=textureSize(uP,0);vec2 u=uL/vec2(z);int q=int(floor(p.x/u.x));float h=(uL.y-p.y)/u.y;if(uRoy>0.){return texelFetch(uP,clamp(ivec2(q,int(floor(h))),ivec2(0),z-1),0).r;}float m=1e9;ivec2 b=ivec2(0);for(int i=-1;i<=1;i++){int a=q+i;float d=(a&1)==1?0.:.5;int l=int(round(h-d));vec2 e=vec2(p.x-(float(a)+.5)*u.x,(h-d-float(l))*u.y);float w=dot(e,e);if(w<m){m=w;b=ivec2(a,l);}}return texelFetch(uP,clamp(b,ivec2(0),z-1),0).r;}
 float gr(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float br(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gr(i),gr(i+vec2(1,0)),f.x),mix(gr(i+vec2(0,1)),gr(i+vec2(1,1)),f.x),f.y);}
@@ -120,6 +120,7 @@ void main(){vec2 e=vec2(uPas,0.);vec3 n=normalize(vec3(hauteur(vP.xz-e.xy)-haute
   float ro=smoothstep(.72,.93,1.-n.y+.45);if(ro>0.){float st=br(vec2(vP.y*3.1+br(vP.xz*.7)*2.4,vP.x*.35+vP.z*.3)),gg=br(vP.xz*2.6),pg=br(vP.xz*8.);a*=mix(1.,(.62+.5*st)*(.78+.34*gg)*mix(.86+.28*pg,1.,loin),ro);vec2 g=vec2(br(vP.xz*2.6+vec2(.2,0.))-gg,br(vP.xz*2.6+vec2(0.,.2))-gg);n=normalize(n-vec3(g.x,0.,g.y)*1.7*ro*(1.-loin*.8));}
   float bo=smoothstep(.38,.62,q.y+.24*(br(vP.xz*1.4)-.5));if(bo>0.){vec2 p=vP.xz*2.1,h=vec2(.16,0.);float c0=cime(p);vec2 g=vec2(cime(p-h.xy)-cime(p+h.xy),cime(p-h.yx)-cime(p+h.yx));vec3 nb=normalize(n+vec3(g.x,0.,g.y)*1.35*(1.-loin));float v=br(vP.xz*.22)*.6+br(vP.xz*.9)*.4;vec3 f=mix(vec3(.034,.058,.018),vec3(.085,.105,.030),v);{vec3 m0=lin(texture(uMega,uv).rgb);f=mix(f,m0,.38);f=mix(f,m0*vec3(.62,.50,.66)*(.75+.5*v),smoothstep(1.,1.25,min(m0.r,m0.b)/max(m0.g,.001)));}      /* the mirror wood keeps the colour of its ground */f*=mix(mix(.34,1.25,c0),.92,loin);a=mix(a,f,bo);n=normalize(mix(n,nb,bo));}
   float s=piste(uv);if(s>0.&&mer<.5){float lo=mix(.74,.42,loin);a=mix(a,vec3(.335,.205,.098),smoothstep(lo,lo+.2,s)*.9);}}      // seen from afar, a road is a thin warm thread
+ a*=texture(uTeinte,uv).rgb+.498;      /* the tint : the compiler keeps half of it over the grey, and the ground is taken at twice the result (a supposition, not seen in game yet) */
  if(uJeu>0.){ivec2 t=ivec2(uv*vec2(textureSize(uT,0)));uint c=texelFetch(uT,t,0).r,r=texelFetch(uR,t,0).r;vec3 k=a;float m=0.;
   if(r>0u){k=vec3(1.,.62,.04);m=.9;}else if(c==uClos.x||c==uClos.y){k=vec3(.45,.02,.01);m=.62;}else if(c==uClos.z||c==uClos.w){k=vec3(.62,.17,.01);m=.62;}else if(c==uClos2.x||c==uClos2.y||c==uClos2.z){k=vec3(.03,.10,.35);m=.6;}else if(c==uGue){k=vec3(.10,.55,.42);m=.6;}else if(c==uClos2.w){k=vec3(.55,.42,.08);m=.4;}
   a=mix(a,k,m*uJeu);}
@@ -159,7 +160,7 @@ void main(){vec4 m0=texelFetch(uMat,ivec2(vM,0),0),m1=texelFetch(uMat,ivec2(vM,1
  vec4 t=m0.x<0.?vec4(.545,.518,.49,1.):texture(uTex,vec3(vU,m0.x));float al=1.;
  if(m0.y>0.){vec2 z=vU*512.;float l=.5*log2(max(dot(dFdx(z),dFdx(z)),dot(dFdy(z),dFdy(z)))+1e-6);al=t.a*(1.+max(l,0.)*.28);al=uA2C>0.?(al-.4)/max(fwidth(al),1e-3)+.5:al;if(al<(uA2C>0.?.06:.4))discard;}
   /* the rock of a mountain (the gain further down : 166 patches of rock laid over six photos of the game, 22.12.2026) : its colour in full, and the relief carved in it. The frame comes from the slope of the picture on the screen */
- if((fl&2)!=0){float k=texelFetch(uMat,ivec2(vM,3),0).x;if(k>.5){t.rgb=texture(uRoc,vec3(vU,k*2.-2.)).rgb;vec2 q=texture(uRoc,vec3(vU,k*2.-1.)).rg*2.-1.;vec3 dx=dFdx(vP),dy=dFdy(vP);vec2 ux=dFdx(vU),uy=dFdy(vU);vec3 px=cross(dy,n),py=cross(n,dx),T=px*ux.x+py*uy.x,B=px*ux.y+py*uy.y;float s=max(dot(T,T),dot(B,B)),g=dot(cross(dx,dy),n)<0.?-1.:1.;if(s>0.){float e=g/sqrt(s);n=normalize(n*sqrt(max(1.-dot(q,q),.05))+(T*q.x+B*q.y*uRocS)*e);}}}
+ if((fl&2)!=0){float k=texelFetch(uMat,ivec2(vM,3),0).x;if(k<-.5){vec3 g=pow(abs(n),vec3(5.)),p=vP/3.4;g/=g.x+g.y+g.z;t.rgb=texture(uTex,vec3(p.zy*vec2(1.,-1.),m0.x)).rgb*g.x+texture(uTex,vec3(p.xz,m0.x)).rgb*g.y+texture(uTex,vec3(p.xy*vec2(1.,-1.),m0.x)).rgb*g.z;}else if(k>.5){t.rgb=texture(uRoc,vec3(vU,k*2.-2.)).rgb;vec2 q=texture(uRoc,vec3(vU,k*2.-1.)).rg*2.-1.;vec3 dx=dFdx(vP),dy=dFdy(vP);vec2 ux=dFdx(vU),uy=dFdy(vU);vec3 px=cross(dy,n),py=cross(n,dx),T=px*ux.x+py*uy.x,B=px*ux.y+py*uy.y;float s=max(dot(T,T),dot(B,B)),g=dot(cross(dx,dy),n)<0.?-1.:1.;if(s>0.){float e=g/sqrt(s);n=normalize(n*sqrt(max(1.-dot(q,q),.05))+(T*q.x+B*q.y*uRocS)*e);}}}
  vec3 a=lin(t.rgb);if((fl&2)!=0)a*=mix(vec3(1.),vec3(1.50,1.48,1.33),uLoin.w);float mx=max(a.r,max(a.g,a.b));
  /* the game tints a plant three times over, vertex by vertex : the gold of the crown, the dark hollow, the green below */
  if(m2.w<.5){vec4 q2=texelFetch(uMat,ivec2(vM,3),0),q3=texelFetch(uMat,ivec2(vM,4),0);a=(max(mx-(mx-a)*m1.w,0.)*m1.rgb*vT.r+max(mx-(mx-a)*q2.w,0.)*q2.rgb*vT.g+max(mx-(mx-a)*q3.w,0.)*q3.rgb*vT.b+a*clamp(1.-vT.r-vT.g-vT.b,0.,1.))*m2.rgb;if(m0.y>0.)a*=m2.r>2.&&m1.r>m1.g?mix(vec3(.12,.15,.20),vec3(3.05,2.38,.58),smoothstep(.30,1.,vT.a)*smoothstep(.22,1.,vT.a)):m2.r>1.5?mix(vec3(.22,.29,.36),vec3(1.22,1.42,1.62),vT.a):vec3(mix(.75,1.45,vT.a));}
@@ -550,6 +551,32 @@ export class Rendu {
           b.sommets[v] = fait.get(c);
         }
       } // the crops share one picture in the game, which lights them more than its trees : ripe wheat is golden
+    /* the invented mountains (exemple.mjs) hold their rock by one slanting projection, which draws it out into hairs on every wall that faces another way. They are known by that very projection : their rock is laid along the three axes in the shader. A mountain of the game keeps the coordinates CA gave it */
+    const biais = new Set();
+    {
+      const S = b.sommets,
+        I = b.indices,
+        dv = S && new DataView(S.buffer, S.byteOffset, S.byteLength),
+        demiF = (h) => {
+          const e = (h >> 10) & 31,
+            m = h & 1023;
+          return (h >> 15 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24);
+        };
+      if (dv)
+        for (const q of Object.values(sc.modeles))
+          if (q.sorte === "mont") {
+            const L = [];
+            let bon = true;
+            for (let k = 0; k < q.n && bon; k += Math.max(1, q.n >> 6)) {
+              const v = I[q.d + k] * 20,
+                [x, y, z] = [0, 4, 8].map((o) => dv.getFloat32(v + o, true));
+              bon =
+                Math.abs(demiF(dv.getUint16(v + 12, true)) - (x + y * 0.5) / 3.4) < 0.01 &&
+                Math.abs(demiF(dv.getUint16(v + 14, true)) - (z * 0.75 - y * 0.85) / 3.4) < 0.01;
+            }
+            if (bon) for (let k = 0; k < q.n; k++) biais.add(S[I[q.d + k] * 20 + 19]);
+          }
+    }
     const m = new Float32Array(MA.length * 20),
       N = MA.length;
     MA.forEach((q, i) => {
@@ -557,6 +584,7 @@ export class Rendu {
       m.set(q.eau ? [1, 1, 1, 1] : q.trois ? q.trois[0] : [...q.teinte, q.sat], (N + i) * 4);
       m.set(q.eau ? [1, 1, 1, 1] : [...q.gain, q.trois ? 0 : 1], (2 * N + i) * 4);
       if (this.tRoc && q.roche != null) m[(3 * N + i) * 4] = q.roche + 1;
+      else if (biais.has(i)) m[(3 * N + i) * 4] = -1;
       if (q.trois) {
         m.set(q.trois[1], (3 * N + i) * 4);
         m.set(q.trois[2], (4 * N + i) * 4);
@@ -739,7 +767,7 @@ export class Rendu {
   }
   lache(v) {
     const gl = this.gl;
-    for (const k of ["H", "S", "T", "R", "P", "PT", "mega", "O"]) gl.deleteTexture(v[k]);
+    for (const k of ["H", "S", "T", "R", "P", "PT", "K", "mega", "O"]) if (v[k]) gl.deleteTexture(v[k]);
     gl.deleteFramebuffer(v.fMega);
     gl.deleteFramebuffer(v.fO);
     for (const q of Object.values(v.lots)) {
@@ -1024,7 +1052,7 @@ export class Rendu {
     const gl = this.gl,
       c = v.carte,
       s = v.sale;
-    for (const k of ["H", "S", "T", "R", "P"])
+    for (const k of ["H", "S", "T", "R", "P", "K"])
       if (sale[k]) {
         const [a, b, d, e] = sale[k],
           q = s[k];
@@ -1124,6 +1152,34 @@ export class Rendu {
         gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
         if (k === "S") this.peint(v, x / w, y / h, X / w, Y / h);
       }
+    if (s.K && c.C.K) {
+      const { a, w, h } = c.C.K;
+      if (!v.K)
+        v.K = this.tex(gl.TEXTURE_2D, (g) => {
+          g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, w, h);
+          this.net(g.TEXTURE_2D, g.LINEAR);
+        });
+      const x = Math.max(0, s.K[0]),
+        y = Math.max(0, s.K[1]),
+        X = Math.min(w, s.K[2]),
+        Y = Math.min(h, s.K[3]);
+      gl.bindTexture(gl.TEXTURE_2D, v.K);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, w);
+      if (X > x && Y > y)
+        gl.texSubImage2D(
+          gl.TEXTURE_2D,
+          0,
+          x,
+          y,
+          X - x,
+          Y - y,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          new Uint8Array(a.buffer, a.byteOffset + (y * w + x) * 4),
+        );
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+    }
     if (s.H && !s.inst) {
       const kx = c.LX / c.C.H.w,
         kz = c.LZ / c.C.H.h,
@@ -1180,7 +1236,7 @@ export class Rendu {
     }
     if (s.arb) this.bois(v);
     if (s.H && !s.arb) this.releve(v, s.H);
-    if (s.eau) {
+    if (s.eau || (s.H && c.lacs.length && c.W * c.H < 25e3)) {
       const F = [];
       for (const r of c.eau) {
         const n = r.x.length,
@@ -1213,7 +1269,7 @@ export class Rendu {
         const kx = c.LX / c.C.T.w,
           kz = c.LZ / c.C.T.h;
         for (const l of c.lacs)
-          for (const [j, i0, i1] of bandes(c, l)) {
+          for (const [j, i0, i1] of nappe(c, l)) {
             const x0 = Math.max(0, (i0 - 1) * kx),
               x1 = Math.min(c.LX, (i1 + 2) * kx),
               z1 = Math.min(c.LZ, c.LZ - (j - 1) * kz),
@@ -1439,6 +1495,17 @@ export class Rendu {
     this.lie(4, gl.TEXTURE_2D, v.O, u.uOmbre);
     this.lie(5, gl.TEXTURE_2D, v.mega, u.uMega);
     this.lie(8, gl.TEXTURE_2D, this.tRub || null, u.uRuban);
+    this.lie(
+      9,
+      gl.TEXTURE_2D,
+      v.K ||
+        (this.tGris ||= this.tex(gl.TEXTURE_2D, (g) => {
+          g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, 1, 1);
+          g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
+          this.net(g.TEXTURE_2D, g.LINEAR);
+        })),
+      u.uTeinte,
+    );
     gl.uniform1f(u.uRub, this.tRub ? 1 : 0);
     gl.uniformMatrix4fv(u.uSol, false, this.vpSoleil());
     gl.uniform3f(u.uOeil, ...c.oeil);

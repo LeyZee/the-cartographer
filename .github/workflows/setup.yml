@@ -1,0 +1,63 @@
+# Makes the setup on a Windows of GitHub, from this repository alone, then installs it, updates it, breaks it and removes it for real.
+# This Windows is new each time, and the trial hides the Node.js and the Python that GitHub leaves on it: it is our blank computer.
+# The branch next is where a version is tried before it reaches main.
+# A tag such as v0.2.0 also prepares a release, as a draft: a person reads it and publishes it.
+name: Setup
+on:
+  push:
+    branches: [main, next]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  setup:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python modules
+        run: python -m pip install -r requirements.txt
+      - name: The tag says the version of the tool
+        if: github.ref_type == 'tag'
+        run: |
+          $v = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "The tag ${{ github.ref_name }} is not the version $v of package.json" }
+      - name: The documentation says what the tool does
+        run: node tests/docs.test.mjs
+      - name: Make
+        run: node setup/build.mjs "$env:RUNNER_TEMP\made"
+      - name: Install, update, break and remove
+        run: node setup/try.mjs "$env:RUNNER_TEMP\made" "$env:RUNNER_TEMP\try"
+      - name: Go through the windows
+        run: .\setup\click.ps1 "$env:RUNNER_TEMP\made\The-Cartographer-Setup.exe" "$env:RUNNER_TEMP\click"
+        shell: powershell
+      - name: What the trial saw
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trace
+          path: ${{ runner.temp }}\try\trace-*.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: The-Cartographer-Setup
+          path: ${{ runner.temp }}\made\*
+          if-no-files-found: error
+      - name: Prepare the release, as a draft
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $made = "$env:RUNNER_TEMP\made"
+          $notes = "$env:RUNNER_TEMP\notes.md"
+          $sum = (Get-FileHash "$made\The-Cartographer-Setup.exe" -Algorithm SHA256).Hash.ToLower()
+          $text = (Get-Content setup\notes.md -Raw) + "`nSHA-256 of The-Cartographer-Setup.exe: ``$sum```n"
+          [IO.File]::WriteAllText($notes, $text)
+          gh release create "${{ github.ref_name }}" (Get-ChildItem $made -File).FullName --draft --title "The Cartographer ${{ github.ref_name }}, early version" --notes-file $notes

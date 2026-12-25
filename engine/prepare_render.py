@@ -9,12 +9,12 @@ import os
 import sys
 import time
 
-import cv2
 import numpy as np
 from PIL import Image
 
 import game
 import map_folder as F
+import pictures
 from export import VERTEX, read_json
 
 GROUND_STEPS = 26  # pixels per unit
@@ -40,9 +40,9 @@ class Map:
         x = np.asarray(x / self.width * columns - 0.5, np.float32)
         y = np.asarray((1 - z / self.depth) * rows - 0.5, np.float32)
         out = np.empty(len(x), np.float32)
-        for i in range(0, len(x), 30000):  # OpenCV refuses longer lines
+        for i in range(0, len(x), 30000):
             part = slice(i, i + 30000)
-            out[part] = cv2.remap(self.heights, x[None, part], y[None, part], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            out[part] = pictures.sample(self.heights, x[part], y[part])
         return out
 
     def model(self, name):
@@ -69,12 +69,12 @@ class Map:
             layer = self.scene["sols"].get(str(number))
             if layer is None:
                 continue
-            soft = cv2.GaussianBlur((numbers == number).astype(np.float32), (0, 0), 0.9)
-            weight = cv2.resize(soft, (width, height), interpolation=cv2.INTER_LINEAR)
+            soft = pictures.soften((numbers == number).astype(np.float32), 0.9)
+            weight = pictures.resize(soft, width, height, nearest=False)
             if weight.max() < 0.02:
                 continue
             texture = np.array(self.textures[layer, :, :, :3], np.float32)
-            colour += cv2.remap(texture, x, y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP) * weight[..., None]
+            colour += pictures.sample(texture, x, y, wrap=True) * weight[..., None]
             total += weight
         return (colour / np.maximum(total, 1e-3)[..., None]).clip(0, 255).astype(np.uint8)
 

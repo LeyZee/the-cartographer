@@ -61,17 +61,36 @@ export function poignees(o) {
     const q = o.R.projette(o.vue().cam, x, y, z);
     return q && [q[0] * s.clientWidth, q[1] * s.clientHeight];
   };
+  /** the middle of a piece, and its reach when it is held by one end, as walls often are : round the point it hangs from, the ring would run across its body and a hand that pulls the wall would turn it */
+  const milieu = (c, i) => {
+    const m = c.sc.modeles[i.m];
+    if (i.s === "mont" || i.ville || !m?.lo) return [i.p[0], i.p[2]];
+    const u = (m.lo[0] + m.hi[0]) / 2,
+      w = (m.lo[2] + m.hi[2]) / 2,
+      a = (m.hi[0] - m.lo[0]) / 2,
+      b = (m.hi[2] - m.lo[2]) / 2;
+    if (Math.hypot(u, w) < 0.15 * Math.hypot(a, b)) return [i.p[0], i.p[2]];
+    const M = c.mDe(i);
+    return [
+      i.p[0] + u * M[0] + w * M[6],
+      i.p[2] + u * M[2] + w * M[8],
+      Math.hypot(a * Math.hypot(M[0], M[2]), b * Math.hypot(M[6], M[8])),
+    ];
+  };
   /** where they stand now : the middle, the reach, and the three rings as pairs of directions */
   function pose() {
     const c = o.carte(),
       I = L.map((id) => c.inst.get(id)).filter(Boolean);
     if (!I.length) return null;
     const n = I.length,
-      x = I.reduce((a, i) => a + i.p[0], 0) / n,
-      z = I.reduce((a, i) => a + i.p[2], 0) / n,
+      C = I.map((i) => milieu(c, i)),
+      x = C.reduce((a, q) => a + q[0], 0) / n,
+      z = C.reduce((a, q) => a + q[1], 0) / n,
       y = I.reduce((a, i) => a + c.yDe(i), 0) / n,
       t = n === 1 ? tenueDe(c, I[0]) : { rot: [0, main?.tour || 0, 0], size: [1, 1, 1], lift: 0 },
-      large = Math.max(...I.map((i) => Math.hypot(i.p[0] - x, i.p[2] - z) + (i.s === "mont" ? 0.6 : 1) * c.rayon(i))),
+      large = Math.max(
+        ...I.map((i, k) => Math.hypot(C[k][0] - x, C[k][1] - z) + (C[k][2] ?? (i.s === "mont" ? 0.6 : 1) * c.rayon(i))),
+      ),
       haut = Math.max(
         ...I.map(
           (i) => c.yDe(i) + (i.s === "mont" ? c.haut(i.p[0], i.p[2]) * 0 : 0) + Math.max(0.1, c.hauteurObjet(i)),
@@ -87,7 +106,7 @@ export function poignees(o) {
       t,
       n,
       i: I[0],
-      sol: c.haut(x, z),
+      sol: n === 1 ? c.haut(I[0].p[0], I[0].p[2]) : c.haut(x, z),
       r: borne(large * 1.12, l * 0.035, l * 0.3),
       haut: Math.min(haut, y + l * 0.22),
       l,
@@ -107,6 +126,49 @@ export function poignees(o) {
       },
     };
   }
+  /** the piece as it stands on the screen, as the outline of its box, and what lies inside it : the far side of a ring passes behind, is not drawn there and does not take the hand, which wants the piece itself */
+  const corps = (q) => {
+    const c = o.carte(),
+      m = c.sc.modeles[q.i.m];
+    if (q.n !== 1 || q.i.s === "mont" || !m?.lo) return null;
+    const M = c.mDe(q.i),
+      y = c.yDe(q.i),
+      S = [];
+    for (const u of [m.lo[0], m.hi[0]])
+      for (const v of [Math.max(0, m.lo[1]), m.hi[1]])
+        for (const w of [m.lo[2], m.hi[2]]) {
+          const p = px(
+            q.i.p[0] + u * M[0] + v * M[3] + w * M[6],
+            y + u * M[1] + v * M[4] + w * M[7],
+            q.i.p[2] + u * M[2] + v * M[5] + w * M[8],
+          );
+          if (!p) return null;
+          S.push(p);
+        }
+    S.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const tour = (L) => {
+        const h = [];
+        for (const p of L) {
+          while (
+            h.length > 1 &&
+            (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) <= 0
+          )
+            h.pop();
+          h.push(p);
+        }
+        h.pop();
+        return h;
+      },
+      H = [...tour(S), ...tour([...S].reverse())],
+      m0 = px(q.x, q.y, q.z);
+    if (!m0 || H.length < 3) return null;
+    return (p) =>
+      p[1] < m0[1] &&
+      H.every((a, i) => {
+        const b = H[(i + 1) % H.length];
+        return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0;
+      });
+  };
   const point = (q, k, a, f = 1) => {
     const [u, v] = q.axes[k],
       C = Math.cos(a) * q.r * f,
@@ -125,15 +187,22 @@ export function poignees(o) {
       const on = k === "yaw" ? true : bascule && q.n === 1 && !f.droit;
       montre(k, on);
       if (!on) continue;
-      const e = k === "yaw" ? 1 : k === "pitch" ? 0.92 : 0.84;
-      let d = "";
+      const e = k === "yaw" ? 1 : k === "pitch" ? 0.92 : 0.84,
+        dans = k === "yaw" && main?.k !== "yaw" ? corps(q) : null;
+      let d = "",
+        leve = true;
       for (let i = 0; i <= N; i++) {
         const p = point(q, k, (i / N) * 2 * Math.PI, e);
         if (!p) {
           d = "";
           break;
         }
-        d += (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1);
+        if (dans?.(p)) {
+          leve = true;
+          continue;
+        }
+        d += (leve ? "M" : "L") + p[0].toFixed(1) + " " + p[1].toFixed(1);
+        leve = false;
       }
       g[k].P.forEach((e) => e.setAttribute("d", d));
     }

@@ -13,6 +13,30 @@ const vrai = (q, t, x = "") => {
     console.log("BAD ", t, x);
   }
 };
+{
+  const { tr, manque } = traducteur({
+    "roads that lead nowhere": "routes qui ne mènent nulle part",
+    "Turn it": "La tourner",
+    ", in one gesture": ", en un geste",
+    ", everywhere, in one gesture": ", partout, en un geste",
+  });
+  vrai(
+    tr("8 roads that lead nowhere") === "8 routes qui ne mènent nulle part" &&
+      tr("Turn it, in one gesture") === "La tourner, en un geste" &&
+      tr("Turn it, everywhere, in one gesture") === "La tourner, partout, en un geste" &&
+      !manque.size,
+    "a count, and a known end",
+    [...manque].join(),
+  );
+}
+{
+  const s = readFileSync(new URL("../app/interface.js", import.meta.url), "utf8"),
+    outils = [...s.match(/TOUCHES0 = \[([^\]]*)\]/)[1].matchAll(/"Key([A-Z])"/g)].map((q) => q[1].toLowerCase()),
+    autres = new Set([...s.matchAll(/\bk === "([a-z])"/g)].map((q) => q[1]));
+  const deux = outils.filter((k) => autres.has(k) && !["z", "g", "d", "s"].includes(k));
+  vrai(!deux.length, "no tool takes a key that already does something else", deux.join());
+  vrai(!/[^.\w]parle\("/.test(s.replace(/parle\("(en|fr)"\)/g, "")), "nothing asks the window to speak a sentence");
+}
 const { tr, manque } = traducteur({
   Undo: "Annuler",
   "Undo: {}": "Annuler : {}",

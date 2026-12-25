@@ -8,6 +8,7 @@ heights_exact.png              the same, on the points of the window and counted
 ground_8px_per_hex.png         numbers of the ground textures, as in Terry's blend
 terrain_4px_per_hex.png        terrain classes, named in map.json
 roads_2px_per_hex.png          roads in the brown of the tile map
+roads_exact.png                the same at 4 points per hex, as the window draws them ; set aside too when the picture above changes
 objects.layer                  a Terry layer: mountains, houses, bridges, rocks
 
 In map.json, ship_bridges lists the bridges over rivers that ships sail: the water hexes of each one and the file its road takes,
@@ -21,9 +22,10 @@ import math
 import os
 import re
 
-import cv2
 import numpy as np
 from PIL import Image
+
+import pictures
 
 # units between two columns, and between two rows : the game sets a row at the height of a column times 2 / sqrt(3)
 UX = 266.53 / 400
@@ -31,6 +33,7 @@ UZ = UX * 2 / math.sqrt(3)
 HEIGHT_STEPS = 2000
 ROAD, NO_ROAD = (93, 66, 24), (223, 180, 145)
 MAP, HEIGHTS, GROUND = "map.json", "heights_8px_per_hex.png", "ground_8px_per_hex.png"
+EXACT_ROADS = "roads_exact.png"
 EXACT, LOWEST = "heights_exact.png", 2000  # steps : no ground of the window goes deeper
 TERRAIN, ROADS, LAYER = "terrain_4px_per_hex.png", "roads_2px_per_hex.png", "objects.layer"
 
@@ -61,6 +64,13 @@ def heights_per_hex(exact, columns, rows):
     """The relief of the window, in steps, brought to 8 points per hex."""
     heights = Image.fromarray(exact.astype(np.float32)).resize((columns * 8, rows * 8), Image.BILINEAR)
     return np.rint(np.array(heights)).clip(0, 65535).astype(np.uint16)
+
+
+def roads_per_hex(exact):
+    """The roads of the window, 4 points per hex, in the picture of the tile map, which has 2."""
+    h, w = exact.shape
+    roads = exact.reshape(h // 2, 2, w // 2, 2).max((1, 3)) > 0
+    return np.where(roads[..., None], np.uint8(ROAD), np.uint8(NO_ROAD))
 
 
 def to_game(state, drawn):
@@ -209,7 +219,7 @@ class MapFolder:
         image = np.array(Image.open(os.path.join(self.path, name)))
         if name == HEIGHTS:
             image = self.untouched(image).astype(np.float32) / HEIGHT_STEPS
-        return cv2.resize(image, (width, height), interpolation=cv2.INTER_NEAREST if nearest else cv2.INTER_LINEAR)
+        return pictures.resize(image, width, height, nearest)
 
     def untouched(self, heights):
         """The exact relief, as long as the picture beside it still says the same ; else that picture, which somebody retouched."""
@@ -220,6 +230,16 @@ class MapFolder:
         said = heights_per_hex(exact, self.columns, self.rows)
         same = heights.shape == said.shape and np.abs(heights.astype(int) - said).max() <= 2
         return exact if same else heights
+
+    def roads(self):
+        """1 where a road passes, 4 points per hex."""
+        shown = np.array(Image.open(os.path.join(self.path, ROADS)))[..., :3]
+        path = os.path.join(self.path, EXACT_ROADS)
+        if os.path.exists(path):
+            exact = np.array(Image.open(path))
+            if exact.shape == (self.rows * 4, self.columns * 4) and np.array_equal(roads_per_hex(exact), shown):
+                return (exact > 0).astype(np.uint8)
+        return (np.abs(self.picture(ROADS, self.columns * 4, self.rows * 4)[..., :3].astype(int) - ROAD).sum(-1) < 12).astype(np.uint8)
 
     def objects(self):
         """(model, matrix, place, mountain) for each object of the layer."""

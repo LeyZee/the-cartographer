@@ -220,8 +220,7 @@ def build(name, source, folder):
     save(heights.astype("<f4"), "relief.bin")
     save(source.picture(F.GROUND, w * 8, h * 8).astype(np.uint8), "sols.bin")
     save(source.picture(F.TERRAIN, w * 4, h * 4).astype(np.uint8), "classes.bin")
-    roads = source.picture(F.ROADS, w * 4, h * 4).astype(int)
-    save((np.abs(roads - F.ROAD).sum(-1) < 12).astype(np.uint8), "routes.bin")
+    save(source.roads(), "routes.bin")
 
     for i, (_, sheet, triangles) in enumerate(source.water()):
         if scene.add(f"plan:{i}", [(sheet, np.zeros((len(sheet), 2)), triangles, WATER)], "eau"):
@@ -280,9 +279,17 @@ def build(name, source, folder):
 
 def main():
     start = time.time()
-    if len(sys.argv) != 3 or not re.fullmatch(r"[A-Za-z0-9_-]{1,60}", sys.argv[1]):
+    if len(sys.argv) < 3:
         sys.exit(__doc__)
-    name, source = sys.argv[1], F.MapFolder(sys.argv[2])
+    if len(sys.argv) > 3:
+        sys.exit("Too many words: put the folder between quotes, and give the new map a name without spaces")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,60}", sys.argv[1]):
+        sys.exit(f'"{sys.argv[1]}" cannot be the name of a map: use letters without accents, digits, - and _, without spaces')
+    path = sys.argv[2].strip(" \"'")  # a folder copied by Windows comes with its quotes
+    for deeper in (("output",), ("export", "output")):
+        if not os.path.exists(os.path.join(path, "map.json")) and os.path.exists(os.path.join(path, *deeper, "map.json")):
+            path = os.path.join(path, *deeper)
+    name, source = sys.argv[1], F.MapFolder(path)
     maps = os.environ.get("CARTOGRAPHE_CARTES") or os.path.join(os.path.dirname(game.HERE), "maps")
     folder = os.path.join(maps, name)
     if os.path.exists(folder):

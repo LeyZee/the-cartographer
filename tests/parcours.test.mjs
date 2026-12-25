@@ -70,7 +70,7 @@ try {
     dedans = async (q) => (
       await attend(550),
       ev(
-        `(()=>{const L=[];for(const e of document.querySelectorAll(${JSON.stringify(q)})){const r=e.getBoundingClientRect();if(!r.width)continue;if(r.right>innerWidth+1||r.bottom>innerHeight+1||r.left<-1||r.top<-1)L.push((e.id||e.className||e.tagName)+" out");if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflow!=="visible"&&!/auto|scroll/.test(getComputedStyle(e).overflowX))L.push((e.innerText||e.className||e.tagName).slice(0,30)+" cut")}return L.join(", ")})()`,
+        `(()=>{const L=[];for(const e of document.querySelectorAll(${JSON.stringify(q)})){const r=e.getBoundingClientRect();if(!r.width)continue;let p=e.parentElement;while(p&&!(/auto|scroll/.test(getComputedStyle(p).overflowY)&&p.scrollHeight>p.clientHeight+1))p=p.parentElement;if(r.right>innerWidth+1||r.left<-1||!p&&(r.bottom>innerHeight+1||r.top<-1))L.push((e.id||e.className||e.tagName)+" out");if(e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflow!=="visible"&&!/auto|scroll/.test(getComputedStyle(e).overflowX))L.push((e.innerText||e.className||e.tagName).slice(0,30)+" cut")}return L.join(", ")})()`,
       )
     );
   // 1. a new map, by the menu

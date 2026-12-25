@@ -1,6 +1,8 @@
 <h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="images/cartographer-readme-dark.svg"><img src="images/cartographer-readme-light.svg" alt="The Cartographer" width="560"></picture></h1>
 
-<p align="center"><b>Draw campaign maps for Total War: WARHAMMER III with your mouse, in 3D.</b><br><i>For modders, and for anyone who has never made a mod. Draw a line, and a mountain range rises. No code, no painting hex by hex.</i></p>
+<p align="center"><b>The Cartographer is a free 3D campaign map editor for modding Total War: WARHAMMER III (Warhammer 3).</b><br><i>Draw with your mouse. For modders, and for anyone who has never made a mod. Draw a line, and a mountain range rises. No code, no painting hex by hex.</i></p>
+
+<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.2.0, one file, 63 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
 
 <p align="center"><img src="images/window.jpg" alt="The window of The Cartographer on its example map: mountains, a lake, a river, a castle, and the tools around them" width="900"></p>
 
@@ -9,6 +11,8 @@
 > [!IMPORTANT]
 > **Early version, December 2026.** You can draw a whole map today, but you cannot play it yet with this repository alone: we are
 > still building that part. [What works, what does not](#what-works-what-does-not) tells you exactly where we are.
+
+<!-- reread: 0.2.0 -->
 
 **New here?** [Install](#install), then draw [your first map in ten minutes](#first-steps).
 
@@ -61,46 +65,72 @@ shape it with your mouse.
 
 ## <img src="images/title-install.svg" alt="Install" width="100%">
 
-You need **Windows 10 or 11**. It takes a few minutes, and you do not need the game.
+One file installs everything. You need **Windows 10 or 11**, and no administrator.
 
-1. **Install [Node.js](https://nodejs.org)**, the version marked **LTS** (22 or later). It is the engine that runs the program. Click **Next** each time: there is
-   nothing to change.
-2. **Download The Cartographer.** At the top of this page, click the green **Code** button, then **Download ZIP**. Right-click the file, choose **Extract All**,
-   and pick a folder that will stay there.
-3. **Open that folder** until you see `The Cartographer.cmd` (Windows may show it as `The Cartographer`), and double-click it. The first time, Windows may
-   ask you to confirm, because the file comes from the internet.
+<p align="center"><img src="images/setup.jpg" alt="Two windows of the setup. First, a bare parchment and the Install button. Then, a small map is drawn, and it says: Ready to draw, with a red button, Open The Cartographer" width="900"></p>
 
-The home page opens in Microsoft Edge, which Windows already has, or in Google Chrome. If it is not in English, press the flag at the top. You are ready to draw.
+1. **Download it.** Click **[The-Cartographer-Setup.exe](https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe)**, 63 MB.
+2. **Open it, and pass the warning.** Windows shows a blue window: *Windows protected your PC*. Click **More info**, then **Run anyway**.
+3. **Click Install**, then **Open The Cartographer**. It takes 167 MB in your own user folder. Later, you will find it in the Start menu.
 
-A small black window also waits in the taskbar. It is the program itself: leave it there while you draw. After you close the map, it stops by itself within
-twenty minutes or so. Your work is saved as you go: double-click `The Cartographer.cmd` to come back to it.
+**Why this warning?** Windows shows it for a program that it does not know yet and that has no signature, a kind of seal that says who made it. We do not have one yet. The warning does not mean
+that something bad was found, and it does not prove that the file is safe either: take it from this page only. The code is all here, and you can [run it from the source](#from-the-source) instead.
 
-<details>
-<summary><b>Something does not start?</b></summary>
+> [!WARNING]
+> **This is a trial version.** We have tried this setup on our own computer only, never on a fresh Windows. If it stops, it says why, and your computer stays as it was.
+> [Tell us](https://github.com/LeyZee/the-cartographer/issues/new/choose) what it said: a beginner's question is a good question.
 
-- **Nothing opens.** Look at the small black window: it says which program is missing. Then look at step 1 again.
-- **A program is installed, but not found.** Write its path in `settings.json`, a small file that appears beside `The Cartographer.cmd` after the first start. Use `/` in the path, and leave a
-  line empty to let the program look in the usual places:
+| What you have | What you can do |
+|---|---|
+| **Windows alone** | Draw, check and export a whole map, with simple shapes and the towns of Bretonnia |
+| **WARHAMMER III and its Assembly Kit** | See [the game's own models](#game-models), and choose among its peoples, factions and objects. The kit is free on Steam, under *Tools* |
 
-  ```json
-  { "browser": "", "python": "", "blender": "", "game": "" }
-  ```
+The home page opens in Microsoft Edge, which Windows already has, or in Google Chrome. If it is not in English, press the flag at the top. Your work is saved as you go: close the window when you
+like, and open The Cartographer again to come back to it.
 
-- **Still stuck?** [Tell us](https://github.com/LeyZee/the-cartographer/issues/new/choose). A beginner's question is a good question.
-
-</details>
+**New in 0.2.0**: one file to install, updates that come by themselves, a brush that tints the ground, walls drawn in one line, and linked sets, where changing one farm changes all its copies.
+The whole list is in the [changelog](CHANGELOG.md).
 
 <details>
-<summary><b>Update it, or remove it</b></summary>
+<summary><b>Updates, your maps, and how to remove it</b></summary>
+
+**Updates come by themselves.** Once a day, The Cartographer asks github.com for the number of the last version ([privacy policy](#privacy-policy)). A new version is put in place
+the next time you open the program. If it does not start, the former one comes back. To stop this, untick **Keep it up to date** at the end of the setup, or later: in the
+Windows settings, under **Apps**, find The Cartographer and choose **Modify**.
 
 **Where your maps are.** In `Documents\Cartographer Maps`, away from the program. If OneDrive keeps your Documents, they are in `Cartographer Maps` in your user folder
 instead. The *New map* page shows the exact place under *Where it is kept*.
 
-**To update**, close the map and the small black window, download the new ZIP and extract it to a new folder. The new copy does not know your maps yet: on the
-home page, choose **Open a map** and give it the folder of each one, once.
+**To remove The Cartographer**, uninstall it from the Windows settings, under **Apps**. Your maps stay where they are. It never writes in the folders of the game.
 
-**To remove The Cartographer**, delete its folder. It writes nothing in the game. One exception to know: a map made [with the game's own models](#game-models) is inside
-the program, in its `maps` folder. Copy it first if you want to keep it.
+</details>
+
+<a name="from-the-source"></a>
+
+<details>
+<summary><b>Without the setup: run it from the source</b></summary>
+
+For developers, or if you would rather not run a file that is not signed.
+
+1. Install [Node.js](https://nodejs.org), the version marked **LTS** (22 or later).
+2. At the top of this page, click the green **Code** button, then **Download ZIP**. Extract it to a folder that will stay there.
+3. Double-click `The Cartographer.cmd`. A small black window waits in the taskbar: it is the program itself. After you close the map, it stops by itself within twenty minutes or so.
+4. To export a map or use the game's own models, install [Python 3.12](https://www.python.org/downloads/release/python-31210/) too. Tick **Add python.exe to PATH** on its first
+   screen, then type this line in a terminal opened in the folder of The Cartographer:
+
+   ```
+   pip install -r requirements.txt
+   ```
+
+If a program is installed but not found, write its path in `settings.json`, which appears beside `The Cartographer.cmd` after the first start. Use `/` in the path, and leave a line empty
+to let the program look in the usual places:
+
+```json
+{ "browser": "", "python": "", "blender": "", "game": "" }
+```
+
+This copy does not update itself: download the new ZIP, and extract it to a new folder. On its home page, choose **Open a map** and give it the folder of each of your maps, once.
+A map made [with the game's own models](#game-models) is in the `maps` folder of the old copy: take it with you.
 
 </details>
 
@@ -118,11 +148,11 @@ You will draw a small country: a wall of mountains, one pass, two towns, and the
    *Start from*, a small drawing of the land has four buttons around it, N, E, S and W: click **S** to put the sea to the south. North is at the top. Then click **Begin**.
 2. **Look around.** Drag to move the view, turn the wheel to move closer, hold the right button to turn. **Whole map**, at the top, shows everything again. Once you hold a tool, dragging works with that tool: hold `Space` and drag to move the view.
 3. **Raise the mountains.** Choose **Mountains** on the left, or press `3`. Click a few points from the west edge to the east edge, about a third of
-   the way down, so that a town fits to the north. Press `Enter` to finish. Go from edge to edge: if you leave a gap, armies walk around the mountains.
+   the way down, so that a town fits to the north, 15 hexes from the edge. Press `Enter` to finish. Go from edge to edge: if you leave a gap, armies walk around the mountains.
 4. **Open the pass.** Choose **Pass**, or press `4`. Click north of the range, in the middle of it, then south of it, and press `Enter`.
 5. **Draw a river.** Choose **River**. Click at the foot of the mountains, a few points on the way, then in the sea, and press `Enter`.
-6. **Found two towns.** Choose **Town**. On the right, type a name, and keep the people proposed or choose another. Click north of the range. Then type a
-   second name, and click in the south. Without the game's Assembly Kit, Bretonnia is the only people in the list.
+6. **Found two towns.** Choose **Town**. On the right, type a name, and keep the people proposed or choose another. Click north of the range, at least 15 hexes from the edge of the map. Then type a
+   second name, and click in the south, as far from the edge. Without the game's Assembly Kit, Bretonnia is the only people in the list.
 7. **Join them by a road.** Choose **Road**. Click the first town, a point at each end of the pass, then the second town, and press `Enter`.
 8. **Plant a forest.** Choose **Forest**, and drag the mouse along the foot of the mountains.
 9. **Share the land.** Choose **Borders**, and press **Share the land**. Each town gets its region, and the border settles on the crest.
@@ -148,7 +178,7 @@ You will draw a small country: a wall of mountains, one pass, two towns, and the
 | **New map**, *Island* or *Open sea* | A coast all round, or water to raise land from |
 | **New map**, *Real relief* | The heights of a picture: a grey image, or a GeoTIFF of the real Earth |
 | **Open a map** | One of your maps. On the home page, the same button also opens a CAIME or Terry project |
-| **Open a CAIME or Terry project**, in the File menu | A copy of a map made with those tools. If the project is larger than 480 hexes a side, you choose the part to open |
+| **Open a CAIME or Terry project**, in the File menu | A copy of a map made with those tools. It opens whole, up to <!-- auto:largest -->2,048 × 2,047<!-- /auto --> hexes |
 
 </details>
 
@@ -163,17 +193,17 @@ were small maps drawn from nothing in the tool, islands most of all, and one pie
 
 | | Seen in the game | Done, not seen in the game yet | Planned |
 |---|---|---|---|
-| **The whole map** | A few small maps: they load, and an army marches. One island was played to its third turn. **Not a full campaign** | Sieges. Large maps made with the tool | Your map to the game, by yourself |
-| **Land** | Hills and mountains stand where they were drawn | Real heights from a GeoTIFF, tried with files we made | Painted snow, light region by region |
-| **Rivers** | They flow where they were drawn. An army stops at a closed river, and wades an open one. **At the sea, the end was cut square** | Lakes and rivers that adjust when you change the land around them | Ships that sail on rivers |
+| **The whole map** | A few small maps, made from nothing: they load as a new campaign, and we played up to three turns. **Not a full campaign** | Sieges. More than three turns. A map as large as Immortal Empires made with the tool | Your map to the game, by yourself |
+| **Land** | Hills, mountains, trees and grounds stand where they were drawn, with a tint painted by brush | Trees of the jungle, the desert and Chaos, with the woods of Nurgle and Tzeentch. Real heights from a GeoTIFF, tried with files we made | Painted snow, light region by region |
+| **Rivers** | They flow where they were drawn. An army stops at a closed river, and wades an open one. A lake, and a river that reaches the sea | The banks of a lake, corrected since. Lakes and rivers that adjust when you change the land around them | Ships that sail on rivers |
 | **Waterfalls** | In the right place, **but too pale** | | A better look |
-| **Coasts** | The sea, a harbour town and its quays. **Ships sat half under water, square holes showed near the harbour, and an army could not land** | Beaches in a gentle slope, corrected since. Cliffs | |
+| **Coasts** | The sea at the right height, with ships that float. A harbour town and its quays. An army that lands | The beach beside a quay, and the sea floor under a beach, both corrected since. Cliffs | |
 | **Roads** | Roads, bridges and a ford. The game lays roads hex by hex, so small differences remain | An army on a bridge over a closed river. Speed on a road, compared with open ground | |
-| **Towns** | Towns of the game, in their place | Most of the 26 peoples | |
+| **Towns** | Towns of the game, in their place, with their banner and their lord. A wall of several pieces, without a gap | Most of the 26 peoples | |
 | **Regions** | Regions shared out by the tool. **A border cut across a river** instead of following it | Borders pushed by hand, provinces, owners, named seas, secret regions | |
-| **Life** | | Fires, smoke, lights and sounds. Objects tilted, grouped, replaced. Armies you place | One library for every tree, ground and object |
+| **Life** | | The size of the crops, corrected since. Models of your own. Fires, smoke, lights and sounds. Objects tilted, grouped, replaced, or linked in sets. Armies you place | One library for every tree, ground and object |
 | **Campaign sheet** | Its text and its victories. **The picture in the menu was wrong** | | |
-| **Minimap** | | It draws itself after each gesture. Your own picture, or your strokes over ours. Colours for each faction | |
+| **Minimap** | On parchment, without colour on the land that is out of play | Your own picture, or your strokes over ours. Colours for each faction | |
 | **Projects** | | A CAIME or Terry project, opened as a copy | |
 
 **Known limits**
@@ -181,7 +211,7 @@ were small maps drawn from nothing in the tool, islands most of all, and one pie
 - Without the game and its Assembly Kit, the window offers only the towns of Bretonnia. An AI can name another people, but the town still wears Bretonnian walls.
 - **From this repository, a map stops at the export.** To play it, you still need CAIME, then BOB, and work by hand. There is no guide for those steps
   here yet.
-- **Nobody but us has tried it yet.** It has only run on our own computer. If it fails on yours, that is worth telling us.
+- **Nobody but us has tried it yet.** It has only run on our own computer, and so have its setup and the way to the game. If it fails on yours, that is worth telling us.
 - The tool does not choose the battlefields of your map. Battles and sieges on a map drawn here are not proven.
 - A river marked for ships is only closed to armies. Ships do not sail on it.
 - The turns of a march are an estimate. Only the price of a ford has been measured in the game.
@@ -200,7 +230,7 @@ were small maps drawn from nothing in the tool, islands most of all, and one pie
 | **When will I be able to play my map?** | No date yet. It is the first thing on the [roadmap](#roadmap) |
 | **Does it replace Terry, CAIME and BOB?** | You can draw your whole map without opening Terry or CAIME. On the way to the game, CAIME and BOB are still needed today |
 | **Can I open a map that exists already?** | A CAIME or Terry project, yes, as a copy. The finished maps inside the game, such as Immortal Empires, no |
-| **How large can a map be?** | The tool accepts up to 2,048 × 2,047 hexes. In the game, we have only seen small maps made with it. [The details](#sizes) |
+| **How large can a map be?** | The tool accepts up to <!-- auto:largest -->2,048 × 2,047<!-- /auto --> hexes. In the game, we have only seen small maps made with it. [The details](#sizes) |
 | **Can it harm my game or my saves?** | It only reads the game. It has no button that writes there |
 | **Can I undo a mistake?** | Yes, every gesture. You can also go back to an earlier day of the map |
 | **Can I share a map?** | Yes: share its folder. If it holds models of the game, share its [export](#export) instead |
@@ -212,9 +242,9 @@ were small maps drawn from nothing in the tool, islands most of all, and one pie
 
 ## <img src="images/title-the-tools.svg" alt="The tools" width="100%">
 
-Nineteen tools in six families, on the left of the window. Rest the mouse on a tool, and its picture moves to show what it does. **Press a line below to open
+On the left of the window, <!-- auto:tools -->twenty<!-- /auto --> tools wait in <!-- auto:families -->six<!-- /auto --> families. Rest the mouse on a tool, and its picture moves to show what it does. **Press a line below to open
 it.** The small letter or number beside a name is its key. On another
-keyboard, the window shows the right one.
+keyboard, the window shows the right one. The same list on one page, with every key and gesture: [`docs/REFERENCE.md`](docs/REFERENCE.md).
 
 <details>
 <summary><b>Select</b>: move or take away what is there</summary>
@@ -257,6 +287,7 @@ keyboard, the window shows the right one.
 |---|---|---|---|
 | <img src="images/tools/forest.svg" alt="" width="36"> | **Forest** <kbd>7</kbd> | Plant, change or clear trees | *Natural* picks the right trees for each height. *Change* keeps every tree in its place, and gives it another kind |
 | <img src="images/tools/ground.svg" alt="" width="36"> | **Ground** <kbd>8</kbd> | Lay meadow, earth, stones and rock by the slope, or paint one ground | It also softens the edge between two grounds |
+| <img src="images/tools/tint.svg" alt="" width="36"> | **Tint** <kbd>.</kbd> | Lay wide soft patches, lighter or darker, over any ground | It breaks the repetition of a large meadow. *As the land asks* darkens damp ground and lightens the backs of hills. `Shift` does the opposite |
 | <img src="images/tools/fields.svg" alt="" width="36"> | **Fields** <kbd>T</kbd> | Paint fields, rocks or flowers | They keep off roads and water |
 
 </details>
@@ -268,7 +299,7 @@ keyboard, the window shows the right one.
 |---|---|---|---|
 | <img src="images/tools/town.svg" alt="" width="36"> | **Town** <kbd>9</kbd> | Found a town or a castle, with a harbour if you wish | The ring shows its 19 hexes. With the Assembly Kit, choose among 26 peoples |
 | <img src="images/tools/borders.svg" alt="" width="36"> | **Borders** <kbd>X</kbd> | Share the land among the towns, push a border with the mouse, name provinces and seas, say who holds each region | New borders follow rivers and crests. With the Assembly Kit, choose the owner among the factions of the game |
-| <img src="images/tools/objects.svg" alt="" width="36"> | **Objects** <kbd>0</kbd> | Place a house, a ruin, a tower, a fire, a light or a sound | With the game and its kit, search some 2,600 objects |
+| <img src="images/tools/objects.svg" alt="" width="36"> | **Objects** <kbd>0</kbd> | Place a house, a ruin, a tower, a fire, a light or a sound | With the game and its kit, search about <!-- auto:objects -->2,800<!-- /auto --> objects. Draw a wall in one line: its pieces meet without a gap. Make a farm a **linked set**: change one copy, and all the others follow |
 
 **A region can be secret.** It never appears on the minimap, nor on the pictures made for the game: keep a lair as a surprise. We have not checked this in the game yet.
 
@@ -303,7 +334,7 @@ keyboard, the window shows the right one.
 | **Return points** | File | The map as it was at earlier dates. One is kept every ten minutes of drawing |
 | **Size of this map** | File | An estimate of what this size will cost: weight, memory, waiting time between turns |
 | **Save a picture** | `P` | The view, as an image |
-| **Fine render** | File | The same view painted by [Blender](https://www.blender.org), a free program, with softer light. It also needs Python |
+| **Fine render** | File | The same view painted by [Blender](https://www.blender.org), a free program, with softer light |
 | **Export** | Red button | Your map as files. [What is inside](#export) |
 | **English, Français** | The flag, at the top | The language of the window |
 
@@ -348,27 +379,17 @@ Nothing here is needed for a first map. Come back when you are curious.
 
 | To do this | You also need |
 |---|---|
-| Take your map out as files | Python |
-| See it with the game's own models | Python, WARHAMMER III and its Assembly Kit |
-| Search some 2,600 objects of the game | WARHAMMER III, its Assembly Kit and Python |
+| Take your map out as files | Nothing |
+| See it with the game's own models | WARHAMMER III and its Assembly Kit |
+| Search about <!-- auto:objects -->2,800<!-- /auto --> objects of the game | WARHAMMER III and its Assembly Kit |
 | Choose among the peoples and factions of the game | Its Assembly Kit |
-| Paint the *Fine render* picture | Python and Blender |
+| Paint the *Fine render* picture | [Blender](https://www.blender.org), free |
+
+If you run The Cartographer [from the source](#from-the-source), all of these need Python too, except the peoples and the factions.
 
 The Assembly Kit is free, in the *Tools* of your Steam library. The Cartographer looks for the game and its kit by itself, and the home page tells you whether it
 found them, on any disk that Steam knows. If it did not, open the line of the game there, press **Choose the folder by hand** and give its folder. Do the same before you
 type the `extract.py` line [below](#game-models), if your game is not in the usual Steam folder on `C:`: run by hand, that tool does not search the other disks yet.
-
-**Install Python once:**
-
-1. Install **[Python 3.12](https://www.python.org/downloads/release/python-31210/)**: at the bottom of that page, take the *Windows installer (64-bit)*. On its first screen, tick
-   **Add python.exe to PATH**.
-2. Open the folder of The Cartographer, right-click inside it, and choose **Open in Terminal**. Paste this line and press Enter:
-
-   ```
-   pip install -r requirements.txt
-   ```
-
-   It ends with a line that begins with *Successfully installed*.
 
 <a name="export"></a>
 
@@ -383,6 +404,7 @@ Press the red **Export** button. When it is done, the window shows you a folder.
 | `ground_8px_per_hex.png` | The ground at each point, by its number in Terry |
 | `terrain_4px_per_hex.png` | What each place is: open land, forest, water, closed rock |
 | `roads_2px_per_hex.png` | The roads |
+| `roads_exact.png` | The same roads, as the window draws them, 4 points for each hex. If you edit the file above, your edit is the one that counts |
 | `objects.layer` | Mountains, houses, bridges and rocks, as a layer for Terry |
 | `trees_2px_per_hex.png` | The forests, in the colours of Terry. Only with the Assembly Kit |
 | `map.json` | The rest: size, towns, regions, rivers, lakes, armies, trees, names |
@@ -393,15 +415,22 @@ Row 0 of every picture is the north edge. The export holds no file of the game, 
 
 ### Your map with the game's own models
 
-Out of the box, houses, trees and mountains are simple shapes of our own. With the game, its kit and Python installed, you can see the real ones:
+Out of the box, houses, trees and mountains are simple shapes of our own. With the game and its kit installed, you can see the real ones:
 
 1. Export your map, and copy the folder that the window shows. It ends with `export\output`.
-2. Open a terminal in the folder of The Cartographer, as above. Run this line, with your own folder between the quotes. `my-map` is the name of the new
+2. Open the Start menu, type `PowerShell` and open it. Paste these four lines, with your own folder between the last quotes. `my-map` is the name of the new
    map: choose any, without spaces.
 
+   ```powershell
+   $env:CARTOGRAPHE_CARTES = "$env:LOCALAPPDATA\The Cartographer\maps"
+   $env:CARTOGRAPHE_SETTINGS = "$env:LOCALAPPDATA\The Cartographer\settings.json"
+   cd "$env:LOCALAPPDATA\Programs\The Cartographer\app"
+   & ..\runtime\python\python.exe engine\extract.py my-map "PASTE YOUR FOLDER HERE"
    ```
-   python engine/extract.py my-map "PASTE YOUR FOLDER HERE"
-   ```
+
+   From the source, one line is enough, in the folder of The Cartographer: `python engine/extract.py my-map "PASTE YOUR FOLDER HERE"`.
+
+   If a word of the line is wrong, the answer says which one. The `export` folder works too, not only `export\output` inside it.
 
 3. When it has finished, press `Ctrl+O` in the window, and open `my-map`. It begins as finished land, with its regions. Its list of gestures does not come with it.
 
@@ -416,10 +445,10 @@ new map holds some of them, so keep that one to yourself.
 |---|---|---|
 | Your first map, above | 120 × 90 | About 6 turns to cross |
 | The size proposed for a new map | 320 × 240 | About 16 turns to cross, 22 to 33 regions |
-| Immortal Empires | 1,440 × 970 | The largest map of the game |
+| Immortal Empires | 1,440 × 970 | The largest map of the game. Its project opened whole in the tool, in 66 seconds on our computer |
 | The largest we have opened and worked on here | 1,599 × 1,959 | In the tool, not in the game |
 | The largest terrain we have loaded in the game | 1,600 × 2,040 | Two turns, on nearly bare land with few factions, prepared by other scripts than this tool |
-| The largest the tool accepts | 2,048 × 2,047 | Read from the formats of the game. **Never tried in the game** |
+| The largest the tool accepts | <!-- auto:largest -->2,048 × 2,047<!-- /auto --> | Read from the formats of the game. **Never tried in the game** |
 
 The larger the map, the longer each preparation. Begin small: a good small map teaches more than an empty large one.
 
@@ -427,7 +456,7 @@ The larger the map, the longer each preparation. Begin small: a good small map t
 
 ## <img src="images/title-working-with-an-ai.svg" alt="Working with an AI" width="100%">
 
-**You do not need an AI to use The Cartographer.** If you have one, it can draw with you. You describe a place in plain words, and the AI draws it. You correct
+The Cartographer is also an MCP server for Total War: Warhammer 3 campaign maps. **You do not need an AI to use it.** If you have one, it can draw with you. You describe a place in plain words, and the AI draws it. You correct
 it with your mouse, and the AI goes on from your version. Your gestures are marked in red, its own in blue.
 
 - **A first draft.** *"Close the north with a range, leave one pass, and guard it with a village."*
@@ -439,7 +468,7 @@ it with your mouse, and the AI goes on from your version. Your gestures are mark
 
 An assistant such as Claude can write, but it cannot move your mouse inside a program. **MCP**, the
 [Model Context Protocol](https://modelcontextprotocol.io), is a common language that programs use to say: *here are the things I can do, ask me*. The
-Cartographer speaks it, and offers your assistant about seventy actions, such as *raise mountains*, *draw a river*, *look* or *check*.
+Cartographer speaks it, and offers your assistant <!-- auto:actions -->76<!-- /auto --> actions, such as *raise mountains*, *draw a river*, *look* or *check*.
 
 <p align="center"><img src="images/ai-how-it-works.svg" alt="You talk to your assistant. The assistant uses the MCP server. The server and the window share one map on your computer." width="880"></p>
 
@@ -449,24 +478,29 @@ mend it. If your window is open, you watch its gestures arrive.
 <details>
 <summary><b>Connect it, in two minutes</b></summary>
 
-You need an assistant that can start an MCP server on your own computer. Replace `C:/path/to/the-cartographer` with your own folder, and keep the `/`.
+You need an assistant that can start an MCP server on your own computer.
 
-**Claude Code**: run this line in a terminal, then open a new session.
+**Claude Code**: paste this line in PowerShell, then open a new session.
 
-```
-claude mcp add --scope user cartographer -- node "C:/path/to/the-cartographer/mcp.mjs"
+```powershell
+claude mcp add --scope user cartographer -- "$env:LOCALAPPDATA\Programs\The Cartographer\runtime\node\node.exe" "$env:LOCALAPPDATA\Programs\The Cartographer\app\mcp.mjs"
 ```
 
 **Claude Desktop, and most others**: add this to the MCP settings of the assistant, then restart it. In Claude Desktop, they are under **Settings**,
-**Developer**, **Edit Config**.
+**Developer**, **Edit Config**. Replace `YOUR-NAME` with the name of your user folder in `C:\Users`, and keep the `/`.
 
 ```json
 {
   "mcpServers": {
-    "cartographer": { "command": "node", "args": ["C:/path/to/the-cartographer/mcp.mjs"] }
+    "cartographer": {
+      "command": "C:/Users/YOUR-NAME/AppData/Local/Programs/The Cartographer/runtime/node/node.exe",
+      "args": ["C:/Users/YOUR-NAME/AppData/Local/Programs/The Cartographer/app/mcp.mjs"]
+    }
   }
 }
 ```
+
+If you chose another folder in the setup, use that one. From the source, the command is `node`, and the argument is the path of `mcp.mjs` in your folder.
 
 To check, ask: *"Give me an overview of the example map in The Cartographer."* The program starts by itself, even if the window is closed. We have used it
 with Claude Code only: tell us how it goes with yours.
@@ -515,24 +549,9 @@ touches your map.
 </details>
 
 <details>
-<summary><b>Every action, by family</b></summary>
+<summary><b>Every action, and the order of a good session</b></summary>
 
-| Family | Actions |
-|---|---|
-| Learn the tool | `guide` |
-| Read the map | `map_overview`, `look`, `parchment`, `inspect`, `check`, `measure_march`, `list_regions`, `history` |
-| Read it as text | `read_area`, `read_line`, `find_places` |
-| Land | `raise_mountains`, `carve_pass`, `build_ramp`, `shape_land`, `smooth_land` |
-| Water | `draw_river`, `bend_river`, `set_river`, `draw_water` |
-| Coasts | `shape_coast`, `set_harbour` |
-| Take away | `bulldoze` |
-| Roads | `draw_road`, `move_road`, `smooth_road`, `erase_road`, `fix_bridge` |
-| Nature and ground | `forest`, `dress`, `natural_ground`, `soften_border`, `paint_ground` |
-| Towns, regions, armies | `place_town`, `set_town_model`, `check_walls`, `set_holding`, `share_land`, `claim_land`, `set_province`, `list_factions`, `place_army`, `set_passable` |
-| Objects and texts | `list_library`, `see_objects`, `place_object`, `move_object`, `copy_objects`, `replace_objects`, `remove_objects`, `name_landmark`, `write_sheet`, `read_sheet` |
-| Campaign and minimap | `campaign_sheet`, `edit_campaign`, `start_sheet`, `minimap_layers`, `set_minimap` |
-| Maps | `list_maps`, `new_map`, `open_project`, `return_points`, `final_render`, `export_map`, `this_computer` |
-| All together | `draw_many`, `undo`, `redo`, `fix_warnings`, `settle_gesture` |
+The full list, with one line on each, is in [`docs/REFERENCE.md`](docs/REFERENCE.md). It is written from the program, so it is never late.
 
 A good session follows this order: `map_overview` to read, `draw_many` to compose, `look` to judge, `check` before the end.
 
@@ -543,7 +562,7 @@ Positions are `[column, row]` in hexes. **Row 0 is the north edge**, and rows gr
 <details>
 <summary><b>Without an assistant: the command line</b></summary>
 
-Every action also works from a terminal, for your own scripts or for an AI that writes commands. In the folder of The Cartographer:
+Every action also works from a terminal, for your own scripts or for an AI that writes commands. These lines are for a copy [run from the source](#from-the-source), in its folder:
 
 ```
 node mcp.mjs guide
@@ -590,17 +609,28 @@ and why you and an AI can draw on one map without writing over each other.
 | **The core** (`app/noyau.js`) | Plain JavaScript | Every gesture and most of the rules. The same file runs in the window and in the server, so both reach the same result |
 | **The server** (`serveur.mjs`) | Node.js | Keeps the maps, puts the gestures in order, checks the rules, and tells every open window what changed |
 | **The bridge for AIs** (`mcp.mjs`) | Node.js | Offers the same gestures through MCP, or from a terminal |
-| **The engine** (`engine/`) | Python: numpy, scipy, opencv, pillow, zstandard | Writes the export, reads the models of your own game |
+| **The engine** (`engine/`) | Python: numpy, pillow, zstandard | Writes the export, reads the models of your own game |
 
 - **No build step.** The window and the server use no outside library: change a file, start again, and see.
 - **A map is a folder**: a small `.cartographer` file that you open, the map itself in `Map\`, with its gestures in `journal.json`, and a place for your own files.
-- **It stays on your computer.** The server answers on your own computer only, at `http://127.0.0.1:4530`, or at the next free number if that one is taken. It refuses calls from elsewhere. The Cartographer sends nothing out.
+- **It stays on your computer.** The server answers on your own computer only, at `http://127.0.0.1:4530`, or at the next free number if that one is taken. It refuses calls from elsewhere. One thing goes out: the installed copy asks github.com once a day for the last version, and you can stop it.
 - **Its rules come from the game**: the size of a town, the width of a pass, the price of each kind of ground. What we could not measure is a guess,
   and the code says so: the length of a turn, for one, has never been timed in the game.
-- **It has over sixty test files.** `npm test` runs them in a few minutes, without the game, but with Edge or Chrome. On a busy or slow computer, the
+- **One file installs it.** `setup/` makes `The-Cartographer-Setup.exe` with the compiler that Windows already has: `node setup/build.mjs <new folder>`. It carries Node.js, Python and the three
+  modules above, each with its licence, and no file of the game. A GitHub workflow does the same, and has not run there yet.
+- **It has over seventy test files.** `npm test` runs them in a few minutes, without the game, but with Edge or Chrome. On a busy or slow computer, the
   tests that measure time can fail.
 
 Where each file is, and the few house rules, are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+<a name="privacy-policy"></a>
+
+### Privacy policy
+
+Once a day, The Cartographer asks github.com whether a new version exists, and downloads it if there is one. Like any web request, this shows your IP address to GitHub, under the
+[GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). You can turn this check off: untick **Keep it up to date** in the setup, or later
+in the Windows settings, under **Apps**, The Cartographer, **Modify**. Apart from that, this program will not transfer any information to other networked systems unless specifically requested by the
+user or the person installing or operating it. If you connect an AI assistant, [what it reads goes to the company behind it](#working-with-an-ai).
 
 <a name="roadmap"></a>
 
@@ -609,7 +639,7 @@ Where each file is, and the few house rules, are in [`CONTRIBUTING.md`](CONTRIBU
 These are directions, not promises. There are no dates, and the order is open to discussion. **The campaign map comes first.**
 
 1. **Your map in the game, by yourself.** One button that takes your map to a mod you can play. Today our own scripts do it, on our own computer.
-2. **Less to install.** Everything The Cartographer needs comes with it. The goal: the game, its Assembly Kit, The Cartographer, and nothing else.
+2. **Less to install.** Done for drawing: one file brings everything. Next, the way to the game. The goal: the game, its Assembly Kit, The Cartographer, and nothing else.
 3. **Proof, on many maps.** Islands, long coasts, wide rivers, large sizes. Then several turns, sieges, sailing and landings, played in the game.
 4. **A richer land.** One library for every tree, ground and object of the game, with favourites. Small footpaths up to a castle gate, painted snow, a light for each
    region.

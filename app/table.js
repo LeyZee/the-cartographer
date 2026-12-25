@@ -1,5 +1,5 @@
 // table.js - loads a map and keeps it in step with the server : what I draw shows at once, what others draw arrives in the server's order.
-import { CALMES, Carte } from "./noyau.js";
+import { Carte, marqueNeuve } from "./noyau.js";
 import { regionsDe } from "./regions.js";
 export const poste = (nom, a, b, type) =>
   fetch(`/api/carte/${nom}/${a}`, {
@@ -262,7 +262,7 @@ export class Table {
     const c = this.carte;
     const i = m.type === "op" ? this.attente.findIndex((o) => o.id === m.op.id) : -1;
     if (i >= 0) {
-      if (m.client === this.id || !i) {
+      if (!m.again && (m.client === this.id || !i)) {
         const o = c.passe.find((r) => r.op.id === m.op.id);
         if (o) Object.assign(o.op, { by: m.op.by, at: m.op.at });
         this.attente.splice(i, 1);
@@ -307,13 +307,12 @@ export class Table {
     this.quand.change(m.type, m.op);
   }
   neuf(op) {
-    return {
+    return marqueNeuve(this.carte, {
       ...op,
       id: "g" + Math.random().toString(36).slice(2, 11),
       by: "you",
       at: Date.now(),
-      ...(CALMES.has(op.op) ? { calm: true } : {}),
-    };
+    });
   }
   /** a stroke drawn live is already on the map, dab by dab : the others play the same list and end up the same */
   scelle(op) {

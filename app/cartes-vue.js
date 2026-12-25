@@ -262,7 +262,13 @@ async function choisitCadre(X, chemin, p) {
       false,
       html("h2", {}, champ.value.trim()),
       html("div", { class: "taille" }, icone("terrain", "vif")),
-      html("p", {}, "The project is being copied onto the parchment. It takes a few seconds."),
+      html(
+        "p",
+        {},
+        (cadre ? cadre[2] * cadre[3] : W * H) > 25e4
+          ? "The project is being copied onto the parchment. One as large as Immortal Empires takes a minute or two."
+          : "The project is being copied onto the parchment. It takes a few seconds.",
+      ),
     );
     boite.oncancel = (e) => e.preventDefault();
     try {
@@ -390,10 +396,10 @@ function nomLook(n) {
 }
 export async function nouvelle(X) {
   const { boite, ouvre: ouvreBoite, barre, va, courant: nom } = X,
-    l = await fetch("/api/cartes")
+    { maps: l, drawing } = await fetch("/api/cartes?lost")
       .then((r) => r.json())
-      .catch(() => []),
-    looks = looksDe(l);
+      .catch(() => ({ maps: [] })),
+    looks = drawing && !looksDe(l).length ? ["example"] : looksDe(l);
   neuve.look = looks.includes(neuve.look) ? neuve.look : looks.includes(nom) ? nom : looks[0];
   const id = () => enId(neuve.nom),
     pris = (n) => l.some((m) => m.name === n),

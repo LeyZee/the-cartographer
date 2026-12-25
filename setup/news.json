@@ -1,0 +1,20 @@
+{
+  "0.1.0": {
+    "en": ["Draw, check and export a campaign map"],
+    "fr": ["Dessiner, contrôler et exporter une carte de campagne"]
+  },
+  "0.2.0": {
+    "en": [
+      "Linked sets: change one farm, all of them follow",
+      "Tint the ground with a brush, and draw walls in one line",
+      "About 2,800 objects of the game to choose from",
+      "One file to install, and updates that come by themselves"
+    ],
+    "fr": [
+      "Ensembles liés : change une ferme, toutes suivent",
+      "Teinter le sol au pinceau, et tracer un rempart d'un trait",
+      "Environ 2 800 objets du jeu au choix",
+      "Un seul fichier à installer, et des mises à jour toutes seules"
+    ]
+  }
+}

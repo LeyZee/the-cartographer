@@ -3,15 +3,25 @@
 import http from "node:http";
 import { execFile, spawn } from "node:child_process";
 import { Worker } from "node:worker_threads";
-import { createReadStream, existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
-import { ICI, PREMIERE, charge, dessusMonts, exemple } from "./charger.mjs";
+import { ICI, PREMIERE, charge, dessine, dessusMonts } from "./charger.mjs";
 import { zones } from "./zones.mjs";
 import { departs, phrase, touchees } from "./app/zones.js";
-import { manque, marqueDe, tableOuverte, programme, projets, jeuDuKit, machine, choisitJeu } from "./reglages.mjs";
+import {
+  POSE,
+  manque,
+  marqueDe,
+  tableOuverte,
+  programme,
+  projets,
+  jeuDuKit,
+  machine,
+  choisitJeu,
+} from "./reglages.mjs";
 import { balaie, fermeProfil } from "./fermer.mjs";
 import {
   adopte,
@@ -26,6 +36,10 @@ import {
   reviens,
 } from "./dossier-carte.mjs";
 import { mesureMurs } from "./app/murs.js";
+import { lienDe } from "./app/jumeaux.js";
+import { routeDessinee } from "./app/noyau.js";
+import { faitMur, rempart, tourDe } from "./app/rempart.js";
+import { accroche } from "./app/accroche.js";
 import { refus } from "./app/taille.js";
 import { factions } from "./factions.mjs";
 import { campagne, paysage } from "./app/campagne.js";
@@ -43,8 +57,9 @@ import { mesureMers } from "./app/mers.js";
 import { estPort, modeleDePort } from "./app/ports.js";
 import { capitaleDe, mesureRegions, partageSeul, regionEn } from "./app/regions.js";
 import {
-  CALMES,
+  CROQUIS,
   Carte,
+  marqueNeuve,
   EMERGENT,
   GESTES_CONNUS,
   RASE,
@@ -56,8 +71,10 @@ import {
   traversee,
   pontsDeNavires,
   bandes,
+  nappe,
   solDuJeu,
   tenueDe,
+  place,
 } from "./app/noyau.js";
 import { redresse, tronconEn } from "./app/voies.js";
 import { cases, ligne, places } from "./app/lecture.js";
@@ -86,6 +103,20 @@ const MIME = {
   ".svg": "image/svg+xml",
   ".bin": "application/octet-stream",
 };
+/** what stops the start is said in a sentence, for the person who only double-clicked */
+const panne = (e) => {
+  const la = e?.path || ICI;
+  console.error(
+    ["EPERM", "EACCES", "EROFS"].includes(e?.code)
+      ? `The Cartographer may not write in this folder: ${la}\nMove the whole folder of The Cartographer to a place of yours, such as Documents, then start it again.`
+      : e?.code === "ENOSPC"
+        ? "The disk is full. Free some space, then start The Cartographer again."
+        : `The Cartographer could not start: ${e?.message || e}`,
+  );
+  if (process.env.CARTOGRAPHE_TRACE) console.error(e?.stack);
+  process.exit(1);
+};
+process.on("uncaughtException", panne);
 const RUN = randomBytes(5).toString("hex"),
   travaux = new Map(),
   ouvertes = new Map(),
@@ -115,7 +146,11 @@ async function lisJournal(d, nom) {
     }
   }
 }
+/** the example, while it is being drawn for the first time ; what went wrong if it could not */
+let dessin = null,
+  dessinRate = null;
 async function ouvre(nom) {
+  if (nom === "example") await dessin?.catch(() => {});
   if (travaux.has(nom)) await travaux.get(nom).catch(() => {});
   if (!nomBon(nom) || !existsSync(join(CARTES, nom, "base", "scene.json")))
     throw erreur(`There is no map called "${nom}"`, 404);
@@ -287,7 +322,15 @@ async function pose(k) {
     t = f + "." + randomBytes(4).toString("hex"),
     h = await open(t, "w");
   try {
-    await h.writeFile(JSON.stringify({ base: k.sc.cree, source: k.sc.source, done: k.faits, ops: ops(k) }));
+    await h.writeFile(
+      JSON.stringify({
+        base: k.sc.cree,
+        source: k.sc.source,
+        done: k.faits,
+        towns: k.c.villes.map((v) => v.en),
+        ops: ops(k),
+      }),
+    );
     await h.sync();
   } finally {
     await h.close();
@@ -321,7 +364,8 @@ function repere(k, j = journalDe(k)) {
     });
 }
 /** a trial table keeps its folders beside it ; that of the person puts them in Documents */
-const SIENNE = normalize(CARTES) === normalize(join(ICI, "maps")),
+const SIENNE =
+    (!!POSE && normalize(CARTES) === normalize(POSE.maps)) || normalize(CARTES) === normalize(join(ICI, "maps")),
   RACINE = process.env.CARTOGRAPHE_DOCUMENTS || SIENNE ? racine() : join(CARTES, ".folders");
 if (!SIENNE) process.env.CARTOGRAPHE_TABLE_ESSAI = "1";
 const jugeIci = (p) => juge(p, { jeu: machine().game?.path, ici: ICI });
@@ -491,6 +535,7 @@ function verifie(k, op) {
       "forest",
       "dress",
       "ground",
+      "tint",
       "terrain",
       "water",
       "claim",
@@ -560,7 +605,7 @@ function verifie(k, op) {
     landmark: ["name", "x", "z"],
     place: ["model", "x", "z"],
     army: ["x", "z"],
-    move: ["target"],
+    move: op.inside && Array.isArray(op.targets) ? ["targets"] : ["target"],
     current: ["target", "kind"],
   }))
     if (g === op.op) for (const n of l) if (op[n] == null) throw erreur(`This gesture needs "${n}"`);
@@ -587,6 +632,13 @@ function verifie(k, op) {
   if (op.op === "shape" && op.amount == null && op.target == null)
     throw erreur('This gesture needs "amount" or "target"');
   num("rock", -2, 2);
+  if (op.op === "swap") num("scale", 0.01, 40);
+  if (op.op === "tint") {
+    if (!["land", "light", "dark", "colour", "clear"].includes(op.mode))
+      throw erreur('The mode of a tint is "land", "light", "dark", "colour" or "clear"');
+    if (op.mode === "colour" && !/^#[0-9a-f]{6}$/i.test(op.colour || ""))
+      throw erreur('This tint needs "colour", written #rrggbb');
+  }
   if (
     op.op === "ground" &&
     op.texture != null &&
@@ -602,8 +654,7 @@ function verifie(k, op) {
 }
 /** what a gesture made today takes with it. One read again from an older map stays as it was */
 function frais(k, op) {
-  if (CALMES.has(op.op)) op.calm = true;
-  if (op.op === "bend") op.spring = true;
+  marqueNeuve(k.c, op);
   if (EMERGENT.has(op.op)) op.emerge ??= true;
   if (
     op.op === "remove" &&
@@ -617,7 +668,8 @@ function frais(k, op) {
       "Nothing to remove under " + (op.ids.length > 1 ? "these names" : "this name") + ": inspect gives the ids",
     );
 }
-function fais(k, op, auteur, client) {
+/** encore : what this gesture needed came from the game after the hand had drawn it, so its own window plays it again */
+function fais(k, op, auteur, client, encore) {
   verifie(k, op);
   if (op.at == null) frais(k, op);
   op = {
@@ -650,7 +702,7 @@ function fais(k, op, auteur, client) {
     if (l.size) op.touches = phrase(l);
   }
   k.seq++;
-  dis(k, { type: "op", seq: k.seq, op: envoi, client });
+  dis(k, { type: "op", seq: k.seq, op: envoi, client, ...(encore ? { again: true } : {}) });
   garde(k);
   return op;
 }
@@ -879,19 +931,24 @@ const lance = (quoi, a, cwd, max = 6000) =>
     p.on("error", (e) => non(erreur(e.code === "ENOENT" ? manque(quoi) : e.message, 503)));
     p.on("close", (c) => (c ? non(sansPython(quoi, s) || erreur(enClair(s) || "failed", 500)) : bon(s)));
   });
-/** A program that fell says it in one line : its whole journal, with the folders of this computer, stays in the terminal */
+/** Python says in its own way that it is not there (the shortcut of Windows to its store), or that a piece is missing : said here in plain words */
 const enClair = (s) => {
   if (!/^Traceback \(most recent call last\)/m.test(s)) return s.slice(-900);
   console.error(s);
-  const dernier = s.trim().split(/\r?\n/).at(-1).slice(0, 300);
-  return dernier.replace(/['"]?[A-Za-z]:[\\/][^'"\n]*[\\/]([^\\/'"\n]+)['"]?/g, "$1");
-};
-/** Python says in its own way that it is not there (the shortcut of Windows to its store), or that a piece is missing : said here in plain words */
+  return s
+    .trim()
+    .split(/\r?\n/)
+    .at(-1)
+    .slice(0, 300)
+    .replace(/['"]?[A-Za-z]:[\\/][^'"\n]*[\\/]([^\\/'"\n]+)['"]?/g, "$1");
+}; // a program that fell says it in one line : its whole journal, with the folders of this computer, stays in the terminal
 const sansPython = (quoi, s) => {
   if (quoi !== "python") return null;
+  const tenu = /PermissionError: \[Errno 13\][^\n]*[\\/]([^\\/'\n]+)'/.exec(s);
+  if (tenu) return erreur(`${tenu[1]} is held by another program: close it there, then try again`, 409);
   if (/^Python was not found/m.test(s)) return erreur(manque(quoi), 503);
   const m = /ModuleNotFoundError: No module named '([\w.]+)'/.exec(s);
-  return m && !existsSync(join(ENGINE, m[1] + ".py"))
+  return m && !existsSync(join(ICI, m[1] + ".py"))
     ? erreur(
         `Python is here, but it lacks some of its modules (${m[1]}). Open a terminal in the folder of The Cartographer and type: python -m pip install -r requirements.txt`,
         503,
@@ -1041,16 +1098,17 @@ const BIB = join(CARTES, ".library"),
 let catalogue_ = null,
   vues = Promise.resolve(),
   aVoir = new Set();
-const catalogue = async () => {
-  if (machine().game.state === "missing")
-    throw erreur("Total War: WARHAMMER III was not found on this computer. The game's own objects need it.", 503);
-  return (catalogue_ ||= lance("python", [join(ENGINE, "library.py"), "list", BIB], ICI)
-    .then(async () => JSON.parse(await readFile(join(BIB, "objects.json"), "utf8")))
-    .catch((e) => {
-      catalogue_ = null;
-      throw e;
-    }));
-};
+const catalogue = async () =>
+  machine().game.state === "missing"
+    ? Promise.reject(
+        erreur("Total War: WARHAMMER III was not found on this computer. The game's own objects need it.", 503),
+      )
+    : (catalogue_ ||= lance("python", [join(ENGINE, "library.py"), "list", BIB], ICI)
+        .then(async () => JSON.parse(await readFile(join(BIB, "objects.json"), "utf8")))
+        .catch((e) => {
+          catalogue_ = null;
+          throw e;
+        }));
 const duJeu = async (m) =>
   m.startsWith("ville:") && estPort(m)
     ? !!jeuDuKit() && VILLES_DU_JEU.some((v) => "ville:" + modeleDePort(v) === m)
@@ -1174,6 +1232,20 @@ async function apporte(k, m) {
 
 /** the town of the game a gesture asks for, when this map has never had one */
 const villeVoulue = async (k, op) => {
+  let venu = false;
+  if (op?.op === "dress" && (op.mode === "fields" || op.mode === "rocks"))
+    for (const [m] of Object.values(CROQUIS))
+      if (
+        (op.mode === "rocks" ? /gen_rocks\// : /farm_/).test(m) &&
+        !k.sc.modeles[m] &&
+        (await duJeu(m).catch(() => false))
+      )
+        await apporte(k, m)
+          .then(() => {
+            venu = true;
+          })
+          .catch(() => {});
+  if (venu) return true;
   if (
     op?.op === "forest" &&
     op.mode !== "clear" &&
@@ -1188,6 +1260,8 @@ const villeVoulue = async (k, op) => {
     if (p && !k.sc.modeles["ville:" + p] && (await duJeu("ville:" + p))) await apporte(k, "ville:" + p).catch(() => {});
   }
   if (m && String(m).startsWith("ville:") && !k.sc.modeles[m] && (await duJeu(m))) await apporte(k, m);
+  else if (op?.op === "swap" && typeof op.model === "string" && !k.sc.modeles[op.model] && (await duJeu(op.model)))
+    await apporte(k, op.model);
 };
 /** the towns made by hand, in the folder of the towns, and one of them brought to a map */
 const villesANous = async () => [];
@@ -1259,30 +1333,51 @@ async function traite(q, r) {
   if (p[1] === "arret" && q.method === "POST") return json(r, await arret());
   if (p[1] === "ping") return json(r, { ok: true, app: "cartographe", pid: process.pid, maps: marqueDe(CARTES) });
   if (p[1] === "cartes") {
-    const o = [];
+    const o = [],
+      mal = [];
+    if (!u.searchParams.has("lost")) await dessin?.catch(() => {});
     for (const n of existsSync(CARTES) ? await readdir(CARTES) : []) {
       const f = join(CARTES, n, "base", "scene.json");
       if (n[0] === "." || !existsSync(f)) continue;
-      const k = ouvertes.has(n) ? await ouvertes.get(n) : null;
-      let g = k ? k.c.passe.length : 0;
-      if (!k && existsSync(join(CARTES, n, "journal.json")))
-        g = JSON.parse(await readFile(join(CARTES, n, "journal.json"), "utf8")).ops.length;
-      const s = k?.sc || JSON.parse(await readFile(f, "utf8"));
-      o.push({
-        name: n,
-        ...(n === "example" ? { sample: true } : {}),
-        ...(s.titre ? { title: s.titre } : {}),
-        hexes: s.hex,
-        source: s.source,
-        made: s.cree,
-        gestures: g,
-        towns: k ? k.c.villes.map((v) => v.en) : s.villes.map((v) => v.en),
-        changed: Math.max(await dateDe(f), await dateDe(join(CARTES, n, "journal.json"))),
-        picture: Math.round(await dateDe(join(CARTES, n, "images", "card.jpg"))),
-        ...((h) => (h ? { folder: h } : {}))(maison(CARTES, n)),
-      });
+      try {
+        const k = ouvertes.has(n) ? await ouvertes.get(n) : null;
+        let g = k ? k.c.passe.length : 0,
+          vl = null;
+        if (!k && existsSync(join(CARTES, n, "journal.json")))
+          try {
+            const j = JSON.parse(await readFile(join(CARTES, n, "journal.json"), "utf8"));
+            g = j.ops.length;
+            vl = j.towns;
+          } catch {
+            /* opening it says what happened, and takes its copy back */
+          }
+        const s = k?.sc || JSON.parse(await readFile(f, "utf8"));
+        o.push({
+          name: n,
+          ...(n === "example" ? { sample: true } : {}),
+          ...(s.titre ? { title: s.titre } : {}),
+          hexes: s.hex,
+          source: s.source,
+          made: s.cree,
+          gestures: g,
+          towns: k ? k.c.villes.map((v) => v.en) : Array.isArray(vl) ? vl : s.villes.map((v) => v.en),
+          changed: Math.max(await dateDe(f), await dateDe(join(CARTES, n, "journal.json"))),
+          picture: Math.round(await dateDe(join(CARTES, n, "images", "card.jpg"))),
+          ...((h) => (h ? { folder: h } : {}))(maison(CARTES, n)),
+        });
+      } catch (e) {
+        console.error(n, ": this map cannot be read,", e.message);
+        mal.push(n);
+      }
     }
-    if (u.searchParams.has("lost")) return json(r, { maps: o, lost: perdues(CARTES) });
+    if (u.searchParams.has("lost"))
+      return json(r, {
+        maps: o,
+        lost: perdues(CARTES),
+        ...(mal.length ? { broken: mal } : {}),
+        ...(dessin ? { drawing: true } : {}),
+        ...(dessinRate ? { failed: dessinRate } : {}),
+      });
     return json(
       r,
       o.sort((a, b) => (b.name === PREMIERE) - (a.name === PREMIERE)),
@@ -1339,7 +1434,9 @@ async function traite(q, r) {
   }
   if (p[1] === "nouvelle" && q.method === "POST") {
     const b = JSON.parse(await corps(q));
-    if (!nomBon(b.name || "")) throw erreur("A map name uses letters, digits and dashes");
+    await dessin?.catch(() => {});
+    /* a new map takes its grounds from the example */ if (!nomBon(b.name || ""))
+      throw erreur("A map name uses letters, digits and dashes");
     if ((existsSync(join(CARTES, b.name)) || perdues(CARTES).includes(b.name)) && !b.refresh)
       throw erreur("A map with this name already exists", 409);
     let chez = null;
@@ -1526,6 +1623,21 @@ async function traite(q, r) {
         f = +u.searchParams.get("smooth");
       return json(r, {
         road,
+        ...(road
+          ? {
+              drawn:
+                routeDessinee(
+                  c,
+                  ...road.P.reduce(
+                    (m, p) => {
+                      const d = Math.hypot(p[0] - u.searchParams.get("x"), p[1] - u.searchParams.get("z"));
+                      return d < m[0] ? [d, p] : m;
+                    },
+                    [1e9, road.P[0]],
+                  )[1],
+                ) || "",
+            }
+          : {}),
         ...(road && f
           ? {
               smooth: (() => {
@@ -1558,6 +1670,55 @@ async function traite(q, r) {
         lock: !!t.lock,
         lit: !!t.fire,
       });
+    }
+    if (a === "rampart") {
+      const d = join(CARTES, k.nom, "base"),
+        lit = async (f, T) => {
+          const q = await readFile(join(d, f));
+          return new T(q.buffer.slice(q.byteOffset, q.byteOffset + q.byteLength));
+        },
+        g = u.searchParams,
+        G = { sommets: await lit("sommets.bin", Uint8Array), indices: await lit("indices.bin", Uint32Array) },
+        wall = g.get("wall");
+      if (!c.sc.modeles[wall]) throw Error("Unknown model: " + wall);
+      if (!faitMur(c, G, wall))
+        throw Error(
+          "This piece cannot make a wall: take one that is longer than it is wide and whose two ends meet (list_library, group wall)",
+        );
+      const mur = rempart(c, G, {
+        wall,
+        tower: g.get("tower") === "no" ? null : g.get("tower") || tourDe(c, G, wall),
+        size: +(g.get("scale") || 1),
+        points: JSON.parse(g.get("points")),
+        ...(g.get("closed") ? { closed: g.get("closed") === "1" } : {}),
+      });
+      if (mur.why) throw Error(mur.why);
+      return json(r, mur);
+    }
+    if (a === "joint") {
+      const d = join(CARTES, k.nom, "base"),
+        lit = async (f, T) => {
+          const q = await readFile(join(d, f));
+          return new T(q.buffer.slice(q.byteOffset, q.byteOffset + q.byteLength));
+        },
+        g = u.searchParams,
+        id = g.get("id"),
+        i = id && c.inst.get(id),
+        t = i && tenueDe(c, i),
+        m = i ? i.m : g.get("model"),
+        size = i ? t.size : JSON.parse(g.get("size") || "[1,1,1]");
+      if (id && !i) throw Error("No object under this name");
+      const q = accroche(
+        c,
+        { sommets: await lit("sommets.bin", Uint8Array), indices: await lit("indices.bin", Uint32Array) },
+        { m, x: +g.get("x"), z: +g.get("z"), yaw: i ? t.rot[1] : +(g.get("yaw") || 0), size },
+        { portee: 1.5, vise: true, sauf: i ? new Set([id]) : null },
+      );
+      if (!q)
+        throw Error(
+          "Nothing near this place that this piece can join: walls, towers, fences and bridges join each other, within about one length. Put it closer to the end of one",
+        );
+      return json(r, q);
     }
     if (a === "murs") {
       const d = join(CARTES, k.nom, "base"),
@@ -1625,6 +1786,9 @@ async function traite(q, r) {
                         ? "raised " + i.t.lift
                         : "",
                   i.t.group ? "group " + i.t.group : "",
+                  i.t.set
+                    ? ((l) => `linked set ${l.set}, ${l.copies} ${l.copies > 1 ? "copies" : "copy"}`)(lienDe(c, i))
+                    : "",
                   i.t.lock ? "locked" : "",
                   i.t.fire ? "lit" : "",
                 ]
@@ -1760,8 +1924,12 @@ async function traite(q, r) {
     if (a === "op") {
       k.zones = await zones(k.sc, join(CARTES, k.nom));
       if (b.op?.note != null) b.op.note = note(b.op.note);
-      await villeVoulue(k, b.op);
-      const op = fais(k, b.op, b.by, b.client);
+      const encore = (await villeVoulue(k, b.op)) === true,
+        sol =
+          b.op?.op === "town" && !encore && Number.isFinite(b.op.x) && Number.isFinite(b.op.z)
+            ? place(k.c, b.op.x, b.op.z, true)
+            : null,
+        op = fais(k, b.op, b.by, b.client, encore);
       await k.ecriture.catch(() => {});
       const v =
         ["river", "bend", "current"].includes(op.op) &&
@@ -1776,6 +1944,10 @@ async function traite(q, r) {
         ok: true,
         seq: k.seq,
         id: op.id,
+        ...(k.c.passe.at(-1)?.op.id === op.id && k.c.passe.at(-1).suivi
+          ? { followed: k.c.passe.at(-1).suivi.join(". ") }
+          : {}),
+        ...(sol && sol.ok < 1 ? { place: sol.why } : {}),
         ...(rase
           ? {
               gone: rase.gone,
@@ -1916,26 +2088,40 @@ S.on("error", (e) => {
     });
 });
 // its own profile, so that Windows gives this window the strong graphics card
-const fenetre = (port = PORT) =>
-  !EDGE
-    ? console.log(manque("browser") + ` You can also open http://127.0.0.1:${port} in the browser of your choice.`)
-    : spawn(
-        EDGE,
-        [
-          `--app=http://127.0.0.1:${port}/${arg("--map") ? "?map=" + encodeURIComponent(arg("--map")) : "home.html"}`,
-          "--window-size=1680,1000",
-          "--force_high_performance_gpu",
-          "--no-first-run",
-          "--no-default-browser-check",
-          "--user-data-dir=" + join(tmpdir(), "cartographe-window"),
-        ],
-        { detached: true, stdio: "ignore" },
-      ).unref();
+const adresse = (port) =>
+    `http://127.0.0.1:${port}/${arg("--map") ? "?map=" + encodeURIComponent(arg("--map")) : "home.html"}`,
+  fenetre = (port = PORT) =>
+    !EDGE
+      ? (console.log(
+          `Neither Microsoft Edge nor Google Chrome was found: The Cartographer opens in your own browser. Its address is ${adresse(port)}`,
+        ),
+        spawn("rundll32.exe", ["url.dll,FileProtocolHandler", adresse(port)], { detached: true, stdio: "ignore" })
+          .on("error", () => {})
+          .unref())
+      : spawn(
+          EDGE,
+          [
+            `--app=${adresse(port)}`,
+            "--window-size=1680,1000",
+            "--force_high_performance_gpu",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--user-data-dir=" + join(tmpdir(), "cartographe-window"),
+          ],
+          { detached: true, stdio: "ignore" },
+        ).unref();
 if (!(
   existsSync(CARTES) &&
   (await readdir(CARTES)).some((n) => n[0] !== "." && existsSync(join(CARTES, n, "base", "scene.json")))
 ))
-  await exemple(CARTES);
+  dessin = dessine(CARTES)
+    .catch((e) => {
+      dessinRate = e.message;
+      console.error(e.message);
+    })
+    .finally(() => {
+      dessin = null;
+    }); // beside the window, which opens at once
 const CLE = join(CARTES, ".open.json"),
   autre = await tableOuverte(CARTES);
 if (autre) {
@@ -1946,7 +2132,9 @@ if (autre) {
 }
 const ecoute = () => S.listen(PORT, "127.0.0.1");
 S.once("listening", () => {
+  mkdirSync(CARTES, { recursive: true });
   writeFileSync(CLE, JSON.stringify({ port: PORT, pid: process.pid }));
+  process.off("uncaughtException", panne);
   setTimeout(balaie, 1500);
   if (existsSync(join(ICI, "ecus.py")))
     lance("python", [join(ICI, "ecus.py"), "--if-old"], ICI).catch((e) =>

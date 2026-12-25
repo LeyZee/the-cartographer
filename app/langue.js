@@ -13,7 +13,8 @@ export function traducteur(phrases, chiffres = null, propre = () => false) {
     motifs = [],
     su = new Map(),
     manque = new Set();
-  for (const [k, v] of Object.entries(phrases))
+  for (let [k, v] of Object.entries(phrases)) {
+    if (k.startsWith(", ")) ((k = "{}" + k), (v = "{}" + v));
     if (k.includes("{}"))
       motifs.push({
         re: new RegExp("^" + k.split("{}").map(echappe).join("([\\s\\S]+?)") + "$"),
@@ -21,6 +22,7 @@ export function traducteur(phrases, chiffres = null, propre = () => false) {
         poids: k.replaceAll("{}", "").length,
       });
     else exact.set(k, v);
+  }
   for (const [k, v] of [...exact]) {
     const a = k.match(PHRASE),
       b = v.match(PHRASE);
@@ -57,6 +59,8 @@ export function traducteur(phrases, chiffres = null, propre = () => false) {
     if (/^[\d.,]+%?$/.test(s)) return nombre(s);
     const m = motif(s, (L) => !L.some((q) => /[.!?]\s| \u00b7 /.test(q)));
     if (m != null) return m; // a hole never swallows the end of a sentence, as long as there is another way
+    const compte = /^(\d[\d,]*) (.+)$/.exec(s);
+    if (compte && exact.has(compte[2])) return nombre(compte[1]) + " " + exact.get(compte[2]); // "8 roads that lead nowhere"
     if (s.includes(" \u00b7 "))
       return s
         .split(" \u00b7 ")

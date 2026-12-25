@@ -51,6 +51,7 @@ const va = async (name, args = {}, bon = () => true) => {
 };
 /** what cannot be tried here, and why */
 const AILLEURS = {
+    draw_wall: "needs a straight piece of wall (rempart.test.mjs)",
     open_project: "needs a CAIME or Terry project (ouvrir.test.mjs)",
     open_region: "needs a whole kingdom (pertes.test.mjs)",
     send_home: "needs a whole kingdom (pertes.test.mjs)",
@@ -147,7 +148,17 @@ try {
   });
   await va("smooth_road", { points: [[69, 68]], ...S });
   await va("erase_road", { points: [[69, 68]], ...S });
+  await va("minimap_layers", {});
+  await va("set_minimap", { use: "minimap", woods: 1.2 });
   await va("forest", { points: [[50, 75]], radius: 4, ...S });
+  await va("tint_ground", {
+    points: [
+      [50, 75],
+      [62, 70],
+    ],
+    radius: 6,
+    ...S,
+  });
   await va("dress", { points: [[40, 78]], radius: 3, mode: "rocks", ...S });
   await va("natural_ground", { points: [[14, 76]], radius: 6, ...S });
   await va("soften_border", { points: [[14, 70]], radius: 4, ...S });
@@ -177,7 +188,24 @@ try {
     id = /gesture (\w+)/.exec(o)?.[1] + ".0";
   await va("move_object", { id, turn: 30, ...S });
   await va("copy_objects", { ids: [id], by: [6, 0], ...S });
+  {
+    const r = (await rpc("tools/call", { name: "ground_to_object", arguments: { ids: [id], ...S } })).result;
+    ok(
+      "a mountain keeps its own ground, and it is said",
+      r.isError && /mountain/.test(r.content[0].text),
+      r.content[0].text,
+    );
+  }
+  faits.add("ground_to_object");
   await va("replace_objects", { ids: [id], model: "empire_mountain_07.wsmodel", ...S });
+  {
+    const pose = async (x) =>
+        /gesture (\w+)/.exec(await va("place_object", { model: "life:smoke_heavy", at: [x, 60], ...S }))?.[1] + ".0",
+      f = await pose(30),
+      g = await pose(31);
+    await va("link_objects", { ids: [f, g], ...S });
+    await va("place_copy", { like: f, at: [34, 60], turn: 90, ...S });
+  }
   await va("remove_objects", { ids: [id], ...S });
   await va("bulldoze", { points: [[40, 78]], radius: 3, ...S });
   await va("draw_many", { gestures: [{ tool: "forest", args: { points: [[30, 80]], radius: 3 } }], ...S });
@@ -201,11 +229,6 @@ try {
     ok("fix_bridge", !r.isError || /bridge/i.test(r.content[0].text), r.content[0].text.split("\n")[0].slice(0, 110));
   }
   await va("parchment");
-  const layers = await va("minimap_layers", { use: "minimap" }, (t) => /all-in-one/.test(t));
-  const folder = /, in (.+)$/m.exec(layers)?.[1],
-    drawing = layers.split("\n").find((l) => /all-in-one/.test(l))?.trim();
-  await va("set_minimap", { path: join(folder || "", drawing || ""), how: "whole", ...S });
-  await va("set_minimap", { automatic: true, ...S });
   await va("export_map");
   await va("new_map", { name: "isle", width: 60, height: 50, start: "sea", look: "example", ...S });
   await va("shape_land", { points: [[30, 25]], radius: 16, level: 0.8, flat: 1, ...S });

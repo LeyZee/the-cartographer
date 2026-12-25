@@ -103,7 +103,13 @@ export function peintCarte(cv, c, o = {}) {
   // rivers
   for (const r of c.eau) {
     x.beginPath();
-    r.x.forEach((v, i) => (i ? x.lineTo(X(v), Y(r.z[i])) : x.moveTo(X(v), Y(r.z[i]))));
+    let sec = false;
+    r.x.forEach((v, i) => {
+      const mer = c.val("T", v, r.z[i]) === k.mer;
+      if (mer && !sec) return;
+      sec ? x.lineTo(X(v), Y(r.z[i])) : x.moveTo(X(v), Y(r.z[i]));
+      sec = !mer;
+    });
     const l = Math.max(1.1 * S, 2 * r.demi[r.demi.length >> 1] * e);
     x.strokeStyle = "#4a3e30";
     x.lineWidth = l + 1.3 * S;

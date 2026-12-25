@@ -302,12 +302,12 @@ const mouillee = (c) => {
     return (k) => s.has(c.C.T.a[px(c.W, k)]);
   };
 /** where a road stays as it is : at a town, a camp or a landmark. One hex off the road costs three times the march in a pass */
-function tenu(c) {
+function tenu(c, pres = () => true) {
   const l = [
     ...c.villes.map((v) => [v.x, v.z, 2.4]),
     ...c.armees.map((a) => [a.x, a.z, 1.3]),
     ...c.lieux.map((v) => [v.x, v.z, 1.3]),
-  ].filter((v) => Number.isFinite(v[0]) && Number.isFinite(v[1]));
+  ].filter((v) => Number.isFinite(v[0]) && Number.isFinite(v[1]) && pres(v[0], v[1]));
   return (x, z) => l.some((v) => Math.hypot(v[0] - x, v[1] - z) < v[2]);
 }
 /** a road put right : { P, hexes, avant, apres }, P the line to lay, through the middle of its hexes. null when nothing better fits here. S : the road hexes of the map, if they are known already */
@@ -347,10 +347,12 @@ export function redresse(c, P, { force = 2, S = null } = {}) {
     )
       autres.add(k);
   }
-  const fixe = tenu(c),
+  const pres = (x, z) => x > x0 - 10 && x < x1 + 10 && z > z0 - 10 && z < z1 + 10,
+    V = c.villes.filter((v) => pres(v.x, v.z)),
+    fixe = tenu(c, pres),
     ville = (k) => {
       const [x, z] = lieu(k);
-      return c.villes.some((v) => Math.hypot(v.x - x, v.z - z) < 1.5);
+      return V.some((v) => Math.hypot(v.x - x, v.z - z) < 1.5);
     },
     libre = (k) => siens.has(k) || (!clos(k) && !eau(k) && !ville(k)),
     L = detend(

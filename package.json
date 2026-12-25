@@ -1,6 +1,6 @@
 {
   "name": "the-cartographer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Draw a campaign map for Total War: WARHAMMER III by hand, in 3D, alone or side by side with an AI",
   "license": "GPL-3.0-only",
   "private": true,

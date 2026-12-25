@@ -1,7 +1,8 @@
 // cotes.js - where one lands : an army goes from the sea to the land by a hex of beach, or by a harbour, and nowhere else. A cliff is closed on both sides.
 // The layer B keeps one number per hex of coast, on the side of the land : 0 undecided, 1 a beach, 2 a cliff. The game's own great map has a beach on a quarter of its coast, a cliff on the rest, nothing bare.
-import { DU, bruit, lacEn, lisse } from "./noyau.js";
+import { DU, borne, bruit, lacEn, lisse } from "./noyau.js";
 import { autour, caseP, classeP, lieuP } from "./regions.js";
+import { disque19 } from "./ports.js";
 export const PLAGE = 1,
   FALAISE = 2,
   PART = 0.25;
@@ -37,6 +38,78 @@ export function lesCotes(c, G = genres(c)) {
         }
   for (const k of o) g[k] &= 15;
   return { L: o.sort((a, b) => a - b), g };
+}
+/** the shore of painted cells as a soft line : how far a place is from it, in cells, positive on the land. `mer` tells the sea, cell by cell */
+export function traitDoux(w, h, mer) {
+  const r = 2,
+    floue = (s, n, m, pas, saut) => {
+      const o = new Float32Array(s.length);
+      for (let j = 0; j < m; j++) {
+        const q = (i) => s[j * saut + borne(i, 0, n - 1) * pas];
+        let t = 0;
+        for (let i = -r; i <= r; i++) t += q(i);
+        for (let i = 0; i < n; i++) {
+          o[j * saut + i * pas] = t / (2 * r + 1);
+          t += q(i + r + 1) - q(i - r);
+        }
+      }
+      return o;
+    };
+  let f = new Float32Array(w * h);
+  for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) f[b * w + a] = mer(a, b) ? 1 : 0;
+  for (let n = 0; n < 2; n++) f = floue(floue(f, w, h, 1, w), h, w, w, 1);
+  // where the line crosses from one cell to the next, kept in boxes of four cells
+  const nb = (w >> 2) + 1,
+    B = Array.from({ length: nb * ((h >> 2) + 1) }, () => null),
+    met = (x, y) => {
+      (B[(y >> 2) * nb + (x >> 2)] ||= []).push([x, y]);
+    };
+  for (let b = 0; b < h; b++)
+    for (let a = 0; a < w; a++) {
+      const v = f[b * w + a] - 0.5;
+      if (a + 1 < w) {
+        const u = f[b * w + a + 1] - 0.5;
+        if (v * u < 0) met(a + 0.5 + v / (v - u), b + 0.5);
+      }
+      if (b + 1 < h) {
+        const u = f[(b + 1) * w + a] - 0.5;
+        if (v * u < 0) met(a + 0.5, b + 0.5 + v / (v - u));
+      }
+    }
+  const vaut = (x, y) => {
+    const a = borne(x - 0.5, 0, w - 1.001),
+      b = borne(y - 0.5, 0, h - 1.001),
+      i = a | 0,
+      j = b | 0,
+      s = a - i,
+      t = b - j,
+      k = j * w + i;
+    return (f[k] * (1 - s) + f[k + 1] * s) * (1 - t) + (f[k + w] * (1 - s) + f[k + w + 1] * s) * t;
+  };
+  return (x, y) => {
+    let d = 1e9;
+    const i = borne(x, 0, w - 1) >> 2,
+      j = borne(y, 0, h - 1) >> 2;
+    for (let n = 0; n < 6 && d > ((n - 1) * 4) ** 2; n++)
+      for (let q = Math.max(0, j - n); q <= Math.min(h >> 2, j + n); q++)
+        for (let p = Math.max(0, i - n); p <= Math.min(nb - 1, i + n); p++) {
+          if (Math.max(Math.abs(p - i), Math.abs(q - j)) !== n) continue;
+          const s = B[q * nb + p];
+          if (s)
+            for (const e of s) {
+              const t = (e[0] - x) ** 2 + (e[1] - y) ** 2;
+              if (t < d) d = t;
+            }
+        }
+    const v = d > 1e8 ? 40 : Math.sqrt(d),
+      e = 0.5 - vaut(x, y),
+      r = e < 0 ? -v : v;
+    if (v > 2) return r;
+    // close to the line, the crossings are too far apart to measure from : the slope of the blur tells it
+    const p = Math.hypot(vaut(x + 0.5, y) - vaut(x - 0.5, y), vaut(x, y + 0.5) - vaut(x, y - 0.5)),
+      t = lisse(2 - v);
+    return p < 0.04 ? r : r + (e / p - r) * t;
+  };
 }
 /** gives the shore the look of what it is : sand that rises gently, or rock that stands above the water. M : hex → beach or cliff. Roads and towns are left alone */
 export function faconne(c, M) {
@@ -133,7 +206,7 @@ export function faconne(c, M) {
       const i = Math.min(nz - 1, (p[1] - Z0) | 0) * nx + Math.min(nx - 1, (p[0] - X0) | 0);
       (C[i] ||= []).push(p);
     }
-    const rive = (x, z) => {
+    const brute = (x, z) => {
       const i = (x - X0) | 0,
         j = (z - Z0) | 0;
       let d = 9;
@@ -150,6 +223,19 @@ export function faconne(c, M) {
           }
       return Math.max(0, Math.sqrt(d) - 0.5 * kx);
     };
+    // the painted cells make a staircase, and the shore of the game showed it (25.12.2026) : the distance is taken to a softened line, never further than .2 u from what was painted
+    const trait = c.rec?.op.soft ? traitDoux(w, h, (a, b) => G[T.a[(b0 + b) * T.w + a0 + a]] === 1) : null,
+      signe = (x, z) => {
+        const d = brute(x, z),
+          p = G[c.val("T", x, z)] === 1 ? -d : d;
+        return borne(trait((x - X0) / kx, (c.LZ - z) / kz - b0) * kx, p - 0.2, p + 0.2);
+      },
+      rive = !trait
+        ? brute
+        : (x, z) => {
+            const s = signe(x, z);
+            return Math.max(0, G[c.val("T", x, z)] === 1 ? -s : s);
+          };
     // what the marks around say of a place : how much beach, how much cliff, and the level of the water
     const dit = (x, z) => {
       let p = 0,
@@ -232,6 +318,19 @@ export function faconne(c, M) {
       },
       1,
     );
+    // under a cliff the ground rose on the cells painted as land and nowhere else : it now crosses the water along the soft line, on both sides of it
+    if (trait)
+      for (const eau of [0, 1])
+        pour(
+          "H",
+          (i, d, m, x, z) => {
+            if (d > 0.5) return;
+            const s = signe(x, z),
+              g = garde(x, z) * (1 - m.s) * (1 - lisse((m.d - 1.7) / 0.9)) * lisse(1.6 - Math.abs(s) / 0.22);
+            if (g > 0) H.a[i] = Math.max(0, borne(H.a[i], m.y + 1.3 * s - 2 * (1 - g), m.y + 1.3 * s + 2 * (1 - g)));
+          },
+          eau,
+        );
     pour("S", (i, d, m, x, z) => {
       if (garde(x, z) < 0.5 || m.d > 1.6) return;
       const u = x - DU[0],
@@ -287,6 +386,36 @@ export function peintCote(c, op, x, z) {
   op.m = 1;
   for (const k of M.keys()) marque(c, k, m);
   if (m && op.shape !== false && !c.sc.royaume) faconne(c, M); // the relief of the whole kingdom comes from elsewhere
+}
+/** the beach of a harbour : the hexes of the town that touch the water of its quay, then the shore on both sides, eight in all. In the game every harbour opens on one of six hexes at least (160 harbours of its two great maps, median 14) ; a lone hex of beach between two cliffs leaves holes in the ground (seen in the game on 25.12.2026) */
+export const PLAGE_QUAI = 8,
+  BORD = 4;
+const aBord = (c, k) => {
+  const q = k % c.W,
+    l = (k / c.W) | 0;
+  return q < BORD || l < BORD || q >= c.W - BORD || l >= c.H - BORD;
+};
+export function plageDuQuai(c, v, G = genres(c)) {
+  const h = ([q, l]) => l * c.W + q,
+    D = disque19(c, caseP(c, v.x, v.z));
+  if (!v.port || !D) return [];
+  const eau = v.port.hex.slice(0, 2).map(h),
+    dans = [D.k, ...D.un, ...D.anneau],
+    w = [],
+    bon = (k) =>
+      !eau.includes(k) && !aBord(c, k) && G[classeP(c, k)] === 0 && !c.val("R", ...lieuP(c, k)) && estCote(c, k, G, w),
+    l = [h(v.port.hex[2]), ...dans.filter((k) => autour(c, k).some((j) => eau.includes(j)) && bon(k))],
+    o = [...new Set(l)];
+  for (let i = 0; i < o.length && o.length < PLAGE_QUAI; i++)
+    for (const j of autour(c, o[i])) if (o.length < PLAGE_QUAI && !o.includes(j) && bon(j)) o.push(j);
+  return o;
+}
+/** lays it on the map, with its sand */
+export function ouvreQuai(c, v) {
+  const M = new Map(plageDuQuai(c, v).map((k) => [k, PLAGE]));
+  for (const k of M.keys()) marque(c, k, PLAGE);
+  if (M.size && !c.sc.royaume) faconne(c, M);
+  return M.size;
 }
 /** the pieces of land that ships could join : each one with its hexes of coast, its towns and its way in */
 export function lesTerres(c, Q = lesCotes(c)) {
@@ -347,7 +476,7 @@ export function choisitCotes(c, op) {
   for (const k of L) {
     if (a[k]) continue;
     const [x, z] = lieuP(c, k);
-    if (g[k] === 3 || c.val("R", x, z) || !loin(x, z)) continue;
+    if (g[k] === 3 || (op.landing && aBord(c, k)) || c.val("R", x, z) || !loin(x, z)) continue;
     let fond = 0,
       y = null;
     for (const j of autour(c, k, v)) {
@@ -399,6 +528,14 @@ export function choisitCotes(c, op) {
     pose(k, 1);
   }
   const M = new Map();
+  if (op.landing)
+    for (const v of c.villes)
+      if (v.port)
+        for (const k of plageDuQuai(c, v))
+          if (a[k] !== PLAGE) {
+            a[k] = PLAGE;
+            M.set(k, PLAGE);
+          }
   for (const k of L) {
     if (!a[k]) {
       a[k] = FALAISE;
@@ -471,6 +608,30 @@ export function traitsDeCote(c, x, z, r) {
   });
   return o;
 }
+/** the hexes of coast the game has no tile for : it wants one run of one to three sea neighbours, or it leaves a square hole in the shore (four of them on the island of 24.12.2026, each told by BOB) */
+export function pointes(c, Q = lesCotes(c)) {
+  const { L, g } = Q,
+    quais = c.villes.filter((w) => w.port),
+    mer = (q, l) => q >= 0 && l >= 0 && q < c.W && l < c.H && g[l * c.W + q] === 1;
+  return L.filter((k) => {
+    const q = k % c.W,
+      l = (k / c.W) | 0,
+      h = q % 2 ? -1 : 0,
+      m = [
+        [q, l - 1],
+        [q + 1, l + h],
+        [q + 1, l + h + 1],
+        [q, l + 1],
+        [q - 1, l + h + 1],
+        [q - 1, l + h],
+      ].map((p) => mer(...p)),
+      n = m.filter(Boolean).length,
+      suites = m.filter((v, i) => v && !m[(i + 5) % 6]).length;
+    if (n < 4 && suites < 2) return false;
+    const [x, z] = lieuP(c, k);
+    return !quais.some((p) => Math.hypot(p.x - x, p.z - z) < 2.4);
+  });
+}
 /** the share of the coast that is beach, cliff, undecided */
 export function compteCotes(c, Q = lesCotes(c)) {
   const n = [0, 0, 0];
@@ -497,6 +658,27 @@ export function alertesCotes(c, dit) {
         : `${n.nue} of the ${n.n} hexes of coast are neither beach nor cliff: nobody lands there, and nothing shows it`,
       { op: "coasts", note: { title: "Decide the coasts" } },
     );
+  for (const k of pointes(c, Q).slice(0, 12)) {
+    const p = lieuP(c, k),
+      m = autour(c, k, v).find((j) => g[j] === 1);
+    dit(
+      "coast_point",
+      2,
+      ...p,
+      "This point of land is too thin: the game leaves a square hole in the shore here. Let the sea take it, or widen it to two hexes",
+      c.sc.royaume
+        ? undefined
+        : {
+            op: "water",
+            mode: "paint",
+            sea: true,
+            points: [lieuP(c, m), p],
+            radius: 0.5,
+            depth: 0.4,
+            note: { title: "Gave a thin point of land to the sea" },
+          },
+    );
+  }
   if (n.nue === n.n) return;
   const vu = new Set();
   for (const k of L) {
@@ -544,4 +726,17 @@ export function alertesCotes(c, dit) {
           t.villes[0].z,
           `Nobody can reach ${t.villes[0].en || t.villes[0].nom}, nor leave it: its land has neither a beach nor a harbour`,
         );
+  {
+    const S = T.filter((t) => !t.villes && t.n >= 12).sort((p, q) => q.n - p.n),
+      t = S[0];
+    if (t && D.length)
+      dit(
+        "land_alone",
+        1,
+        ...lieuP(c, t.k),
+        S.length > 1
+          ? `${S.length} islands have no town, the largest has ${t.n} hexes: no army sets foot there. Give them a town, or keep them as scenery`
+          : `This island of ${t.n} hexes has no town: no army sets foot there. Give it a town, or keep it as scenery`,
+      );
+  }
 }

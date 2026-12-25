@@ -3,14 +3,15 @@
 import { autour, caseP } from "./regions.js";
 /** how wide, in hexes, a closed ground between two open lands may be and keep the colour of its owner : a crest belongs to its province, an empty country does not */
 export const POCHE = 12;
-/** for each hex, 1 where a road runs : the one thing of the road layer that matters here, small enough to be sent to a worker */
-export function routesHex(c) {
-  if (c.routeHex) return c.routeHex;
-  const { a, w, h } = c.C.R,
-    m = w / c.W,
-    o = new Uint8Array(c.W * c.H),
+/** for each hex, 1 where a road runs : the one thing of the road layer that matters here, small enough to be sent to a worker. o, j0, j1 : only these rows of the layer, written into o, for whoever must not hold the hand (petite.js) */
+export function routesHex(c, o = null, j0 = 0, j1 = 0) {
+  if (c.routeHex && !o) return c.routeHex;
+  const { a, w, h } = c.C.R;
+  j1 ||= h;
+  const m = w / c.W,
     dec = c.sc.royaume ? 0 : m >> 1;
-  for (let j = 0, k = 0; j < h; j++)
+  o ||= new Uint8Array(c.W * c.H);
+  for (let j = j0, k = j0 * w; j < j1; j++)
     for (let i = 0; i < w; i++, k++)
       if (a[k]) {
         const q = (i / m) | 0,

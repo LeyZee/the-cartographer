@@ -85,6 +85,8 @@ try {
       // every point of the relief, not a few : the brink of a cliff is where a copy of a copy wears away
       const gap = (one, other) => one.C.H.a.reduce((most, v, i) => Math.max(most, Math.abs(v - other.C.H.a[i])), 0);
       ok("and the same relief", gap(map, copy) < 0.001, gap(map, copy).toFixed(5));
+      const wider = map.C.R.a.reduce((n, v, i) => n + (v > 0 !== copy.C.R.a[i] > 0), 0);
+      ok("and roads as wide as they left", !wider, wider);
       ok("and the same regions", copy.regions.length === map.regions.length, copy.regions.length);
       const kept = copy.regions.find((q) => q.id === first.id);
       ok("with their names and provinces", kept?.name === first.name && kept?.province === "Test March", kept?.province);

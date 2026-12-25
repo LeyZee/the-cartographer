@@ -1,9 +1,9 @@
 // charger.mjs - reads maps/<name>/base for the server and the tests
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { regionsDe } from "./app/regions.js";
 import { dessus } from "./app/detours.js";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 export const ICI = dirname(fileURLToPath(import.meta.url)),
@@ -16,6 +16,20 @@ export async function exemple(racine = join(ICI, "maps")) {
     const r = spawnSync(process.execPath, [join(ICI, "exemple.mjs"), d], { stdio: "inherit" });
     if (r.status) throw Error("The example map could not be drawn");
   }
+  return d;
+}
+/** the same, without holding anybody : the server answers while the example is being drawn */
+export async function dessine(racine) {
+  const d = join(racine, "example", "base");
+  if (existsSync(join(d, "scene.json"))) return d;
+  console.log("Drawing the example map, a few seconds...");
+  await mkdir(d, { recursive: true });
+  const c = await new Promise((bon, non) =>
+    spawn(process.execPath, [join(ICI, "exemple.mjs"), d], { stdio: "inherit", windowsHide: true })
+      .on("exit", bon)
+      .on("error", non),
+  );
+  if (c) throw Error("The example map could not be drawn");
   return d;
 }
 /** the upper side of every mountain model of a map : the shapes are read, measured and let go */

@@ -2,7 +2,7 @@
 import { html } from "./elements.js";
 import { sceau } from "./icones.js";
 import { COTE, HAUT, MINI, REFUS, faits, jauge } from "./taille.js";
-import { UX, UZ, terreDe } from "./depart.js";
+import { UX, UZ, coteDe, terreDe } from "./depart.js";
 /** read in the files of the game and of the mods, 24.12.2026. The silhouette of the first of the game comes from the reader's own game : none is given with the tool */
 export const CONNUES = [
   ["The Old World, a mod", 2048, 1774],
@@ -199,9 +199,9 @@ export function commence(v, nom, change) {
       k = Math.min(300 / LX, 150 / LZ),
       w = Math.max(24, Math.round(LX * k)),
       h = Math.max(24, Math.round(LZ * k)),
-      t = terreDe(nom() || "new", W, H, v.depart, v.depart === "land" ? v.bords : ""),
+      t = (W * H < 1.5e5 ? coteDe : terreDe)(nom() || "new", W, H, v.depart, v.depart === "land" ? v.bords : ""),
       x = cv.getContext("2d"),
-      d = 2;
+      d = 2; // on a very large map a hex is smaller than a dot of this picture : what the sea takes from it cannot be seen
     cv.width = w * d;
     cv.height = h * d;
     cv.style.cssText = `width:${w}px;height:${h}px`;

@@ -189,10 +189,10 @@ try {
   await P("neuve-2");
   const part = await ev(`${C}.T.carte.lacs[0].s.size/(${C}.T.carte.C.T.a.length)`);
   {
-    const { terreDe } = await import("../app/depart.js"),
+    const { coteDe } = await import("../app/depart.js"),
       c = await charge("isle-of-tests", D),
       m = new Carte(c.sc, c.b),
-      t = terreDe("isle-of-tests", 100, 75, "island"),
+      t = coteDe("isle-of-tests", 100, 75, "island"),
       T = m.C.T;
     let bon = 0,
       n = 0;

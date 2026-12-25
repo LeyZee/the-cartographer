@@ -108,6 +108,7 @@ export const GENRES = [
 // the first rule that fits gives the kind ; n is the name of the file, d its folder
 const REGLES = [
   ["mount", (n, d) => /\/mountains?\//.test(d)],
+  ["rock", (n, d) => /gen_cracks|\/lava\/|\/oil\/|\/moons\/|glacial_lake/.test(d)],
   ["farm", (n) => /farm_|ricepaddy|vineyard|wooden_cart|gen_fence|flowerbed/.test(n)],
   [
     "light",
@@ -205,6 +206,9 @@ const MOTS = {
   anim: "",
   cmp: "",
   thatch: "thatched",
+  ws: "warpstone",
+  waterheel: "waterwheel",
+  greatmaw: "Great Maw",
   nurgle: "",
   kho: "Khorne",
   nur: "Nurgle",
@@ -378,10 +382,12 @@ export function fiche(m) {
     d = "/" + P.slice(2, -1).join("/") + "/",
     L = brut.split("_").filter(Boolean),
     tete = L[0];
-  const dos = P.slice(2, -1)
-      .reverse()
-      .map((q) => PEUPLES[q])
-      .find((q) => q),
+  const dos =
+      !P.includes("quest_battles") &&
+      P.slice(2, -1)
+        .reverse()
+        .map((q) => PEUPLES[q])
+        .find((q) => q),
     p =
       (tete === "def" && /generic_props\/(gen_rocks|rocks)/.test(m) ? "" : PEUPLES[tete]) ||
       dos ||
@@ -442,7 +448,8 @@ export function fiche(m) {
           iron_rock: "Iron Rock",
         }[P.at(-2)]
       : "";
-  if (k === "mount") n = lieu + " mountain " + (/peak|ridge|range|cliff|volcano|small|large|snow/.exec(n)?.[0] || "");
+  if (k === "mount")
+    n = lieu + " mountain " + (/peak|ridge|range|cliff|volcano|lava|small|large|snow/.exec(n)?.[0] || "");
   else {
     const a = dieu || (/vampire_coast/.test(d) ? "Vampire coast" : ADJ[p]) || "";
     if (a && !n.toLowerCase().includes(a.toLowerCase())) n = a + " " + n;
@@ -465,7 +472,16 @@ export function fiche(m) {
   )
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
-  f = { m, n, k, p, w: [...new Set(w)], light: VISIBLES.test(brut), moves: BOUGE.test(brut) };
+  f = {
+    m,
+    n,
+    k,
+    p,
+    w: [...new Set(w)],
+    light: VISIBLES.test(brut),
+    moves: BOUGE.test(brut),
+    still: /_anim(_|$)/.test(brut),
+  };
   memo.set(m, f);
   return f;
 }

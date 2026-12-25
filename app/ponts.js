@@ -118,7 +118,7 @@ function tablier(c, q, dir) {
 }
 /** the line of a road, straightened over every river it crosses, with the decks to lay. A crossing where nothing fits is left as it was drawn */
 export function carre(c, P, tourne) {
-  // tourne : a road that turns along the bank keeps its bends ; before, it leapt to its last point (asked for by square: 2, so that older gestures come back as they were drawn)
+  // tourne : a road that turns along the bank keeps its bends ; before, it leapt to its last point (asked for by square: 3, so that older gestures come back as they were drawn)
   const D = [];
   let fin = -1;
   for (const q of croisements(c, P)) {
@@ -355,7 +355,7 @@ const recoud = (c, x, z, titre) => {
       width: 0.6,
       free: true,
       clean: true,
-      square: 2,
+      square: 3,
       note: { title: titre },
     };
 };

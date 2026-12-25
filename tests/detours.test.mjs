@@ -1,7 +1,7 @@
 // detours.test.mjs - the four faults of a real compilation, each made on purpose on the example, then taken back.     node tests/detours.test.mjs
 import { charge } from "../charger.mjs";
 import { Carte, controles, centreDe } from "../app/noyau.js";
-import { arbresRaides, jonctionsQuiMontent, picsSurRoute, pontsLongs, sansFin } from "../app/detours.js";
+import { achemine, arbresRaides, jonctionsQuiMontent, picsSurRoute, pontsLongs, sansFin } from "../app/detours.js";
 import { cases } from "../app/voies.js";
 let rates = 0;
 const ok = (n, v, d = "") => {
@@ -125,7 +125,92 @@ const { sc, b } = await charge("example"),
     },
   ];
   ok("one that meets another is left in peace", !sansFin(c).some((q) => q.r === r));
+  const v = { ...r, y: [1, 0.5, 0.8] };
+  c.eau = [
+    v,
+    {
+      nom: "Taker",
+      x: L.map(() => v.x[1]),
+      z: L.map((i) => mil[1] - 0.3 - i),
+      y: [0.5, 0.4, 0.3],
+      demi: [0.1, 0.1, 0.1],
+    },
+  ];
+  ok("two springs that run down to a river between them have nothing wrong", !sansFin(c).some((q) => q.r === v));
+  c.eau = [v];
+  ok("a hollow without a way out is still said", sansFin(c).length === 1);
   c.eau = e;
+}
+{
+  // a river let go in the middle of the land : the way out it is offered leads to water or to the edge, and running it leaves nothing to say
+  const { sc, b } = await charge("example"),
+    c = new Carte(sc, b),
+    libre = (x, z) =>
+      x > 6 &&
+      z > 6 &&
+      x < c.LX - 6 &&
+      z < c.LZ - 6 &&
+      !c.villes.some((v) => Math.hypot(v.x - x, v.z - z) < 5) &&
+      !c.eau.some((r) => r.x.some((X, i) => Math.hypot(X - x, r.z[i] - z) < 4)) &&
+      ![...c.inst.values()].some((i) => i.s === "mont" && Math.hypot(i.p[0] - x, i.p[2] - z) < c.rayon(i));
+  let n = 0,
+    bon = 0,
+    sans = 0,
+    monte = 0;
+  for (let x = 7; x < c.LX - 7; x += 4)
+    for (let z = 7; z < c.LZ - 7; z += 4) {
+      if (!libre(x, z) || !libre(x + 4, z)) continue;
+      const d = new Carte(sc, b);
+      try {
+        d.applique({
+          id: "lost",
+          op: "river",
+          points: [
+            [x, z],
+            [x + 2, z + 0.4],
+            [x + 4, z],
+          ],
+          width: 0.4,
+          natural: true,
+          bridges: true,
+          join: true,
+        });
+      } catch {
+        continue;
+      }
+      const q = sansFin(d).find((q) => q.r.id === "lost");
+      if (!q) continue;
+      n++;
+      const op = achemine(d, q.r, q.x, q.z);
+      if (!op) {
+        sans++;
+        continue;
+      }
+      try {
+        d.applique({ ...op, id: "mend" });
+      } catch (e) {
+        console.log("     refused", x, z, e.message);
+        continue;
+      }
+      if (!sansFin(d).some((q) => q.r.id === "lost")) bon++;
+      const r = d.eau.find((r) => r.id === "lost"),
+        y = r.y[0] >= r.y.at(-1) ? r.y : [...r.y].reverse();
+      for (let i = 1; i < y.length; i++) monte = Math.max(monte, y[i] - y[i - 1]);
+    }
+  ok(
+    "a river that stops on dry land is offered a way out, and it holds",
+    n > 3 && bon === n - sans && bon > n / 2,
+    `${n} rivers, ${bon} led to water or to the edge, ${sans} without an honest way`,
+  );
+  ok("led there, it never climbs", monte < 0.011, monte.toFixed(3));
+  ok(
+    "the warning carries the gesture",
+    (() => {
+      const d = new Carte(sc, b);
+      for (const r of [1]) d.eau = [...d.eau];
+      return controles(d).warnings.every((w) => w.type !== "river_end" || !w.fix || w.fix.op === "bend");
+    })(),
+  );
 }
 console.log(rates ? rates + " FAILED" : "all good");
 process.exit(rates ? 1 : 0);

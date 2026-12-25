@@ -1,5 +1,5 @@
 // bois.js - the woods of every land of the game : which kinds grow together, and how thick. One table for the window, the AI and the preparation.
-// kinds : [tree of the game, share] ; measured on the Empires, the 241 116 plants of the game against the ground they stand on (23.12.2026).
+// kinds : [tree of the game, share] ; measured on the Empires, the 241 116 plants of the game against the ground they stand on (23.12.2026) ; Nurgle on the Realm of Chaos, Tzeentch on the prologue (25.12.2026), how thick is our choice.
 // thick : against a wood of Bretonnia. wood : armies walk through it as through a forest ; a grove of palms or dead trunks slows nobody.
 // bare : the ground under it stays as it was.
 // The people who hold a region dress the plain trees themselves (Chaos, vampires, Kislev): these woods are for lands, not for peoples.
@@ -77,6 +77,40 @@ export const BOIS = {
       ["tree_large_dead_burnt_02", 1],
     ],
     edge: ["shrubs_evil_01", "shrubs_evil_02", "shrubs_evil_03"],
+  },
+  nurgle: {
+    name: "Garden of Nurgle",
+    thick: 0.6,
+    wood: true,
+    bare: true,
+    kinds: [
+      ["tree_large_nur_01", 7],
+      ["tree_large_nur_02", 7],
+      ["tree_large_nur_03", 7],
+      ["tree_large_nur_04", 7],
+      ["shrubs_nur_01", 1],
+      ["shrubs_nur_02", 1],
+      ["shrubs_nur_03", 1],
+      ["shrubs_nur_04", 1],
+    ],
+    edge: ["shrubs_nur_01", "shrubs_nur_03", "shrubs_nur_04"],
+  },
+  tzeentch: {
+    name: "Wood of Tzeentch",
+    thick: 0.7,
+    wood: true,
+    bare: true,
+    kinds: [
+      ["tree_small_tze_01", 5],
+      ["tree_small_tze_02", 5],
+      ["tree_small_tze_03", 5],
+      ["tree_small_tze_04", 5],
+      ["tree_large_tze_01", 3],
+      ["tree_large_tze_02", 3],
+      ["tree_large_tze_03", 3],
+      ["tree_large_tze_04", 3],
+    ],
+    edge: ["shrubs_tze_01", "shrubs_tze_02", "shrubs_tze_04"],
   },
   badlands: {
     name: "Badlands",

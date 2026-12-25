@@ -16,12 +16,13 @@ An army walks about 25 hexes of road in a turn: this is computed, not timed in t
 shape_land with a flat top makes hills and terraces; smooth_land with steepest: 17 calms a place where armies stop. Do the relief first: rivers and roads follow it afterwards.
 natural_ground once the relief of a place is done.
 Woods fill the bays between two spurs, climb the hills and follow a river: a few large ones of different sizes, and a small one alone here and there. Never a belt of the same width along a range.`,
-  water: `draw_river runs from its higher end to its lower one and digs its bed. Start in the hills, end on the sea, a lake, another river or the edge: an end within 1.5 hexes ties itself.
+  water: `draw_river runs from its higher end to its lower one and digs its bed. Start in the hills, end on the sea, a lake, another river or the edge: an end within 1.5 hexes ties itself. A river that stops on dry land gets the warning river_end: fix_warnings leads it to the nearest water or edge without ever climbing.
 Widths: 0.8 a stream, 1.2 a river that a road bridges anywhere, 3 a great river. set_river says who crosses: ford (costs most of a turn), deep (bridges only), ships.
 Keep towns 4 hexes or more away from a bed, unless they are harbours. In read_area, ~ is a ford, = a deep river, S a river ships sail, B a road over a river: armies pass there.`,
   towns: `find_places gives the hexes of a frame where a town fits. A town takes 19 hexes, levels them, and wants 6 hexes of open approach; two towns side by side need 12 hexes, 25 to 60 give a march of one to three turns.
 After place_town: draw_road from its gate to the next town, with names as points: ["First Town", [40, 32], "Second Town"]. Add find_the_way when the land between is broken.
-set_harbour turns a town into a port when a shore lies within 8 hexes.`,
+set_harbour turns a town into a port when a shore lies within 8 hexes.
+draw_wall sets a whole wall in one gesture, pieces joined and a tower at each corner.`,
   regions: `Once the towns stand: share_land gives every hex to the town its armies reach first. claim_land pushes a border onto a stream or a crest. set_province groups up to four neighbouring regions, names their owner and their capital.
 share_land with seas: true names the open sea, after the lands. list_factions gives the factions of the game and their keys.
 Owners take the name or the key of a faction. A region without an owner gets a free faction of its people in the game; the owner "Ruins" leaves a ruin.
@@ -198,14 +199,14 @@ export const RECETTE = {
     ],
     [
       "place_town",
-      { name: "Westhaven", at: [17, 54], people: "Empire", size: "city", owner: "Nordland", harbour: true },
+      { name: "Westhaven", at: [23, 54], people: "Empire", size: "city", owner: "Nordland", harbour: true },
     ],
     ["place_town", { name: "Oakford", at: [34, 16], people: "Empire", owner: "Hochland" }],
     ["place_town", { name: "Millbridge", at: [41, 48], people: "Empire", owner: "Ostland" }],
-    ["place_town", { name: "Stonegate", at: [88, 43], people: "Dwarfs", size: "city", owner: "Karak Norn" }],
+    ["place_town", { name: "Stonegate", at: [83, 43], people: "Dwarfs", size: "city", owner: "Karak Norn" }],
     ["draw_road", { points: ["Westhaven", [29, 53], "Millbridge"] }],
     ["draw_road", { points: ["Millbridge", [36, 38], [36, 34], [36, 29], "Oakford"] }],
-    ["draw_road", { points: ["Millbridge", [53, 44], [60, 42], [67, 41], [73, 40], [80, 42], "Stonegate"] }],
+    ["draw_road", { points: ["Millbridge", [53, 44], [60, 42], [67, 41], [73, 40], [77, 41], "Stonegate"] }],
     [
       "natural_ground",
       {
@@ -372,8 +373,8 @@ export const RECETTE = {
       "dress",
       {
         points: [
-          [93, 47],
-          [90, 50],
+          [88, 49],
+          [85, 52],
         ],
         radius: 3,
         mode: "rocks",
@@ -394,6 +395,9 @@ ${RECETTE.gestures.map(([q, a]) => q + " " + JSON.stringify(a)).join("\n")}
 3. fix_warnings, which mends hard borders and twin peaks. 4. check: answer what is left with forest, dress and shape_land where it says bare land. 5. measure_march, then look if you can see pictures.`;
 /** kind of warning -> what to do, with the tool. Those that carry an exact repair go through fix_warnings */
 export const REMEDES = {
+  sketch: "fix_warnings takes the nearest object of the game, or replace_objects with the one you prefer",
+  rim: "move_object the town further inland, or keep it there as scenery",
+  off_edge: "fix_warnings brings it back inside, or move_object with by",
   unreachable: "carve_pass, build_ramp or set_passable open a way; measure_march shows where it closes",
   overlap: "move_object the town 6 hexes away or more",
   wade: "draw_road over the river: it builds its bridge",
@@ -415,6 +419,7 @@ export const REMEDES = {
   peak_road: "inspect at this hex gives the id of the mountain: move_object with by, or grow: 0.8",
   tree_slope: "forest with mode clear, or smooth_land",
   river: "bend_river to lower ground",
+  river_end: "bend_river to the sea, a lake, another river or the edge, or draw_water a lake where it stops",
   river_join: "bend_river, or shape_land so that both waters meet level",
   bridge_long:
     "move_road with a point on the road before the river, one where read_area shows a single hex of water, one on the road after",
@@ -431,6 +436,8 @@ export const REMEDES = {
   capital_small: "set_province with capital on the great town",
   sea_coasts: "claim_land pushes the border of the sea beside it",
   landing_none: "shape_coast with kind beach near the town, or set_harbour",
+  coast_point: "draw_water with sea over the point, or raise land beside it until it is two hexes wide",
+  land_alone: "place_town on it, or leave it: it stays scenery",
   landing_shut: "shape_coast with kind cliff, or open the way behind",
   landing_gate: "shape_coast with kind cliff there",
 };
