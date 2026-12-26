@@ -6,3 +6,5 @@
 - [Campaign map tools compared](https://leyzee.github.io/the-cartographer/campaign-map-tools.html): Terry, CAIME, BOB, AtlasWH3, Warscape Community Editor, RPFM and where each one fits
 - [MCP server](https://leyzee.github.io/the-cartographer/ai-mcp.html): connect an AI assistant
 - [Source code and full manual](https://github.com/LeyZee/the-cartographer)
+- [Reference](https://github.com/LeyZee/the-cartographer/blob/main/docs/REFERENCE.md): every tool, key and action of version 0.2.0
+- [Download for Windows](https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe): one file, trial version
