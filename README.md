@@ -658,10 +658,14 @@ These are directions, not promises. There are no dates, and the order is open to
 Modders, artists, developers and curious players are welcome. **You do not need to write code**: a clear bug report, a march timed in the game, or the
 place where this page lost you is worth a lot.
 
-**[Come to the Discord](https://discord.gg/hPtRa49T3)** for questions, ideas and early looks. It is shared with [The Lady's Realm](https://github.com/LeyZee/the-ladys-realm), the campaign map of Bretonnia
+**[Come to the Discord](https://discord.gg/kYgjq3YFPV)** for questions, ideas and early looks. It is shared with [The Lady's Realm](https://github.com/LeyZee/the-ladys-realm), the campaign map of Bretonnia
 this tool was born from, and with our reskin of the Bretonnian units.
 
 Start with [`CONTRIBUTING.md`](CONTRIBUTING.md), then pick something in [`FIRST-TASKS.md`](FIRST-TASKS.md).
+
+**Learning to mod?** [The guides on bretonia.dev](https://bretonia.dev/guides/) take one question at a time, from a first mod to a campaign map.
+
+**Something of your own in mind?** I also make websites, tools, maps and mods. [Here is how to work with me](https://bretonia.dev/work-with-me/).
 
 <a name="credits"></a>
 
