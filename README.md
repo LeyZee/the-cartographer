@@ -6,6 +6,10 @@
 
 <p align="center"><img src="images/window.jpg" alt="The window of The Cartographer on its example map: mountains, a lake, a river, a castle, and the tools around them" width="900"></p>
 
+<p align="center"><b>See it in 90 seconds</b><br><sub>The long take in the middle is real, uncut and at normal speed. The map at the end was brought into the game with our own tools, which are not public yet.</sub></p>
+
+https://github.com/user-attachments/assets/95314e1b-cdd5-4dee-8190-e7c027ef25a6
+
 <p align="center"><b>Free and open source</b> · <b>Windows</b> · <b>The game is not needed to draw</b> · <b>English and French</b></p>
 
 > [!IMPORTANT]
