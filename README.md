@@ -20,6 +20,8 @@ https://github.com/user-attachments/assets/95314e1b-cdd5-4dee-8190-e7c027ef25a6
 
 **New here?** [Install](#install), then draw [your first map in ten minutes](#first-steps).
 
+If The Cartographer helps you make a map, a star here on GitHub helps other modders discover the tool.
+
 [What works](#what-works-what-does-not) · [Questions](#questions) · [Every tool](#the-tools) · [Going further](#going-further) ·
 [Working with an AI](#working-with-an-ai) · [How it is built](#how-it-is-built) · [Roadmap](#roadmap) · [Contributing](#contributing)
 
