@@ -93,10 +93,7 @@ def objects(packs):
 
 def woods():
     """The woods of app/bois.js: one table for the window, the AI and this."""
-    with open(os.path.join(os.path.dirname(game.HERE), "app", "bois.js"), encoding="utf-8") as file:
-        text = file.read().split("export const BOIS = ")[1].split("\n};")[0] + "\n}"
-    text = re.sub(r"(?<![\w\"])([a-z]+):", r'"\1":', text)  # the keys may be bare, and a comma may end a list
-    return json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
+    return game.js_table("bois.js", "BOIS")
 
 
 def species():

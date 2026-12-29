@@ -188,9 +188,7 @@ def mark(field, cells=8):
     u, v = np.meshgrid(*[np.linspace(0, 1, cells + 1)] * 2)
     corner = np.arange(cells * (cells + 1)).reshape(cells, cells + 1)[:, :-1].ravel()
     below = corner + cells + 1
-    triangles = np.concatenate(
-        [np.stack([corner, below, corner + 1], 1), np.stack([corner + 1, below, below + 1], 1)]
-    )
+    triangles = np.concatenate([np.stack([corner, below, corner + 1], 1), np.stack([corner + 1, below, below + 1], 1)])
     points = np.stack([u.ravel() - 0.5, np.zeros(u.size), v.ravel() - 0.5], 1)
     uv = np.stack([u.ravel(), v.ravel()], 1).astype(np.float32)
     return [(points, uv, triangles.astype(np.int64), Material(name, True, flat=True), None)]

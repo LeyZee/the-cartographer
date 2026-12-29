@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ICI } from "../charger.mjs";
-import { attend, debout, navigateur } from "./navigateur.mjs";
+import { attend, debout, jusqua, navigateur } from "./navigateur.mjs";
 const IM = process.argv[2],
   W = +process.argv[3] || 1366,
   H = +process.argv[4] || 700,
@@ -188,7 +188,7 @@ try {
   await attend(200);
   k = await passe();
   await ligne([
-    [60, 17],
+    [60, 20],
     [60, 43],
   ]);
   ok("a pass opens", (await passe()) === k + 1, await mot());
@@ -212,7 +212,7 @@ try {
   const nomV = `document.querySelector("#reglages input[type=text]")`;
   await ecrit(nomV, "Northwatch");
   k = await passe();
-  await clic(...(await pt(60, 11)));
+  await clic(...(await pt(60, 15)));
   await attend(500);
   await libre();
   ok("the town of the north", (await passe()) === k + 1, await mot());
@@ -226,8 +226,8 @@ try {
   await outil("Road");
   k = await passe();
   await ligne([
-    [60, 11],
-    [60, 18],
+    [60, 15],
+    [60, 21],
     [60, 42],
     [58, 60],
   ]);
@@ -262,19 +262,22 @@ try {
   ok("no real problem on the map of the page", !rouges.length, rouges.map((a) => a.text).join(" / "));
   for (let i = 0; i < 6; i++) {
     const f = await ev(
-      `(()=>{const b=[...document.querySelectorAll("#page button")].find(b=>/Fix/.test(b.innerText));if(!b)return 0;b.scrollIntoView({block:"nearest"});const r=b.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2,b.innerText]})()`,
+      `(()=>{const b=[...document.querySelectorAll("#page button")].find(b=>/Fix/.test(b.innerText)&&b.checkVisibility());if(!b)return 0;b.scrollIntoView({block:"nearest"});const r=b.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2,b.innerText]})()`,
     );
     if (!f) break;
     k = await passe();
     await clic(f[0], f[1]);
-    await attend(900);
+    ok(
+      "a repair pressed sleeps until the list is read again",
+      await jusqua(() => ev(`![...document.querySelectorAll("#page .choix button")].some(b=>b.disabled)`), 20000),
+    );
     await libre();
     console.log("        pressed", f[2], "->", (await passe()) - k, "gesture,", await mot());
   }
   await P("fixed");
   await outil("Measure");
   await entiere();
-  await clic(...(await pt(60, 11)));
+  await clic(...(await pt(60, 15)));
   await attend(300);
   await clic(...(await pt(58, 60)));
   await attend(1200);

@@ -35,6 +35,10 @@ Seen in the game: snow, losses, corruption, and the climate a whole painted regi
 Do not leave a serious warning you caused. fix_warnings with a type mends all of that type at once; the others say which tool to use.
 Bare land means more than 4 hexes away from any tree, rock, water or town. Patches under 25 hexes are not counted. A few meadows are right: fill the large ones, not every one.
 Then measure_march between your towns: it gives the turns and the narrowest place on the way.`,
+  play: `play_map takes the map to the game, as the red button Play my map does. how: status costs nothing: it says what is missing, and where the last trip is.
+Before play or mod: no serious warning in check, every town with a region, an owner and a road, a sea shared into regions, its coast decided. An island needs a harbour or a beach.
+It stops at the first thing it cannot solve and says what to change: mend that, then start again. mod makes the finished pack.
+Ask the person first: the game takes their screen and about 14 GB of memory. "Made" does not mean "seen in the game".`,
   code: `The same tools answer on the command line, without any AI client:
   node mcp.mjs tools                         every tool, in one line each
   node mcp.mjs help draw_river               its parameters

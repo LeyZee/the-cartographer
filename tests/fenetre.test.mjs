@@ -164,6 +164,14 @@ try {
   ]);
   await der("ground", "ground", (o) => o.texture);
   await P("t-ground");
+  await survole(600, 640);
+  await touche("o", "KeyO");
+  await outil("2");
+  await glisse([
+    [420, 620],
+    [560, 650],
+  ]);
+  await der("another tool lets the dropper go", "sculpt", (o) => o.mode);
   await outil("-");
   await glisse([
     [520, 760],

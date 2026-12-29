@@ -21,8 +21,8 @@ export function lignes(xml, table, colonnes) {
 /** a faction belongs to the people of its subculture, which the game always names ; its own key does not always say it (the Narj are Norscans) */
 export const peupleDe = (cle, sous) =>
   PEUPLES[peupleDeCle(sous) || peupleDeCle(cle)]?.people || (cle.includes("rogue") ? "Rogue armies" : "Others");
-/** what the game keeps for its own machinery : doubles for the multiplayer mode, holders of vassals */
-const MACHINE = /_mp$|_vassal_owner$|_confederation_owner$|_summoned_/;
+/** what the game keeps for its own machinery : doubles for the multiplayer mode, holders of vassals, armies of its quests and invasions. A faction without a name goes too, unless a lord starts with it */
+const MACHINE = /_mp$|_vassal_owner$|_confederation_owner$|_summoned_|_qb\d*$|_invasion$/;
 /** the colour of a faction : the column in hexadecimal is filled for all of them, the three others are black for some sixty. Which one the game reads is not proven yet */
 const teinteDe = (f) => {
   const h = /^#?(?:[0-9a-f]{2})?([0-9a-f]{6})$/i.exec((f.primary_colour || "").trim());
@@ -38,7 +38,13 @@ export function factionsDe(F, D, P) {
     o = [];
   for (const [id, r] of camp) vus.set(r.faction, { start: chefs.has(id), playable: r.playable === "1" });
   for (const f of F)
-    if (f.key && f.is_rebel !== "1" && f.is_quest_faction !== "1" && !MACHINE.test(f.key))
+    if (
+      f.key &&
+      (f.screen_name.trim() || vus.get(f.key)?.start) &&
+      f.is_rebel !== "1" &&
+      f.is_quest_faction !== "1" &&
+      !MACHINE.test(f.key)
+    )
       o.push({
         key: f.key,
         name: f.screen_name.trim() || f.key,

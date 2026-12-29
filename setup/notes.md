@@ -1,8 +1,8 @@
-**An early version, to try and to tell us what goes wrong.** You can draw a whole campaign map for WARHAMMER III with your mouse. You cannot play it yet with this program alone: we are still building that part.
+**An early version, to try and to tell us what goes wrong.** You can draw a whole campaign map for WARHAMMER III with your mouse. Then press **Play my map**: it becomes a campaign of the game. That part is brand new, and it has only run on our own computer.
 
 ### Install
 
-Download **The-Cartographer-Setup.exe** below and double-click it. Windows 10 or 11, no administrator, no other program, and the game is not needed. The other files are for the updates: you can leave them.
+Download **The-Cartographer-Setup.exe** below and double-click it. Windows 10 or 11, no administrator, no other program, and the game is not needed to draw. To play your map, you need the game, its free Assembly Kit, and CAIME: the page **Play my map** says what is missing, and where to find it. The other files are for the updates: you can leave them.
 
 **Windows will show a warning**, such as *Windows protected your PC*, because the file is not signed yet. If you took it from this page, click **More info**, then **Run anyway**. If you would rather not, the README explains how to run The Cartographer from its source.
 

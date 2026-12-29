@@ -2,6 +2,7 @@
 //   X : { boite, ouvre(large, ...nodes), barre(...buttons), va(name), courant: the open map or null, retour(page): where Back leads after a failure }
 import { html } from "./elements.js";
 import { icone, sceau } from "./icones.js";
+import { dessin } from "./play-art.js";
 import { jauge } from "./taille.js";
 import { commence, taille } from "./nouvelle-vue.js";
 const borne = (v, a, b) => Math.min(b, Math.max(a, v)),
@@ -40,6 +41,26 @@ export const enId = (s) =>
       if (!r.ok) throw Error(j.error);
       return j;
     });
+/** the three kinds of folder that open here, and what one finds in each */
+const portes = () =>
+  html(
+    "ul",
+    { class: "sortes" },
+    ...[
+      ["read", "The Cartographer", "It opens where it is, and goes on.", "Its folder"],
+      ["caime", "CAIME", "Its towns, roads and regions, as a copy.", "map.hex"],
+      ["terry", "Terry", "Its painted ground and its relief, as a copy.", ".terry"],
+    ].map(([d, n, q, f]) =>
+      html(
+        "li",
+        {},
+        dessin(d),
+        html("b", { "data-as-typed": "" }, n),
+        html("span", {}, q),
+        html("small", /\./.test(f) ? { "data-as-typed": "" } : {}, f),
+      ),
+    ),
+  );
 /** open what was made in CAIME or in Terry, as a copy. First which one, then which part of it */
 export async function projet(X) {
   const { ouvre: ouvreBoite, barre } = X,
@@ -89,11 +110,7 @@ export async function projet(X) {
   ouvreBoite(
     false,
     html("h2", {}, "Open a project"),
-    html(
-      "p",
-      {},
-      "A map of The Cartographer opens where it is. One made with CAIME or Terry opens as a copy: the project itself is only read, never changed.",
-    ),
+    portes(),
     ...(L.length
       ? [
           html("h3", {}, "Found on this computer"),
@@ -110,8 +127,13 @@ export async function projet(X) {
           ),
         ]
       : []),
-    html("h3", {}, "Elsewhere"),
+    html("h3", {}, L.length ? "Elsewhere" : "Where is it?"),
     champ,
+    html(
+      "p",
+      { class: "petit" },
+      "In the Explorer, open the folder, click in its address, copy, and paste it here. A project of CAIME or Terry is only read, never changed.",
+    ),
     mot,
     barre(va2),
   );

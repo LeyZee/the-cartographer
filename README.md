@@ -2,23 +2,23 @@
 
 <p align="center"><b>The Cartographer is a free 3D campaign map editor for modding Total War: WARHAMMER III (Warhammer 3).</b><br><i>Draw with your mouse. For modders, and for anyone who has never made a mod. Draw a line, and a mountain range rises. No code, no painting hex by hex.</i></p>
 
-<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.3.0, one file, 65 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
+<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.4.0, one file, 65 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
 
 <p align="center"><img src="images/window.jpg" alt="The window of The Cartographer on its example map: mountains, a lake, a river, a castle, and the tools around them" width="900"></p>
 
-<p align="center"><b>See it in 90 seconds</b><br><sub>The long take in the middle is real, uncut and at normal speed. The map at the end was brought into the game with our own tools, which are not public yet.</sub></p>
+<p align="center"><b>See it in 90 seconds</b><br><sub>The long take in the middle is real, uncut and at normal speed. It was filmed with version 0.3.0. Since then, one red button takes a map to the game.</sub></p>
 
 https://github.com/user-attachments/assets/95314e1b-cdd5-4dee-8190-e7c027ef25a6
 
 <p align="center"><b>Free and open source</b> · <b>Windows</b> · <b>The game is not needed to draw</b> · <b>English and French</b></p>
 
 > [!IMPORTANT]
-> **Early version, December 2026.** You can draw a whole map today, but you cannot play it yet with this repository alone: we are
-> still building that part. [What works, what does not](#what-works-what-does-not) tells you exactly where we are.
+> **Early version.** You draw a map, you press **Play my map**, and it becomes a campaign of the game. That last part is brand new, and it has only run on our own computer:
+> [what works, what does not](#what-works-what-does-not) tells you exactly where we are.
 
-<!-- reread: 0.3.0 -->
+<!-- reread: 0.4.0 -->
 
-**New here?** [Install](#install), then draw [your first map in ten minutes](#first-steps). There is also a [page on bretonia.dev](https://bretonia.dev/cartographer/).
+**New here?** [Install](#install), draw [your first map in ten minutes](#first-steps), then [play it](#play-your-map). There is also a [page on bretonia.dev](https://bretonia.dev/cartographer/).
 
 If The Cartographer helps you make a map, a star here on GitHub helps other modders discover the tool.
 
@@ -40,13 +40,13 @@ shape it with your mouse.
 
 | You are | What you can do with it today |
 |---|---|
-| **New to modding** | Draw a first map without any other modding tool, and learn from the warnings what makes a map playable |
-| **A modder with a CAIME or Terry project** | Open a copy, look at it in 3D, try ideas, measure marches. Your project is only read, never changed |
+| **New to modding** | Draw a first map, press one button, and play it. The warnings teach you on the way what makes a map playable |
+| **A modder with a CAIME or Terry project** | Open a copy, look at it in 3D, try ideas, measure marches. Then get a clean pack, and the CAIME and Terry projects behind it |
 | **A writer or a game master** | Draw a land of your own, and keep the 3D pictures and the parchment map |
 | **A developer** | Drive it from an AI or a script, and read the exported files |
 
 <details>
-<summary><b>Fourteen words to know</b></summary>
+<summary><b>Fifteen words to know</b></summary>
 
 | Word | Meaning |
 |---|---|
@@ -59,10 +59,11 @@ shape it with your mouse.
 | **March** | An army's route between two places, counted in turns |
 | **Gesture** | One thing you did: a range, a road, a forest. The map is the list of your gestures |
 | **Assembly Kit** | The free modding tools of Creative Assembly, the makers of the game. They are on Steam |
-| **Terry** | The program of the kit that shapes the land |
-| **BOB** | The program of the kit that turns a project into files for the game |
+| **Terry** and **BOB** | The programs of the kit that shape the land, and turn it into files for the game. You do not need to open them |
 | **CAIME** | A free tool made by modders. It writes the map data that the game reads: hexes, regions, climates |
-| **Pack** | The file that holds a mod. One day, The Cartographer will write yours |
+| **AtlasWH3** and **RPFM** | Two free tools made by modders. The first builds the land for the game, the second packs the files. The Cartographer fetches them and runs them for you |
+| **Pack** | The one file that holds a mod. The Cartographer writes yours |
+| **First turn** | Where every town, lord and army stands on turn one. Only the game can work it out, so it opens by itself for a minute to do it |
 | **MCP** | The common language that lets an AI use a program. See [Working with an AI](#working-with-an-ai) |
 
 </details>
@@ -90,16 +91,17 @@ that something bad was found, and it does not prove that the file is safe either
 |---|---|
 | **Windows alone** | Draw, check and export a whole map, with simple shapes and the towns of Bretonnia |
 | **WARHAMMER III and its Assembly Kit** | See [the game's own models](#game-models), and choose among its peoples, factions and objects. The kit is free on Steam, under *Tools* |
+| **The same, and CAIME** | [Play your map](#play-your-map), or make a mod of it |
 
 The home page opens in Microsoft Edge, which Windows already has, or in Google Chrome. If it is not in English, press the flag at the top. Your work is saved as you go: close the window when you
 like, and open The Cartographer again to come back to it.
 
-**New in 0.3.0**
+**New in 0.4.0**
 
-- **A light for each land.** Fourteen are ready, and a workshop tunes them, mixes two, and keeps yours. We photographed the fourteen in the game.
-- **Move a piece of land.** Draw a line around an island or a valley, pull it, turn it: its towns, woods, roads and rivers go with it.
-- **Snow, and rules for the land.** Paint snow, climates, losses, corruption and battlefields, by brush or a whole region at once.
-- **Marks on the ground.** Mud, stones and roots of the game, laid flat, one by one or by brush.
+- **Play my map.** One red button takes your map to the game: the land, its towns, its roads, its lords. It says in plain words what it does, and what is in the way.
+- **Make a mod.** Your own pack, with your name and your picture, ready for your list of mods.
+- **A campaign sheet.** Write what the player reads: the name in the menu, each lord's page, the first message, what winning means.
+- **Seas, harbours, battlefields and sieges** go with your land. We sailed, landed and opened battles on maps made this way.
 
 The whole list is in the [changelog](CHANGELOG.md).
 
@@ -113,7 +115,7 @@ Windows settings, under **Apps**, find The Cartographer and choose **Modify**.
 **Where your maps are.** In `Documents\Cartographer Maps`, away from the program. If OneDrive keeps your Documents, they are in `Cartographer Maps` in your user folder
 instead. The *New map* page shows the exact place under *Where it is kept*.
 
-**To remove The Cartographer**, uninstall it from the Windows settings, under **Apps**. Your maps stay where they are. It never writes in the folders of the game.
+**To remove The Cartographer**, uninstall it from the Windows settings, under **Apps**. Your maps stay where they are. If you made a mod, press **Take it out** on its page first: otherwise its pack stays among your mods, like any other.
 
 </details>
 
@@ -138,7 +140,7 @@ If a program is installed but not found, write its path in `settings.json`, whic
 to let the program look in the usual places:
 
 ```json
-{ "browser": "", "python": "", "blender": "", "game": "" }
+{ "browser": "", "python": "", "blender": "", "game": "", "caime": "" }
 ```
 
 This copy does not update itself: download the new ZIP, and extract it to a new folder. On its home page, choose **Open a map** and give it the folder of each of your maps, once.
@@ -154,7 +156,7 @@ A map made [with the game's own models](#game-models) is in the `maps` folder of
 
 You will draw a small country: a wall of mountains, one pass, two towns, and the sea to the south. At the end, it looks like this:
 
-<p align="center"><img src="images/first-map.jpg" alt="The finished map: a range from edge to edge, a road through its only pass, two towns, a river running to the sea. The panel reads: March 2.7 turns, narrowest place 3.7 hexes" width="900"></p>
+<p align="center"><img src="images/first-map.jpg" alt="The finished map: a range from edge to edge, a road through its only pass, two towns, a river running to the sea. The panel reads: March 1.9 turns, narrowest place 4.3 hexes" width="900"></p>
 
 1. **Begin a map.** On the home page, press **New map**. Give it a name, and a size of 120 by 90 hexes: about six turns to cross. Under
    *Start from*, a small drawing of the land has four buttons around it, N, E, S and W: click **S** to put the sea to the south. North is at the top. Then click **Begin**.
@@ -170,7 +172,7 @@ You will draw a small country: a wall of mountains, one pass, two towns, and the
 9. **Share the land.** Choose **Borders**, and press **Share the land**. Each town gets its region, and the border settles on the crest.
 10. **Read the Warnings**, on the right. Warnings that are alike share one line: press it to open them. Some have a **Fix it** button, and the tool repairs the small problem for you. `Ctrl+Z` takes
     the repair back. A red number is a real problem. A golden one is only advice: *Bare land* means that a place is still empty.
-11. **March.** Choose **Measure**. Press **Whole map**, click one town, then the other. On our map: **2.7 turns, 3.7 hexes at the narrowest**. Yours will differ. What
+11. **March.** Choose **Measure**. Press **Whole map**, click one town, then the other. On our map: **1.9 turns, 4.3 hexes at the narrowest**. Yours will differ. What
     matters is that an army gets through, and that the narrowest place is 3 hexes or more.
 
 **You have made a map.** Press `C` and drag the line, to see the bare land you began with. Press `M` for the parchment map. Something you dislike? `Ctrl+Z`.
@@ -180,6 +182,69 @@ You will draw a small country: a wall of mountains, one pass, two towns, and the
 - Work in this order: relief, water, towns, roads, forests, then details.
 - Join mountains into ranges, and let the passes decide where armies meet.
 - Look from the **Game** camera often. It shows what the player will see, and a place that looks good from above may be hidden from there.
+
+<a name="play-your-map"></a>
+
+### Play your map
+
+Your map is ready, and you want to walk on it. Press the red **Play my map** button, at the top right. You do not have to know how a mod is made: a page opens, and its one red button is always the next thing to do.
+
+<p align="center"><img src="images/play-my-map.jpg" alt="The page Play my map while it works: a road with six stops over the land, Read, Paths, Land, Chest, Pieces and Go, and a small banner on the way" width="820"></p>
+
+**The first time, it checks that you have everything.** Each thing has its card, with a button that takes you to it. Nothing is fetched without your click.
+
+| What | Why | Where |
+|---|---|---|
+| **The game** | To walk on your map | You have it on Steam |
+| **The Assembly Kit** | It knows every faction and every lord | Free on Steam. You never open it |
+| **CAIME**, 1.3 or later | It teaches armies where they can walk | Free. The button opens its page: take the file that ends in `Setup.exe` |
+| **Two helpers**, AtlasWH3 and RPFM | One builds the land, the other packs the files | Free. The button fetches them for you |
+| **Memory** | The game is hungry when it opens on a new map | Close what you can. The page tells you which programs take the most |
+
+**Then choose who you play**, and press **Play**. A small banner walks along a road, over your own land:
+
+1. **Paths.** Your map becomes hexes: which ground is open, which is rock, where the roads lead.
+2. **Land.** Your hills, woods and waters become files that the game can draw.
+3. **Chest.** Everything goes into one file, a *pack*, with a clean name.
+4. **Pieces.** The game opens by itself, puts every town and army in place for turn one, and closes. Hands off the mouse for a minute.
+5. **Go!** The game opens again, on your map this time.
+
+<p align="center"><img src="images/in-game.jpg" alt="Two photographs of the game. A harbour town on a green coast, with its quays, its cliffs and its road. Then a battle about to begin, between wooded hills" width="900"><br><i>A small map drawn in the tool, then opened by the button: a harbour, and a battle on its land.</i></p>
+
+On our computer, a small map is in the game after three minutes. If something is wrong, such as a town that no army can reach, it stops, says what to change in plain words, and takes you there on the map.
+
+**Change something, and press Play again.** Your saved games are never touched, and your list of mods comes back as it was.
+
+**To give your map to others**, open the tab **Make a mod** and press **Make my mod**. You choose the name of the pack, the tool puts it among your mods, and your launcher shows it with its picture. It also says what is missing before you share it: a
+name, a few words about your land, a portrait.
+
+<details>
+<summary><b>For those who already make mods</b></summary>
+
+The tab **For modders** keeps everything within reach:
+
+- **The CAIME project and the Terry project** of your map stay in its folder, under `play`. Open them, change them, and tick *Keep my hexes (CAIME)* or *Keep my land (Terry)*: the next pack is made from yours.
+- **Your own files.** Give a folder, laid out like a pack: its files go in last, over ours.
+- **A clean pack.** Every key bears your prefix. No line and no file of the game is replaced. One subject is one file, with the same name in every table, and the page lists what is inside before you share it.
+- **Terry, BOB and the kit's own database are not used**, and nothing is ever written in the kit. The game's folder holds two small packs of ours while the first turn is worked out: they are taken out again at the end.
+- **From a terminal or an AI**, `play_map` does the same trip, and can stop at the pack.
+
+</details>
+
+<details>
+<summary><b>What goes into the pack</b></summary>
+
+| You drew | The game gets |
+|---|---|
+| Hills, grounds, woods, rivers, lakes, light, snow | The land you see |
+| Regions, provinces, owners | Who holds what on turn one, with towns that start like those of the same people in Immortal Empires |
+| A sea and its coasts | Named seas, beaches where armies land, and cliffs where they cannot |
+| A harbour | A harbour of its people, with its quay in the water |
+| Climates, losses, corruption | The same rules, on the same hexes |
+| Battlefields and sieges | A battle opens on a field that looks like the land around, taken from those of the game |
+| The campaign sheet | The name, the picture and the text in the menu, the lords one can choose, the victories, and a first message |
+
+</details>
 
 <details>
 <summary><b>Other ways to begin</b></summary>
@@ -198,34 +263,34 @@ You will draw a small country: a wall of mountains, one pass, two towns, and the
 
 ## <img src="images/title-what-works-what-does-not.svg" alt="What works, what does not" width="100%">
 
-You can draw, check and export a map today. The step after that, from the export to the game, is the part we are building.
+You can draw a map, check it, and make a pack of it with one button.
 
-*Seen in the game* means that we saw it ourselves, on one computer. We used our own scripts to prepare the maps, and they are not in this repository yet. These
-were small maps drawn from nothing in the tool, islands most of all, and one piece of a larger map.
+*Seen in the game* means that we saw it ourselves, on one computer. Two small maps went there by the **Play my map** button alone, one of 25 towns between mountains and lakes, one with a
+coast and two harbours. The other lines come from maps taken there by the older scripts of our workshop, before the button existed.
 
 | | Seen in the game | Done, not seen in the game yet | Planned |
 |---|---|---|---|
-| **The whole map** | A few small maps, made from nothing: they load as a new campaign, and we played up to three turns. **Not a full campaign** | Sieges. More than three turns. A map as large as Immortal Empires made with the tool | Your map to the game, by yourself |
+| **The whole map** | **From the button to the first turn**: the map is in the menu with its lords, its first message shows, and every town has its owner, its buildings and its climate. We played three turns, never a full campaign | More than three turns. A map as large as Immortal Empires made with the tool | The same trip on many computers |
 | **Land** | Hills, mountains, trees and grounds stand where they were drawn, with a tint painted by brush. Each land has its own light. Snow lies where it was painted, and mud, stones and roots lie flat on the ground | Trees of the jungle, the desert and Chaos, with the woods of Nurgle and Tzeentch. The weather and the workshop of the lights. Real heights from a GeoTIFF, tried with files we made. | |
 | **Rivers** | They flow where they were drawn. An army stops at a closed river, and wades an open one. A lake, and a river that reaches the sea | The banks of a lake, corrected since. Lakes and rivers that adjust when you change the land around them | Ships that sail on rivers |
 | **Waterfalls** | In the right place, **but too pale** | | A better look |
-| **Coasts** | The sea at the right height, with ships that float. A harbour town and its quays. An army that lands | The beach beside a quay, and the sea floor under a beach, both corrected since. Cliffs | |
+| **Coasts** | The sea at the right height, with ships that float. A harbour town and its quays. An army that takes to the sea and lands on a far beach. Cliffs, beaches that go down under the water, and the shallows | Islands and long coasts made by the button | |
 | **Roads** | Roads, bridges and a ford. The game lays roads hex by hex, so small differences remain | An army on a bridge over a closed river. Speed on a road, compared with open ground | |
 | **Towns** | Towns of the game, in their place, with their banner and their lord. A wall of several pieces, without a gap | Most of the 26 peoples | |
 | **Regions** | Regions shared out by the tool. **A border cut across a river** instead of following it | Borders pushed by hand, provinces, owners, named seas, secret regions | |
-| **Rules of the land** | An army that camps on a painted swamp loses men, turn after turn. A corrupted land shows it where you let it, and never where you forbid it. A region painted with one climate gives it to its town | Battlefields and siege maps | |
+| **Rules of the land** | An army that camps on a painted swamp loses men, turn after turn. A corrupted land shows it where you let it, and never where you forbid it. A region painted with one climate gives it to its town | A battlefield chosen by brush, a siege map chosen by hand | |
+| **Battles** | An army attacked in the open, and a harbour town attacked: both opened on a field of the game, with the garrison in place | The great sieges, with walls. Ambushes, and battles below ground | Battle maps of your own |
 | **Life** | | The size of the crops, corrected since. Models of your own. Fires, smoke, lights and sounds. Objects tilted, grouped, replaced, or linked in sets. Armies you place | One library for every tree, ground and object |
-| **Campaign sheet** | Its text and its victories. **The picture in the menu was wrong** | | |
+| **Campaign sheet** | Its name, its lords, its victories, and the first message with its picture | A picture of your own in the menu | |
 | **Minimap** | On parchment, without colour on the land that is out of play | Your own picture, or your strokes over ours. Colours for each faction | |
 | **Projects** | | A CAIME or Terry project, opened as a copy | |
 
 **Known limits**
 
 - Without the game and its Assembly Kit, the window offers only the towns of Bretonnia. An AI can name another people, but the town still wears Bretonnian walls.
-- **From this repository, a map stops at the export.** To play it, you still need CAIME, then BOB, and work by hand. There is no guide for those steps
-  here yet.
+- **A harbour on a river cannot go to the game yet.** The trip stops and says so. Set its quay on the sea.
 - **Nobody but us has tried it yet.** The setup and the start of the program also passed on a new Windows machine of GitHub. The way to the game has only run on our own computer. If it fails on yours, that is worth telling us.
-- The tool chooses among the battlefields of the game, for each hex and each town. It does not make new ones. Battles and sieges on a map drawn here are not proven.
+- The tool chooses among the battlefields of the game, for each hex and each town. It does not make new ones.
 - A river marked for ships is only closed to armies. Ships do not sail on it.
 - The turns of a march are an estimate. Only the price of a ford has been measured in the game.
 - Windows only.
@@ -240,11 +305,11 @@ were small maps drawn from nothing in the tool, islands most of all, and one pie
 | **Do I have to code?** | No. You draw lines, and you use brushes for forests, fields and water |
 | **Does it cost anything?** | No. It is free, and its code is open, under the GPL-3.0 licence |
 | **Do I need the game?** | Not to draw. It lets you see your map with the game's own models, and you will need it to play |
-| **When will I be able to play my map?** | No date yet. It is the first thing on the [roadmap](#roadmap) |
-| **Does it replace Terry, CAIME and BOB?** | You can draw your whole map without opening Terry or CAIME. On the way to the game, CAIME and BOB are still needed today |
+| **Can I play my map?** | Yes: press **Play my map**. [Here is how](#play-your-map), and what you need |
+| **Does it replace Terry, CAIME and BOB?** | You never open them. CAIME still works behind the button, and needs to be installed. Terry and BOB do not |
 | **Can I open a map that exists already?** | A CAIME or Terry project, yes, as a copy. The finished maps inside the game, such as Immortal Empires, no |
 | **How large can a map be?** | The tool accepts up to <!-- auto:largest -->2,048 × 2,047<!-- /auto --> hexes. In the game, we have only seen small maps made with it. [The details](#sizes) |
-| **Can it harm my game or my saves?** | It only reads the game. It has no button that writes there |
+| **Can it harm my game or my saves?** | No. It replaces no file of the game and never reads your saves. **Play my map** puts two small packs in the game's folder for a minute, and takes them out. **Make a mod** puts your pack there, because that is where mods live |
 | **Can I undo a mistake?** | Yes, every gesture. You can also go back to an earlier day of the map |
 | **Can I share a map?** | Yes: share its folder. If it holds models of the game, share its [export](#export) instead |
 | **Does it work offline?** | Yes, once it is installed. An AI assistant, if you use one, has its own needs |
@@ -358,7 +423,8 @@ keyboard, the window shows the right one. The same list on one page, with every 
 | **Size of this map** | File | An estimate of what this size will cost: weight, memory, waiting time between turns |
 | **Save a picture** | `P` | The view, as an image |
 | **Fine render** | File | The same view painted by [Blender](https://www.blender.org), a free program, with softer light |
-| **Export** | Red button | Your map as files. [What is inside](#export) |
+| **Play my map** | Red button | Your map in the game, or a mod to share. [How it goes](#play-your-map) |
+| **Export** | *File* menu | Your map as files. [What is inside](#export) |
 | **English, Français** | The flag, at the top | The language of the window |
 
 <p align="center"><img src="images/parchment.jpg" alt="The parchment map of the example" width="640"></p>
@@ -402,6 +468,7 @@ Nothing here is needed for a first map. Come back when you are curious.
 
 | To do this | You also need |
 |---|---|
+| [Play your map](#play-your-map), or make a mod of it | WARHAMMER III, its Assembly Kit, and CAIME |
 | Take your map out as files | Nothing |
 | See it with the game's own models | WARHAMMER III and its Assembly Kit |
 | Search about <!-- auto:objects -->2,800<!-- /auto --> objects of the game | WARHAMMER III and its Assembly Kit |
@@ -418,7 +485,7 @@ type the `extract.py` line [below](#game-models), if your game is not in the usu
 
 ### Your map as files
 
-Press the red **Export** button. When it is done, the window shows you a folder. These are open formats: any painting program or script can read them.
+In the **File** menu, choose **Export**. When it is done, the window shows you a folder. These are open formats: any painting program or script can read them.
 
 | File | What it holds |
 |---|---|
@@ -431,6 +498,7 @@ Press the red **Export** button. When it is done, the window shows you a folder.
 | `snow_2px_per_hex.png` | The snow, for Terry: white is deep |
 | `corruption_2px_per_hex.png` | Where a corrupted land shows it first, for Terry |
 | `climate_per_hex.png`, `losses_per_hex.png` | One number for each hex: its climate, and the losses of armies that stop there. `map.json` names them |
+| `shores_per_hex.png` | Where ships can land: a beach, or a cliff. Only on a map with a sea |
 | `battles` | The pictures of the battlefields and of the sieges, in the colours of the game |
 | `roads_exact.png` | The same roads, as the window draws them, 4 points for each hex. If you edit the file above, your edit is the one that counts |
 | `objects.layer` | Mountains, houses, bridges, rocks and marks on the ground, as a layer for Terry |
@@ -498,7 +566,7 @@ it with your mouse, and the AI goes on from your version. Your gestures are mark
 
 An assistant such as Claude can write, but it cannot move your mouse inside a program. **MCP**, the
 [Model Context Protocol](https://modelcontextprotocol.io), is a common language that programs use to say: *here are the things I can do, ask me*. The
-Cartographer speaks it, and offers your assistant <!-- auto:actions -->81<!-- /auto --> actions, such as *raise mountains*, *draw a river*, *look* or *check*.
+Cartographer speaks it, and offers your assistant <!-- auto:actions -->82<!-- /auto --> actions, such as *raise mountains*, *draw a river*, *look* or *check*.
 
 <p align="center"><img src="images/ai-how-it-works.svg" alt="You talk to your assistant. The assistant uses the MCP server. The server and the window share one map on your computer." width="880"></p>
 
@@ -617,7 +685,7 @@ Pictures are drawn by a browser that stays hidden. It closes with `stop`, or by 
 **Good to know**
 
 - **You stay the author.** By default, `undo` takes back the AI's own gestures and leaves yours in place.
-- **It leaves your game alone.** None of these actions starts WARHAMMER III, writes into it or publishes anything. What else your assistant can do depends on its
+- **It asks before it opens your game.** One action does, `play_map`, and it is told to ask you first. The others never touch the game, and none publishes anything. What else your assistant can do depends on its
   own settings.
 - **Your map stays on your computer**, but what the AI reads and the pictures it looks at go to the company behind your assistant, like the rest of your
   conversation.
@@ -639,7 +707,7 @@ and why you and an AI can draw on one map without writing over each other.
 | **The core** (`app/noyau.js`) | Plain JavaScript | Every gesture and most of the rules. The same file runs in the window and in the server, so both reach the same result |
 | **The server** (`serveur.mjs`) | Node.js | Keeps the maps, puts the gestures in order, checks the rules, and tells every open window what changed |
 | **The bridge for AIs** (`mcp.mjs`) | Node.js | Offers the same gestures through MCP, or from a terminal |
-| **The engine** (`engine/`) | Python: numpy, pillow, zstandard | Writes the export, reads the models of your own game |
+| **The engine** (`engine/`) | Python: numpy, pillow, zstandard | Writes the export, reads the models of your own game, and makes the hexes, the tables and the last files of a pack |
 
 - **No build step.** The window and the server use no outside library: change a file, start again, and see.
 - **A map is a folder**: a small `.cartographer` file that you open, the map itself in `Map\`, with its gestures in `journal.json`, and a place for your own files.
@@ -668,9 +736,9 @@ user or the person installing or operating it. If you connect an AI assistant, [
 
 These are directions, not promises. There are no dates, and the order is open to discussion. **The campaign map comes first.**
 
-1. **Your map in the game, by yourself.** One button that takes your map to a mod you can play. Today our own scripts do it, on our own computer.
-2. **Less to install.** Done for drawing: one file brings everything. Next, the way to the game. The goal: the game, its Assembly Kit, The Cartographer, and nothing else.
-3. **Proof, on many maps.** Islands, long coasts, wide rivers, large sizes. Then several turns, sieges, sailing and landings, played in the game.
+1. **Play my map, on every computer.** The button is there. Now it has to work at your place as it does at ours, and tell you clearly when it cannot.
+2. **Less to install.** The goal: the game, its Assembly Kit, The Cartographer, and nothing else to fetch by hand.
+3. **Proof, on many maps.** Islands, long coasts, wide rivers, large sizes. Then long campaigns, great sieges and wars at sea, played in the game.
 4. **A richer land.** One library for every tree, ground and object of the game, with favourites. Small footpaths up to a castle gate.
 5. **Sharing.** Help to publish a map on the Steam Workshop, and to work with the factions of other mods.
 6. **Battle maps.** Once campaign maps are solid, battle maps follow, with the same mouse and the same brushes. Nothing is built yet.
@@ -699,6 +767,7 @@ Start with [`CONTRIBUTING.md`](CONTRIBUTING.md), then pick something in [`FIRST-
 - **LeyZee**: idea and direction. The code is written with the help of an AI assistant.
 - **Creative Assembly**: the game and its Assembly Kit.
 - **The CAIME team**, whose toolkit makes campaign maps possible.
+- **The authors of AtlasWH3 and of RPFM.** Their programs build the land and pack the files each time you press **Play my map**. The Cartographer runs them as they are, and what AtlasWH3 explains of the files of the game taught us a lot.
 
 This is an unofficial fan project. It is not affiliated with or endorsed by Games Workshop or Creative Assembly. Warhammer is a
 trademark of Games Workshop, and Total War is a trademark of Creative Assembly.

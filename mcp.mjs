@@ -1363,6 +1363,33 @@ const G = {
         description: "Lords or factions to offer in the menu, by name or key",
       },
       hide: { type: "array", items: { type: "string" }, description: "Lords or factions to keep out of the menu" },
+      first_message: {
+        type: "object",
+        description: "The message that opens on turn one, for every lord: { title, hello }. null takes it away",
+        properties: { title: { type: "string" }, hello: { type: "string" } },
+      },
+      pages: {
+        type: "array",
+        description:
+          "The page of a lord in the menu, one entry each. Only the fields you give change; null gives a field back to the map",
+        items: {
+          type: "object",
+          required: ["lord"],
+          properties: {
+            lord: { type: "string", description: "Lord or faction, by name or key" },
+            text: {
+              type: "string",
+              description: "Who they are, what they want, what stands in the way: two or three sentences",
+            },
+            level: { type: "string", enum: ["easy", "normal", "hard"] },
+            star: { type: "boolean", description: "A good first choice. Only one lord can have it" },
+            title: { type: "string", description: "Title of their own first message" },
+            hello: { type: "string", description: "Their own first message" },
+            tale: { type: "string", description: "What is read while the game loads" },
+            gold: { type: "integer", description: "Gold on turn one" },
+          },
+        },
+      },
     },
     [],
     async (k, a) => {
@@ -1388,6 +1415,22 @@ const G = {
             if (v && !f.can) throw Error(`${f.name || f.faction} cannot be offered: ${f.why}`);
             o.lords[f.key] = v;
           }
+      }
+      if (a.first_message !== undefined) o.hello = a.first_message;
+      if (a.pages?.length) {
+        const L = (await laCampagne(k)).lords;
+        o.pages = {};
+        for (const { lord, ...p } of a.pages) {
+          const q = String(lord || "")
+              .trim()
+              .toLowerCase(),
+            f = L.find((f) => [f.key, f.faction, f.name].some((t) => t?.toLowerCase() === q));
+          if (!f)
+            throw Error(
+              `No lord and no faction called "${lord}" here. There are: ${L.map((f) => f.name || f.faction).join(", ") || "none yet"}`,
+            );
+          o.pages[f.key] = p;
+        }
       }
       return o;
     },
@@ -2389,6 +2432,48 @@ const OUT = {
           mimeType: "image/jpeg",
         },
         texte(r.files[0]),
+      ];
+    },
+  ],
+  play_map: [
+    "Take the map to the game, as the button Play my map does: hexes, land, pack, first turn, then the game opens on it. It takes a few minutes, and the game opens on the person's screen: ask before you start it. how: status (default, says where it is and what is missing), play, mod (makes the finished pack and puts it in the game's launcher) or stop.",
+    { how: S("Default status", ["status", "play", "mod", "stop"]) },
+    [],
+    async (k, a) => {
+      const h = a.how || "status",
+        p =
+          h === "status"
+            ? await api(`/api/carte/${k.n}/play`)
+            : (await api(`/api/carte/${k.n}/play`, h === "stop" ? { stop: true } : { go: h }),
+              await api(`/api/carte/${k.n}/play`));
+      const n = p.needs,
+        L = [
+          ["the game", n.game.state],
+          ["the Assembly Kit", n.kit.state],
+          ["CAIME", n.caime.state],
+          ["the two helpers", n.helpers.state],
+        ]
+          .filter((q) => q[1] !== "ready")
+          .map((q) => `${q[0]}: ${q[1]}`);
+      return [
+        texte(
+          [
+            L.length ? "Still missing: " + L.join(", ") : "Everything it needs is here.",
+            p.run?.stopped
+              ? `It stopped: ${p.run.stopped.what} ${p.run.stopped.then}`
+              : p.run
+                ? `On its way: ${p.report.at(-1)?.step || p.run.now}`
+                : p.playing
+                  ? "The game is open on it."
+                  : p.played
+                    ? `Last played ${p.played.when}${p.played.stale ? ", and the map changed since" : ""}.`
+                    : "Never played yet.",
+            p.mod.made ? `In the launcher${p.mod.stale ? ", from an older drawing" : ""}.` : "",
+            ...p.report.flatMap((s) => (s.notes || []).map((t) => "- " + t)),
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        ),
       ];
     },
   ],

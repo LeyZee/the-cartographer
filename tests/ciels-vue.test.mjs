@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ICI, exemple } from "../charger.mjs";
-import { attend, debout, navigateur } from "./navigateur.mjs";
+import { attend, debout, jusqua, navigateur } from "./navigateur.mjs";
 import { balaie } from "../fermer.mjs";
 const IM = process.argv[2] === "-" ? "" : process.argv[2],
   FR = process.argv[3] === "fr",
@@ -132,12 +132,11 @@ try {
   await ev(`${I}.focus();0`);
   for (const type of ["keyDown", "keyUp"])
     await N.dit("Input.dispatchKeyEvent", { type, key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
-  await attend(500);
-  l = await ici();
+  await jusqua(async () => (l = await ici())?.set?.inside < i0);
   const tenu = await ev(`document.activeElement?.dataset.k||document.activeElement?.tagName`);
   ok("and moves with the keyboard, which stays on it", l?.set?.inside < i0 && tenu === "inside", J(l) + tenu);
   await au(`${I}.parentNode.querySelector(".r")`);
-  l = await ici();
+  await jusqua(async () => (l = await ici())?.set?.inside == null);
   ok("the arrow takes this setting alone back", l?.set?.inside == null && l?.set?.strength, J(l));
   await au(Q(".idees [data-i=colours]"));
   await au(Q('[data-k="filter:green"]'));
@@ -153,7 +152,7 @@ try {
   await attend(300);
   const m = await lampes();
   ok("it is kept with my lights", m.length === 1 && m[0].name === "My light 1" && m[0].set, J(m));
-  ok("and shown among them", (await ev(`document.querySelectorAll(".lum .mien").length`)) === 1);
+  ok("and shown among them", await jusqua(() => ev(`document.querySelectorAll(".lum .mien").length===1`)));
   await P("light-5-mine");
   await au(`document.querySelectorAll(".lum .rang .outil")[0]`);
   ok("surprise me gives another one", (await ici())?.mood !== "golden", J(await ici()));

@@ -4,6 +4,33 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 
 *Not seen in the game yet* means that it works in the window, and that we have not looked at it inside WARHAMMER III.
 
+## 0.4.0
+
+**From your map to the game, by yourself**
+
+- **Play my map**, the red button at the top. It reads your map over, builds the land, writes the pack, lets the game place every town and army, and opens the game on your map. One road, six stops, and plain words when something is in the way.
+- **It tells you what you need**, once, with one card each: the game, its Assembly Kit, CAIME, two free helpers that it fetches when you ask, and enough memory. Terry and BOB are not needed any more.
+- **Make a mod.** You choose the name of the pack. It lands among your mods, with its picture, and the page says what is missing before you share it.
+- **For modders**: the CAIME and Terry projects of your map, kept if you work in them, a folder of your own files that goes in last, and the list of all that the pack holds. Every key bears your prefix, and nothing of the game is replaced.
+- **What goes in the pack**: your land, its woods, waters, snow and lights; regions, provinces and owners; climates, losses and corruption; seas with their names, beaches, cliffs and harbours; the battlefields and the sieges that go with the
+  land; the lords one can choose, the victories and a first message.
+- **The campaign sheet is a small workshop**: the text on the title screen, each lord with his portrait, his gold and his words, and what winning means, written where the player will read it.
+- **For an AI or a script**: `play_map` does the whole trip, or stops at the pack.
+
+**Good to know**
+
+- A harbour on a river cannot go to the game yet: the tool says so before it begins.
+- Seen in the game, on two small maps made with the button alone: the menu and its lords, the first message, three turns, harbours, a fleet that sails and lands, a battle in the open and one in a town. *Not seen in the
+  game yet*: long campaigns, great sieges with walls, very large maps.
+
+**Better**
+
+- **Fix it** and **Fix all** sleep while the list of warnings is read again, so that a second press cannot do the same repair twice.
+- **Identical peaks side by side**: *Fix it* now always clears one warning and never makes another, and *Fix all* turns them in one gesture.
+- Take an object from the map (`O`), then choose another tool: the dropper lets go. Before, nothing could be drawn until `Escape`.
+- The list of factions no longer shows those that the game keeps for its own quests and invasions.
+- A river that reaches the sea always ends on a beach, never under a cliff.
+
 ## 0.3.0
 
 **New**

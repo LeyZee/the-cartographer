@@ -126,6 +126,12 @@ export const machine = (neuf = false) => {
   return vu;
 };
 /** the folder of the game shown by hand is kept in settings.json, every other line as it was ; an empty one gives the search back */
+/** where CAIME is, when somebody keeps it elsewhere than its own installer */
+export const caimeDit = () => lu.caime || "",
+  retientCaime = (p) => {
+    lu = { ...VIDE, ...lu, caime: p.replaceAll("\\", "/") };
+    writeFileSync(F, JSON.stringify(lu, null, 2) + "\n");
+  };
 export const choisitJeu = (p) => {
   let g = "";
   if (String(p || "").trim()) {

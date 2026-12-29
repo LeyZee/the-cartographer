@@ -505,7 +505,7 @@ export function terrainsDeBataille(c) {
 /** the names that go with the numbers, for whoever reads the export */
 export const legendes = (c) => ({
   climates: Object.fromEntries(
-    CK.map((k, i) => [i + 1, { key: k, hexes: CLIMATS[k].hexes, ground: CLIMATS[k].ground }]),
+    CK.map((k, i) => [i + 1, { key: k, hexes: CLIMATS[k].hexes, town: CLIMATS[k].town, ground: CLIMATS[k].ground }]),
   ),
   losses: Object.fromEntries(LK.map((k, i) => [i + 1, k])),
   battles: Object.fromEntries(FK.map((k, i) => [i + 1, { key: k, zone: FIELDS[k].zone, rgb: FIELDS[k].rgb }])),

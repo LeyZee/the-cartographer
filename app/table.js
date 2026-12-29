@@ -167,6 +167,7 @@ export class Table {
     this.seq = j.seq;
     this.run = j.run;
     this.zones = j.zones || [];
+    this.jeu = !!j.game;
     this.redo = j.redo;
     this.apart = j.aside || [];
     this.terrain = j.terrain;
@@ -236,6 +237,7 @@ export class Table {
         });
         return;
       }
+      if (m.type === "trial") return this.quand.essai?.();
       if (m.type === "aside") {
         this.apart = m.aside;
         return this.quand.regle?.();

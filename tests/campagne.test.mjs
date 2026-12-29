@@ -67,8 +67,6 @@ ok(
   "a town without a master does not stop the game",
   a(s, /Dham belongs to nobody/) && s.happens.every((h) => h.level === "know"),
 );
-ok("one lord is played in a test", a(s, /one lord.*Karl Franz is played/));
-ok("it says what goes to the menu", a(s, /go into the menu of the game/));
 const c = { campagne: {} };
 pose(c, { name: "  My   Vale ", short: 3, lords: { wh_brt: false } });
 s = campagne({ ...M, written: c.campagne });
@@ -125,8 +123,61 @@ ok(
   JSON.stringify(s.happens),
 );
 s = campagne({ ...M, regions: regions.map((r) => (r.sea ? r : { ...r, owner: "My People" })) });
-ok("a people of one's own still goes to a test", s.ready && a(s, /start screen in the game/));
+ok("a people of one's own still goes to the game", s.ready && a(s, /page in the menu of the game/));
+s = campagne({ ...M, regions: regions.map((r) => (r.sea ? r : { ...r, owner: "Quiet" })) });
+ok(
+  "nobody the menu can show stops it, before the trip does",
+  !s.ready && a(s, /No lord of this map can be chosen/),
+  JSON.stringify(s.happens),
+);
 s = campagne({ ...M, factions: [] });
 ok("without the kit, nothing breaks", Array.isArray(s.lords) && s.lords.length === 4);
+{
+  const k = "wh_main_emp_empire",
+    d = { campagne: {} },
+    lu = () => campagne({ ...M, written: d.campagne }),
+    l = () => lu().lords.find((q) => q.key === k);
+  ok(
+    "a lord has a page before anybody writes one",
+    /begins in .+ and holds \d+ region/.test(l().page.text) &&
+      !l().page.yours.length &&
+      ["easy", "normal", "hard"].includes(l().page.level),
+    JSON.stringify(l().page),
+  );
+  pose(d, { hello: { title: "The snow is melting", hello: "Take the nearest town." } });
+  ok(
+    "the first message is for every lord",
+    lu().lords.every((q) => q.page.title === "The snow is melting"),
+  );
+  pose(d, { pages: { [k]: { text: "Alone.", level: "hard", star: true, gold: 8000, hello: "Hold." } } });
+  ok(
+    "a lord's own page comes first, field by field",
+    l().page.text === "Alone." &&
+      l().page.level === "hard" &&
+      l().page.gold === 8000 &&
+      l().page.hello === "Hold." &&
+      l().page.title === "The snow is melting",
+  );
+  const av = d.campagne;
+  pose(d, { pages: { wh_brt: { star: true } } });
+  ok(
+    "only one lord is the good first choice",
+    !d.campagne.pages[k].star && d.campagne.pages.wh_brt.star && av.pages[k].star,
+  );
+  pose(d, { pages: { [k]: { gold: null, text: "" } } });
+  ok(
+    "a field goes back to the map",
+    l().page.gold === null && /begins in/.test(l().page.text) && l().page.level === "hard",
+  );
+  pose(d, { pages: { [k]: null, wh_brt: null }, hello: null });
+  ok("nothing is left behind", !Object.keys(d.campagne).length, JSON.stringify(d.campagne));
+  ok(
+    "a page refuses what it cannot hold, and says it",
+    /easy, normal or hard/.test(jette(() => pose(d, { pages: { [k]: { level: "brutal" } } }))) &&
+      /whole number/.test(jette(() => pose(d, { pages: { [k]: { gold: -5 } } }))) &&
+      /has no "colour"/.test(jette(() => pose(d, { pages: { [k]: { colour: 1 } } }))) &&
+      !Object.keys(d.campagne).length,
+  );
+}
 console.log(rate ? rate + " FAILED" : "all good");
 process.exit(rate ? 1 : 0);

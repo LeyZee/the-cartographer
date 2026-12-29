@@ -244,7 +244,7 @@ try {
   r = await cmd(["guide"]);
   ok(
     "one page holds everything",
-    r.o.length < 17000 && /EVERY TOOL/.test(r.o) && /RECIPE/.test(r.o),
+    r.o.length < 18000 && /EVERY TOOL/.test(r.o) && /RECIPE/.test(r.o),
     r.o.length + " letters",
   );
   r = await cmd(["guide", "water"]);

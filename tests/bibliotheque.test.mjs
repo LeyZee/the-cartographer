@@ -31,6 +31,11 @@ const env = { ...process.env, CARTOGRAPHE_CARTES: D, CARTOGRAPHE_PORT: String(PO
 try {
   await debout(U);
   const l = await (await fetch(U + "/api/objets")).json();
+  if (!Array.isArray(l)) {
+    console.log("  --    the library comes from the game, which is not on this computer: not tried");
+    s.kill();
+    process.exit(0);
+  }
   ok("the library of the game", l.length > 2000, l.length + " objects");
   ok(
     "the marks on the ground are there",
@@ -115,12 +120,12 @@ try {
   ok("the shelf opens on its kinds", await voit(`document.querySelectorAll(".etal .porte").length>=12`, 100));
   await images();
   if (IM) await photo(join(IM, "library-1.png"));
-  ok(
-    "nothing overflows its door",
-    await ev(
-      `[...document.querySelectorAll(".porte")].every(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1)`,
-    ),
-  );
+  {
+    const t = await ev(
+      `[...document.querySelectorAll(".porte")].filter(e=>e.scrollHeight>e.clientHeight+1||e.scrollWidth>e.clientWidth+1).map(e=>e.innerText.replace("\\n"," ")+" "+[e.scrollWidth,e.clientWidth,e.scrollHeight,e.clientHeight]).join(" | ")`,
+    );
+    ok("nothing overflows its door", !t, t);
+  }
   {
     const a = await cherche("wheet feild");
     ok(

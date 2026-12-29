@@ -484,5 +484,52 @@ for (const id of ["t8", ...new Carte(sc, b).eau.slice(0, 6).map((r) => r.id)])
     d.annule();
     ok(JSON.stringify(d.eau.find((r) => r.id === id)) === JSON.stringify(av), q.nom + " undone");
   }
+// twin peaks : each repair takes one warning away and never makes another, and one gesture does them all
+{
+  const nu = () => {
+      const d = new Carte(sc, b);
+      d.applique({
+        id: "tw",
+        by: "you",
+        op: "ridge",
+        points: [
+          [14, 18],
+          [30, 22],
+          [46, 18],
+          [62, 23],
+        ],
+        height: 5,
+        width: 12,
+        mountains: true,
+      });
+      return d;
+    },
+    twins = (d) => controles(d).warnings.filter((a) => a.type === "repeated");
+  let d = nu(),
+    l = twins(d);
+  const n0 = l.length;
+  ok(n0 > 2, "a range with twin peaks, " + n0);
+  let pire = -99;
+  for (let k = 0; k < 60 && l[0]?.fix; k++) {
+    const n = l.length;
+    d.applique({ id: "tw" + k, by: "you", ...structuredClone(l[0].fix) });
+    l = twins(d);
+    pire = Math.max(pire, l.length - n);
+  }
+  ok(!l.length && pire < 0, `one by one : ${l.length} left, ${pire}`);
+  d = nu();
+  l = twins(d).map((a) => a.fix);
+  d.applique({
+    id: "twa",
+    by: "you",
+    op: "move",
+    follow: true,
+    targets: l.map((q) => q.target),
+    turns: l.map((q) => q.turn),
+  });
+  ok(!twins(d).length, "all in one gesture : " + twins(d).length + " left");
+  d.annule();
+  ok(twins(d).length === n0, "and one undo brings them back");
+}
 console.log(rate ? rate + " FAILED" : "all good");
 process.exit(rate ? 1 : 0);

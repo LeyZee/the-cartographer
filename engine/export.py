@@ -87,6 +87,8 @@ class Export:
         for end, name in zones.items():
             picture = self.layer(name, np.uint8, w * 2 * 3, h * 2 + 1).reshape(h * 2 + 1, w * 2, 3)
             self.save(picture, os.path.join("battles", f"blm_catchment_override{end}.png"))
+        if os.path.exists(os.path.join(self.raw, "B.bin")):
+            self.save(self.layer("B", np.uint8, w, h), F.SHORES)
         return read_json(self.raw, "rules.json")
 
     def tree_picture(self):
@@ -166,6 +168,8 @@ class Export:
         for t in s["towns"]:
             town = {"name": t["nom"], "english": t["en"], "land": t.get("pays"), "rank": t.get("rang")}
             town.update(prefab=t.get("prefab"), hex=self.hexagon(t["x"], t["z"]), x=t["x"], z=t["z"])
+            if t.get("port"):  # three hexes, the first two in the water
+                town["river_port" if t["port"].get("fleuve") else "quay"] = t["port"]["hex"]
             matrix = next((i["M"] for i in s["objects"] if i.get("ville") == t["nom"]), None)
             towns.append({**town, "matrix": matrix})
         rivers = []
@@ -186,8 +190,12 @@ class Export:
             "regions": regions,
             "region_hexes": region_hexes,
             "rivers": rivers,
+            "roads": [{"name": r["nom"], "points": r["P"]} for r in s.get("roads", [])],
             "waters": self.waters(),
-            "lakes": [{"name": v["nom"], "level": v["y"], "cells": v["bandes"]} for v in s["lakes"]],
+            "lakes": [
+                {"name": v["nom"], "level": v["y"], "cells": v["bandes"], "sheet": v.get("nappe") or v["bandes"]}
+                for v in s["lakes"]
+            ],
             "ship_bridges": [{"water": b["cells"], "road": b["road"]} for b in s["ship_bridges"]],
             "trees": s["trees"],
             "land_rules": self.rules(),

@@ -51,6 +51,7 @@ const va = async (name, args = {}, bon = () => true) => {
 };
 /** what cannot be tried here, and why */
 const AILLEURS = {
+    play_map: "play.test.mjs",
     draw_wall: "needs a straight piece of wall (rempart.test.mjs)",
     open_project: "needs a CAIME or Terry project (ouvrir.test.mjs)",
     open_region: "needs a whole kingdom (pertes.test.mjs)",

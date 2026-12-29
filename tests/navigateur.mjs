@@ -6,6 +6,15 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 export const attend = (ms) => new Promise((r) => setTimeout(r, ms));
+/** waits for something to be true, as long as a slow computer needs, then gives it back ; the last answer if it never is */
+export const jusqua = async (f, ms = 9000) => {
+  let v;
+  for (const fin = Date.now() + ms; ;) {
+    v = await f();
+    if (v || Date.now() > fin) return v;
+    await attend(120);
+  }
+};
 /** a busy computer starts its server late */
 export const debout = async (U) => {
   for (let i = 0; i < 200; i++) {

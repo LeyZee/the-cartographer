@@ -197,6 +197,9 @@ export async function points(d) {
       at: new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime(),
       gestures: +m[7],
       ...(m[8] ? { kept: true } : {}),
+      ...(existsSync(join(d, "images", "points", f.slice(0, -5) + ".jpg"))
+        ? { picture: `/cartes/${encodeURIComponent(basename(d))}/images/points/${f.slice(0, -5)}.jpg` }
+        : {}),
     }))
     .sort((a, b) => b.at - a.at);
 }
@@ -223,13 +226,20 @@ export async function pointDe(d, { garde = false, ici = new Date(), journal = nu
     tmp = join(d, POINTS, n + ".tmp");
   await writeFile(tmp, JSON.stringify(j));
   await rename(tmp, join(d, POINTS, n + ".json"));
+  const vu = join(d, "images", "card.jpg");
+  if (existsSync(vu))
+    await mkdir(join(d, "images", "points"), { recursive: true })
+      .then(() => copyFile(vu, join(d, "images", "points", n + ".jpg")))
+      .catch(() => {}); // what the map looked like : the last picture of its card
   const vus = new Set();
   for (const p of L) {
     if (p.kept) continue;
     const age = (ici - p.at) / 864e5,
       k = age < 1 ? p.id : age < 31 ? p.id.slice(0, 10) : p.id.slice(0, 7);
-    if (vus.has(k)) await unlink(join(d, POINTS, p.id + ".json")).catch(() => {});
-    else vus.add(k);
+    if (vus.has(k)) {
+      await unlink(join(d, POINTS, p.id + ".json")).catch(() => {});
+      await unlink(join(d, "images", "points", p.id + ".jpg")).catch(() => {});
+    } else vus.add(k);
   }
   return { id: n, at: t.getTime(), gestures: j.ops.length };
 }

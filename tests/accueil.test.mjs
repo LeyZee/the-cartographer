@@ -54,7 +54,7 @@ try {
     await ev(`/Example/.test(document.querySelector("#derniere").innerText)`),
   );
   await P("accueil-1");
-  ok("one red button only", (await ev(`document.querySelectorAll(".fin.m").length`)) === 1);
+  ok("one red button only", (await ev(`document.querySelectorAll(".gros").length`)) === 1);
   ok(
     "each language has its flag and its name",
     await ev(
@@ -166,9 +166,9 @@ try {
   await ev(`document.querySelector("#menus button").click()`);
   await attend(150);
   await bouton("Return points");
-  await voit(`document.querySelectorAll("#boite .liste button").length===2`);
+  await voit(`document.querySelectorAll("#boite .frise button").length===2`);
   await P("accueil-7-points");
-  await ev(`document.querySelector("#boite .liste button").click()`);
+  await ev(`document.querySelector("#boite .frise button").click()`);
   await attend(2500);
   ok("undone from the window", (await n()).gestures === 2);
   await voit(`${PRET}&&!!window.CARTOGRAPHE`);

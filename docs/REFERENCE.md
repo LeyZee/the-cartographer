@@ -2,7 +2,7 @@
 
 <!-- Written by docs.mjs from the program itself. Do not edit: your change would be lost at the next version. -->
 
-Version 0.3.0. This page is written from the program, so it always says what this version does.
+Version 0.4.0. This page is written from the program, so it always says what this version does.
 
 ## Tools
 
@@ -37,37 +37,40 @@ Version 0.3.0. This page is written from the program, so it always says what thi
 
 | To do this | Use |
 |---|---|
-| Travel | Drag, WASD or arrows |
-| Turn and tilt | Right-drag, Q and E |
+| Travel | Drag, WASD |
+| Turn and tilt | Right-drag, Q, E |
 | Move closer | Wheel |
-| Travel with any tool | Space or middle-drag |
-| Tools | 1 to = |
-| Brush size | Shift + wheel, or [ and ] |
-| Brush strength | Ctrl + wheel |
-| Turn what you place | R, or Shift + wheel |
-| The opposite gesture | Shift while painting |
-| Finish a line | Double-click or Enter |
-| Take back a point; go back to where you were | Backspace |
-| Take the object under the pointer | O |
-| Select several objects | Shift + click |
-| Copy, hold together | Ctrl+D, Ctrl+G |
-| Undo, redo | Ctrl+Z, Ctrl+Y |
-| Delete what is selected | Del |
-| Open a map | Ctrl+O |
-| This page | H |
-| Save a picture | P |
-| Compare | C |
+| Travel with any tool | Space + drag |
+| Back to where you were | Backspace |
 | Parchment map | M |
+| Full view | F |
+| Tools | 1 to = |
+| Brush size | Shift + wheel, [, ] |
+| Brush strength | Ctrl + wheel |
+| The opposite gesture | Shift + while painting |
+| Finish a line | Double-click, Enter |
+| Take back a point | Backspace |
+| Turn what you place | R |
+| Take the object under the pointer | O |
 | Names | N |
+| Trees | L |
 | Lords and armies | Y |
 | Where armies can go | J |
 | Contours | K |
-| Trees | L |
 | Light of the game, or neutral | I |
-| Full view | F |
+| Before and now | C |
+| Undo | Ctrl + Z |
+| Redo | Ctrl + Y |
+| Select several objects | Shift + click |
+| Copy | Ctrl + D |
+| Hold together | Ctrl + G |
+| Delete what is selected | Del |
+| Open a map | Ctrl + O |
+| Save a picture | P |
+| This page | H |
 | Leave, cancel | Esc |
 
-## The 81 actions an AI or a script can call
+## The 82 actions an AI or a script can call
 
 `node mcp.mjs help draw_river` gives the parameters of one of them.
 
@@ -97,6 +100,7 @@ Version 0.3.0. This page is written from the program, so it always says what thi
 | `see_objects` | Pictures of objects of the game, to choose before placing them. |
 | `list_library` | The objects that can be placed: with whole_game about 2800 of the game, else those this map uses already. |
 | `final_render` | The view painted by Blender, with softer light and shadows. |
+| `play_map` | Take the map to the game, as the button Play my map does: hexes, land, pack, first turn, then the game opens on it. |
 | `export_map` | Write the map as files: heights, ground, terrain and roads as pictures, objects as a Terry layer, and the rest in map.json. |
 | `this_computer` | Whether the game and its Assembly Kit are on this computer, where, and what to do when one is missing. |
 | `list_maps` | The maps that exist, with their size and their towns. |

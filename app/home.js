@@ -4,6 +4,7 @@ import { icone, pigments, sceau } from "./icones.js";
 import { ornements } from "./parchemin.js";
 import { nouvelle, projet, quand } from "./cartes-vue.js";
 import { drapeau } from "./drapeaux.js";
+import { dessin } from "./play-art.js";
 import { choisitLangue, langue, langueVoulue, LANGUES, parle } from "./langue.js";
 const $ = (s) => document.querySelector(s),
   boite = $("#boite"),
@@ -110,7 +111,7 @@ const image = (m) =>
     ? html("img", { alt: "", src: `/cartes/${encodeURIComponent(m.name)}/images/card.jpg?${m.picture}` })
     : m.sample
       ? html("img", { alt: "", src: "example-card.jpg" })
-      : html("div", { class: "sansimage" }, icone("whole"));
+      : html("div", { class: "sansimage" }, dessin("neuve"));
 function cartes(l) {
   const vraies = l.filter((m) => !m.sample).sort((a, b) => b.changed - a.changed),
     ex = l.find((m) => m.sample);
@@ -141,8 +142,8 @@ function cartes(l) {
             ),
             html(
               "button",
-              { class: "fin m", onclick: () => va(un.name) },
-              sceau("valide"),
+              { class: "gros", onclick: () => va(un.name) },
+              sceau("valide", "rouge"),
               html("span", {}, un.sample && !un.gestures ? "Look around" : "Continue"),
             ),
           ),
@@ -187,7 +188,7 @@ function cartes(l) {
             ...[
               ["sculpt", "Shape the land", "Mountains, rivers, coasts and woods, with brushes"],
               ["town", "Found its towns", "Then its roads, its regions and who holds them"],
-              ["army", "Export", "Your map as files, for Terry and your own scripts"],
+              ["army", "Play it", "The red button takes the map to the game"],
             ].map(([i, n, d]) => html("li", {}, icone(i), html("span", {}, html("b", {}, n), html("small", {}, d)))),
           ),
         ]
@@ -215,10 +216,10 @@ const perdues = (l) => {
 };
 $("#faire").append(
   ...[
-    ["plume", "New map", "A name, a size, and you draw", () => nouvelle(X)],
-    ["carte", "Open a map", "Its folder, or a CAIME or Terry project", () => projet(X)],
+    ["neuve", "New map", "A name, a size, and you draw", () => nouvelle(X)],
+    ["ouvre", "Open a map", "Its folder, or a CAIME or Terry project", () => projet(X)],
   ].map(([c, n, d, f]) =>
-    html("button", { class: "fin", onclick: f }, sceau(c, "miel"), html("span", {}, n, html("small", {}, d))),
+    html("button", { class: "fin", onclick: f }, dessin(c), html("span", {}, n, html("small", {}, d))),
   ),
 );
 // ---- this computer
@@ -315,7 +316,7 @@ function ordi() {
       html("div", { class: "etats" }, ligne(g, "Total War: WARHAMMER III", "game"), ligne(k, "Assembly Kit", "kit")),
       ...(g.state === "missing"
         ? [
-            html("p", {}, "You can draw without the game. It is needed only to use its models."),
+            html("p", {}, "You can draw without the game. It is needed to use its models, and to play your map."),
             html("div", { class: "actions" }, lien("See it on Steam", MAGASIN)),
           ]
         : bon(g) && k.state === "missing"
@@ -323,7 +324,7 @@ function ordi() {
               html(
                 "p",
                 {},
-                "The kit is free, and holds the models and the factions of the game. You can draw while Steam fetches it: this line changes by itself.",
+                "The kit is free, and turns a map into a mod. You can draw while Steam fetches it: this line changes by itself.",
               ),
               html("div", { class: "actions" }, lien("Install it with Steam", POSE)),
             ]

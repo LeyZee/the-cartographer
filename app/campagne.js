@@ -20,6 +20,37 @@ const mot = (s, m, ligne) =>
 export const victoires = (n) =>
   n < 1 ? [0, 0] : n <= PETITE ? [Math.ceil(n / 2), n] : [Math.ceil(n / 4), Math.ceil(n / 2)];
 
+/** the page of one lord, in the menu and on the first turn : what each field may hold */
+export const LEVELS = { easy: "Easy", normal: "Normal", hard: "Hard" },
+  PAGE = { text: 600, tale: 900, title: 60, hello: 600 };
+function page(avant, q) {
+  if (q === null) return null;
+  if (!q || typeof q !== "object" || Array.isArray(q))
+    throw Error("The page of a lord gives text, level, star, gold, tale, title or hello");
+  const o = { ...avant };
+  for (const [k, v] of Object.entries(q)) {
+    if (v == null || v === "" || v === false) {
+      delete o[k];
+      continue;
+    }
+    if (k in PAGE) {
+      if (typeof v !== "string") throw Error(`"${k}" is a text`);
+      const t = mot(v, PAGE[k], k === "title");
+      t ? (o[k] = t) : delete o[k];
+    } else if (k === "level") {
+      if (!(v in LEVELS)) throw Error('"level" is easy, normal or hard');
+      o.level = v;
+    } else if (k === "star") {
+      if (v !== true) throw Error('"star" is true or false');
+      o.star = true;
+    } else if (k === "gold") {
+      if (!(Number.isInteger(v) && v >= 0 && v <= 1e6)) throw Error('"gold" is a whole number, from 0 to 1,000,000');
+      o.gold = v;
+    } else throw Error(`The page of a lord has no "${k}"`);
+  }
+  return Object.keys(o).length ? o : null;
+}
+
 /** the gesture : each field given takes the place of the one before ; null, or an empty text, gives the field back to the map */
 export function pose(c, op) {
   const o = { ...c.campagne },
@@ -93,8 +124,35 @@ export function pose(c, op) {
     met("hidden", h.size ? [...h].sort() : null);
     touche = true;
   }
+  if ("pages" in op) {
+    if (!op.pages || typeof op.pages !== "object" || Array.isArray(op.pages))
+      throw Error('"pages" gives, for each faction, the page of its lord, or null');
+    const P = { ...c.campagne.pages };
+    for (const [k, v] of Object.entries(op.pages)) {
+      const p = page(P[k], v);
+      if (p?.star)
+        for (const n in P)
+          if (n !== k && P[n].star) {
+            P[n] = { ...P[n] };
+            delete P[n].star;
+            if (!Object.keys(P[n]).length) delete P[n];
+          }
+      p ? (P[k] = p) : delete P[k];
+    }
+    met("pages", Object.keys(P).length ? P : null);
+    touche = true;
+  }
+  if ("hello" in op) {
+    const p = op.hello === null ? null : page(c.campagne.hello, op.hello);
+    if (p && Object.keys(p).some((k) => k !== "title" && k !== "hello"))
+      throw Error("The first message has a title and a text (hello)");
+    met("hello", p);
+    touche = true;
+  }
   if (!touche)
-    throw Error("Nothing to change on the campaign sheet: give a name, a text, lords, short, long or a picture");
+    throw Error(
+      "Nothing to change on the campaign sheet: give a name, a text, lords, pages, hello, short, long or a picture",
+    );
   c.campagne = o;
 }
 
@@ -179,7 +237,29 @@ export function campagne({ written = {}, title = "", regions, towns, armies, fac
         b.holds - a.holds ||
         a.faction.localeCompare(b.faction, "en"),
     );
-  const F = tous.map((f) => f.name);
+  const F = tous.map((f) => f.name),
+    moyen = tous.length ? tous.reduce((s, f) => s + f.regions.length, 0) / tous.length : 1;
+  for (const l of lords) {
+    const p = w.pages?.[l.key] || {},
+      rivaux = tous.filter((f) => f.name !== l.faction).map((f) => f.name),
+      a = {
+        text: l.holds
+          ? `${l.name || l.faction} begins in ${l.home} and holds ${n_(l.holds, "region")}.${rivaux.length ? ` Rivals on this land: ${rivaux.length > 3 ? `${liste(rivaux.slice(0, 2))}, and ${rivaux.length - 2} more` : liste(rivaux)}.` : ""}`
+          : "",
+        level: l.holds >= 1.4 * moyen ? "easy" : l.holds <= 0.6 * moyen ? "hard" : "normal",
+      };
+    l.page = {
+      text: p.text || a.text,
+      level: p.level || a.level,
+      star: !!p.star,
+      gold: p.gold ?? null,
+      tale: p.tale || "",
+      title: p.title || w.hello?.title || "",
+      hello: p.hello || w.hello?.hello || "",
+      yours: Object.keys(p),
+      auto: a,
+    };
+  }
   const auto = {
       name: mot(title, MAXNOM, true) || "A new land",
       text: phrase(F, land, O.ruins.length),
@@ -193,6 +273,7 @@ export function campagne({ written = {}, title = "", regions, towns, armies, fac
     name: w.name || auto.name,
     text: w.text || auto.text,
     picture: w.picture || null,
+    hello: { title: w.hello?.title || "", hello: w.hello?.hello || "" },
     lords,
     victory: {
       short: Math.min(w.short || Math.min(auto.short, w.long || auto.short), n),
@@ -220,20 +301,28 @@ export function campagne({ written = {}, title = "", regions, towns, armies, fac
   if (lords.some((l) => l.can) && !montres.length)
     dis("stops", "Every lord is hidden", "Nobody can be chosen in the menu. Show at least one.", { sheet: "lords" });
   // ---- what is good to know
-  if (n && F.length && !lords.some((l) => l.can))
-    dis(
-      "know",
-      "No faction here has a start screen in the game",
-      "A test plays one of the same people in its place. A finished mod needs a faction that the menu can show.",
-      { tool: "claim" },
-    );
+  const tenus = lords.filter((l) => l.holds);
+  if (n && tenus.length && !lords.some((l) => l.can))
+    tenus.every((l) => /start screen/.test(l.why)) && !O.ruins.length
+      ? dis(
+          "stops",
+          "No lord of this map can be chosen",
+          "The menu of the game has no page for the factions that hold these towns. Give one town to a faction it knows, like Bretonnia or Reikland.",
+          { tool: "claim" },
+        )
+      : dis(
+          "know",
+          "Nobody here has a page in the menu of the game",
+          "The tool puts a faction of the same people that the menu can show in the first town.",
+          { tool: "claim" },
+        );
   if (vraies.length && !n)
     dis("know", "No region is drawn", "Each town takes the land nearest on foot.", { tool: "claim" });
   if (O.ruins.length)
     dis(
       "know",
       `${O.ruins.length > 3 ? n_(O.ruins.length, "region") : liste(O.ruins)} ${O.ruins.length > 1 ? "belong" : "belongs"} to nobody`,
-      "A free faction of the same people takes it in a test. If none is free, it starts as a ruin.",
+      "A faction of the same people takes it, a free one if there is one. Write Ruins as its owner to leave it empty.",
       { region: O.ruins[0] },
     );
   for (const l of lords.filter((l) => !l.holds))
@@ -248,7 +337,7 @@ export function campagne({ written = {}, title = "", regions, towns, armies, fac
     dis(
       "know",
       `${inconnus.length > 3 ? n_(inconnus.length, "name") : liste(inconnus)} ${inconnus.length > 1 ? "are not factions" : "is not a faction"} of the game`,
-      "A faction of the same people plays in its place in a test.",
+      "A faction of the same people plays in its place.",
       { tool: "claim" },
     );
   const seuls = lords.filter((l) => l.shown && !l.name).map((l) => l.faction);
@@ -268,25 +357,6 @@ export function campagne({ written = {}, title = "", regions, towns, armies, fac
     );
   if (s.text.length > LONG)
     dis("know", "The description is long", `Beyond about ${LONG} letters, the menu may cut it.`, { sheet: "text" });
-  if (montres.length > 1) {
-    const p = montres.find((l) => l.first) || [...montres].sort((a, b) => b.holds - a.holds)[0];
-    dis(
-      "know",
-      "A test opens with one lord",
-      `${p.name || p.faction} is played. The other lords are kept here for the finished mod.`,
-    );
-  }
-  if (vraies.length)
-    dis(
-      "know",
-      "This land has no battlefields of its own",
-      "Battles are fought on ground borrowed from Immortal Empires.",
-    );
-  dis(
-    "know",
-    "The next test takes this sheet along",
-    "Its name, words, picture and victories go into the menu of the game. A map prepared earlier gets them when it is prepared again.",
-  );
   s.happens = H;
   s.ready = !H.some((h) => h.level === "stops");
   return s;

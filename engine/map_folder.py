@@ -15,6 +15,7 @@ snow_2px_per_hex.png           Terry's SnowMask: 255 is deep snow
 corruption_2px_per_hex.png     Terry's CorruptionMask, brightest where a corrupted land shows it first
 climate_per_hex.png            one number per hex, row 0 at the north, odd columns half a hex further north. Named in map.json
 losses_per_hex.png             the same for the attrition of the ground ; 0 is none
+shores_per_hex.png             where one lands: 1 a beach, 2 a cliff, on the hexes of land that touch the sea ; 0 is not decided
 battles/                       the three catchment pictures of the battle terrain: 2 points per hex and one row more, in the
                                colours of the game's own zones
 
@@ -22,7 +23,10 @@ painted.json                   what was laid by hand and that the pictures above
                                sheet of the campaign, the map of each siege. Only The Cartographer reads it, to open the map again
 
 In map.json, land_rules names those numbers and zones, says which town is besieged on which map, and which of the five was
-painted by hand. None of them was seen in the game yet.
+painted by hand. Seen in the game: losses, corruption, climates. Not yet: battlefields and sieges.
+
+In map.json, a town that is a harbour has a quay: three hexes of its outer ring in a row, the first two in the water, the last on
+the beach. A harbour on a river has river_port instead. A region of the sea says so, and has no town.
 
 In map.json, ship_bridges lists the bridges over rivers that ships sail: the water hexes of each one and the file its road takes,
 as [column, row from the north]. They belong in the Bridges layer of the campaign map, every water hex of the block and not only
@@ -51,6 +55,7 @@ TINT, SNOW, CORRUPTION = "color_overlay_8px_per_hex.png", "snow_2px_per_hex.png"
 CLIMATES, LOSSES = "climate_per_hex.png", "losses_per_hex.png"
 PAINTED = "painted.json"
 EXACT, LOWEST = "heights_exact.png", 2000  # steps : no ground of the window goes deeper
+SHORES = "shores_per_hex.png"  # on the hexes of the coast: 1 a beach, 2 a cliff
 TERRAIN, ROADS, LAYER = "terrain_4px_per_hex.png", "roads_2px_per_hex.png", "objects.layer"
 
 # first number of each family in Terry's blend ; read on maps of the game, one family at a time
@@ -102,6 +107,8 @@ def to_game(state, drawn):
         tree[1] *= ratio
     for place in state["towns"] + state["landmarks"] + state["armies"]:
         place["z"] *= ratio
+    for road in state.get("roads", []):
+        road["P"] = [[x, z * ratio, *rest] for x, z, *rest in road["P"]]
     for river in state["rivers"]:
         river["z"] = [z * ratio for z in river["z"]]
         for fall in river.get("chutes") or []:
@@ -127,11 +134,11 @@ def angles(m):
 
 
 def entity(number, model, matrix, place, mountain):
-    size = np.linalg.norm(matrix, axis=1)
+    size, yes = np.linalg.norm(matrix, axis=1), str(mountain).lower()  # a compiler that reads "True" takes it for a no
     turn = angles(matrix / size[:, None])
     three = lambda values: " ".join(f"{v:.5f}" for v in values)  # noqa: E731
     shown = " ".join(
-        f'{name}="{value}"'
+        f'{name}="{str(value).lower()}"'
         for name, value in {
             "visible_inside_snow_region": True,
             "visible_outside_snow_region": True,
@@ -146,9 +153,9 @@ def entity(number, model, matrix, place, mountain):
     return f"""\t\t<entity id="7c{number:014x}">
 \t\t\t<ECPropMesh/>
 \t\t\t<ECMesh model_path="{model}" opacity="1"/>
-\t\t\t<ECMeshRenderSettings receive_decals="True"/>
-\t\t\t<ECVisibilitySettingsCampaign visible_in_tactical_view="{mountain}" visible_in_tactical_view_only="False"/>
-\t\t\t<ECPropHeightPatch apply_height_patch="{mountain}" for_camera_height_map_only="false"/>
+\t\t\t<ECMeshRenderSettings receive_decals="true"/>
+\t\t\t<ECVisibilitySettingsCampaign visible_in_tactical_view="{yes}" visible_in_tactical_view_only="false"/>
+\t\t\t<ECPropHeightPatch apply_height_patch="{yes}" for_camera_height_map_only="false"/>
 \t\t\t<ECCampaignProperties {shown}/>
 \t\t\t<ECTransform position="{three(place)}" rotation="{three(turn)}" scale="{three(size)}" pivot="0 0 0"/>
 \t\t</entity>"""
@@ -159,9 +166,9 @@ def decal(number, model, matrix, place):
     size = np.linalg.norm(matrix, axis=1)
     turn = math.degrees(math.atan2(-matrix[0, 2], matrix[0, 0]))
     three = lambda values: " ".join(f"{v:.5f}" for v in values)  # noqa: E731
-    how = 'parallax_scale="0" tiling="0" normal_mode="DNM_BLEND" apply_to_terrain="True" apply_to_objects="False"'
+    how = 'parallax_scale="0" tiling="0" normal_mode="DNM_BLEND" apply_to_terrain="true" apply_to_objects="false"'
     shown = " ".join(
-        f'{name}="{value}"'
+        f'{name}="{str(value).lower()}"'
         for name, value in {
             "visible_inside_snow_region": True,
             "visible_outside_snow_region": True,
@@ -175,9 +182,9 @@ def decal(number, model, matrix, place):
     )
     spread = three((size[0], max(size[1], 1), size[2]))
     return f"""\t\t<entity id="7c{number:014x}">
-\t\t\t<ECDecal model_path="{model}" {how} render_above_snow="False"/>
-\t\t\t<ECVisibilitySettingsCampaign visible_in_tactical_view="False" visible_in_tactical_view_only="False"/>
-\t\t\t<ECPropHeightPatch apply_height_patch="False" for_camera_height_map_only="false"/>
+\t\t\t<ECDecal model_path="{model}" {how} render_above_snow="false"/>
+\t\t\t<ECVisibilitySettingsCampaign visible_in_tactical_view="false" visible_in_tactical_view_only="false"/>
+\t\t\t<ECPropHeightPatch apply_height_patch="false" for_camera_height_map_only="false"/>
 \t\t\t<ECCampaignProperties {shown}/>
 \t\t\t<ECTransform position="{three(place)}" rotation="{three((0, turn, 0))}" scale="{spread}" pivot="0 0 0"/>
 \t\t</entity>"""
@@ -219,7 +226,7 @@ def waterfall(number, fall):
         out.append(f"""\t\t<entity id="7c{number + len(out):014x}">
 \t\t\t<ECVisibilitySettingsCampaign visible_in_tactical_view="false" visible_in_tactical_view_only="false"/>
 \t\t\t<ECVFX vfx="{effect}" autoplay="true" scale="1" instance_name=""/>
-\t\t\t<ECCampaignProperties visible_in_shroud="False" visible_in_shroud_only="False" culture_mask=""/>
+\t\t\t<ECCampaignProperties visible_in_shroud="false" visible_in_shroud_only="false" culture_mask=""/>
 \t\t\t<ECTransform position="{x:.5f} {fall["y" if lip else "bas"]:.5f} {z:.5f}" rotation="0.00000 {math.degrees(turn):.5f} 0.00000" scale="{size} {size} {size}" pivot="0 0 0"/>
 \t\t</entity>""")
     return out
@@ -284,7 +291,9 @@ class MapFolder:
             exact = np.array(Image.open(path))
             if exact.shape == (self.rows * 4, self.columns * 4) and np.array_equal(roads_per_hex(exact), shown):
                 return (exact > 0).astype(np.uint8)
-        return (np.abs(self.picture(ROADS, self.columns * 4, self.rows * 4)[..., :3].astype(int) - ROAD).sum(-1) < 12).astype(np.uint8)
+        return (np.abs(self.picture(ROADS, self.columns * 4, self.rows * 4)[..., :3].astype(int) - ROAD).sum(-1) < 12).astype(
+            np.uint8
+        )
 
     def objects(self):
         """(model, matrix, place, mountain) for each object of the layer."""
@@ -294,7 +303,7 @@ class MapFolder:
             place, model = PLACE.search(found[0]), re.search(r'<EC(?:Mesh|Decal) model_path="([^"]+)"', found[0])
             if place and model and "/water_fall/" not in model[1]:  # waterfalls are in map.json, with their river
                 v = [float(q) for q in place.groups()]
-                mountain = 'apply_height_patch="True"' in found[0]
+                mountain = 'apply_height_patch="true"' in found[0].lower()
                 yield model[1], np.diag(v[6:9]) @ rotation(*v[3:6]), np.array(v[:3]), mountain
 
     def water(self):

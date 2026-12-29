@@ -30,5 +30,19 @@
       "Déplacer une île ou une vallée, avec tout ce qui est dessus",
       "Neige, climats, pertes, corruption et champs de bataille au pinceau"
     ]
+  },
+  "0.4.0": {
+    "en": [
+      "Play my map: one red button, from your map to the game",
+      "Make a mod: your own pack, with its name and its picture",
+      "A campaign sheet: the menu, the lords, the victories, your words",
+      "Seas, harbours, battlefields and sieges go with your land"
+    ],
+    "fr": [
+      "Jouer ma carte : un seul bouton rouge, de ta carte au jeu",
+      "Faire un mod : ton propre pack, avec son nom et son image",
+      "Une feuille de campagne : le menu, les seigneurs, les victoires, tes mots",
+      "Mers, ports, champs de bataille et sièges partent avec ta terre"
+    ]
   }
 }

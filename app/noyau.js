@@ -3613,6 +3613,13 @@ const GESTES = {
       }
       return;
     } // each by its own way, unlike a group
+    if (op.turns) {
+      op.targets.forEach((id, k) => {
+        const i = c.inst.get(id);
+        if (i && !i.fixe && !i.t?.lock) GESTES.move(c, { op: "move", target: id, turn: op.turns[k] });
+      });
+      return;
+    } // each by its own turn
     if (op.targets) return ensemble(c, op);
     const i = c.inst.get(op.target);
     if (!i || i.fixe) throw Error("Nothing to move under this name");
@@ -6863,47 +6870,43 @@ export function controles(c) {
       dit("rock_road", 2, x, z, "A rock lies across the road here: move it or take the road round it");
     }
   }
-  const M = [...c.inst.values()].filter((i) => i.s === "mont"),
-    lac = (i) => (Math.atan2(-i.M[2], i.M[0]) * 180) / Math.PI;
-  let rep = new Set();
-  const cap = new Map(),
-    capDe = (i) => (cap.has(i) ? lac(i) + cap.get(i) : lac(i)),
-    ecartCap = (p, q) => Math.abs(((((p - q) % 360) + 540) % 360) - 180),
-    tourne = (a) => {
-      if (!cap.has(a)) {
-        const V = M.filter((b) => b !== a && b.m === a.m && Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < 14);
-        let m = null;
-        for (let t = 40; t < 360; t += 20) {
-          const e = Math.min(...V.map((b) => ecartCap(lac(a) + t, capDe(b))));
-          if (!m || e > m.e + 1) m = { e, t };
-        }
-        cap.set(a, m.t);
+  // twin peaks : one warning a peak. Its turn keeps it clear of all its twins as they stand, and of those that the other warnings would turn, so that one repair never makes another
+  const M = [...c.inst.values()].filter((i) => i.s === "mont");
+  let rep = 0;
+  {
+    const lac = (i) => (Math.atan2(-i.M[2], i.M[0]) * 180) / Math.PI,
+      ecart = (p, q) => Math.abs(((((p - q) % 360) + 540) % 360) - 180),
+      prevu = new Map();
+    let dits = 0;
+    for (let i = 0; i < M.length; i++) {
+      const a = M[i],
+        V = M.filter((b) => b !== a && b.m === a.m && Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < 14);
+      if (V.some((b) => ecart(lac(a), lac(b)) < 25)) rep++;
+      if (dits > 39 || a.t?.lock || !V.some((b) => (!prevu.has(b) || b.t?.lock) && ecart(lac(a), lac(b)) < 25))
+        continue;
+      const la = V.map(lac),
+        eux = V.filter((b) => prevu.has(b)).map((b) => prevu.get(b));
+      let m = null;
+      for (let t = 40; t < 360; t += 10) {
+        const e = Math.min(...la.map((q) => ecart(lac(a) + t, q))),
+          f = Math.min(180, ...eux.map((q) => ecart(lac(a) + t, q))),
+          n = (e >= 25) * 1e4 + (f >= 25) * 1e3 + Math.min(e, f, 60);
+        if (!m || n > m.n + 0.001) m = { n, t, e };
       }
-      return { op: "move", follow: true, target: a.id, turn: cap.get(a), note: { title: "Turned a twin peak" } };
-    };
-  M.forEach((a, i) => {
-    for (let j = 0; j < i; j++) {
-      const b = M[j];
-      if (
-        a.m === b.m &&
-        Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < 14 &&
-        Math.abs(((((lac(a) - lac(b)) % 360) + 540) % 360) - 180) < 25
-      ) {
-        rep.add(a);
-        rep.add(b);
-        if (rep.size <= 8 && !a.t?.lock) {
-          dit(
-            "repeated",
-            1,
-            a.p[0],
-            a.p[2],
-            "Two identical peaks stand side by side: turn this one, or put another mountain in its place",
-          );
-          al.at(-1).fix = tourne(a);
-        }
+      dits++;
+      dit(
+        "repeated",
+        1,
+        a.p[0],
+        a.p[2],
+        "Two identical peaks stand side by side: turn this one, or put another mountain in its place",
+      );
+      if (m.e >= 25) {
+        prevu.set(a, lac(a) + m.t);
+        al.at(-1).fix = { op: "move", follow: true, target: a.id, turn: m.t, note: { title: "Turned a twin peak" } };
       }
     }
-  });
+  }
   for (let i = al.length; i--;)
     if (
       al[i].type === "unlinked" &&
@@ -7006,7 +7009,7 @@ export function controles(c) {
       towns: V.length,
       empty_percent: +((100 * vide) / (c.LX * c.LZ)).toFixed(1),
       mountains: M.length,
-      repeated_percent: +((100 * rep.size) / Math.max(M.length, 1)).toFixed(0),
+      repeated_percent: +((100 * rep) / Math.max(M.length, 1)).toFixed(0),
       trees: c.arb.filter((a) => !a.mort).length,
       rivers: c.eau.length,
     },

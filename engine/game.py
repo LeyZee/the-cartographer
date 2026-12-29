@@ -24,6 +24,15 @@ class Missing(Exception):
     """Something this step needs is not on this computer."""
 
 
+def js_table(file, name):
+    """One table of app/<file>, that the window reads too. Its keys may be bare, and a comma may end a list: that is how the published files are laid out."""
+    with open(os.path.join(os.path.dirname(HERE), "app", file), encoding="utf-8") as source:
+        text = source.read().split(f"const {name} = ", 1)[1].split("\n};", 1)[0] + "\n}"
+    said = r'"(?:\\.|[^"\\])*"'  # what stands between quotes is left alone
+    text = re.sub(said + r"|\b([A-Za-z_]\w*)(?=\s*:)", lambda m: f'"{m[1]}"' if m[1] else m[0], text)
+    return json.loads(re.sub(said + r"|,(?=\s*[}\]])", lambda m: "" if m[0] == "," else m[0], text))
+
+
 def settings():
     path = os.environ.get("CARTOGRAPHE_SETTINGS") or os.path.join(os.path.dirname(HERE), "settings.json")
     try:

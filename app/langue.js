@@ -59,18 +59,39 @@ export function traducteur(phrases, chiffres = null, propre = () => false) {
     if (/^[\d.,]+%?$/.test(s)) return nombre(s);
     const m = motif(s, (L) => !L.some((q) => /[.!?]\s| \u00b7 /.test(q)));
     if (m != null) return m; // a hole never swallows the end of a sentence, as long as there is another way
-    const compte = /^(\d[\d,]*) (.+)$/.exec(s);
+    const compte = /^(\d[\d,.]*) (.+)$/.exec(s);
     if (compte && exact.has(compte[2])) return nombre(compte[1]) + " " + exact.get(compte[2]); // "8 roads that lead nowhere"
     if (s.includes(" \u00b7 "))
       return s
         .split(" \u00b7 ")
         .map((q) => tr(q))
         .join(" \u00b7 ");
+    {
+      const d = /^(.+?) to (.+)$/.exec(s);
+      if (d && exact.has("to") && propre(d[1]) && propre(d[2])) return `${d[1]} ${exact.get("to")} ${d[2]}`;
+    } // from one town to another
+    if (s.includes(", ") && !/[.!?](\s|$)/.test(s)) {
+      const L = s.split(/(, | and )/),
+        sait = (q) =>
+          propre(q) ||
+          exact.has(q) ||
+          (/^\d[\d,]* (.+)$/.test(q) && exact.has(/^\d[\d,]* (.+)$/.exec(q)[1])) ||
+          motifs.some((m) => m.poids > 6 && m.re.test(q));
+      if (L.every((q, i) => i % 2 || sait(q)))
+        return L.map((q, i) =>
+          i % 2 ? (q === " and " ? (exact.get("and") ? ` ${exact.get("and")} ` : q) : q) : propre(q) ? q : tr(q, 1),
+        ).join("");
+    } // "3 objects, a road, 191 trees" : a list of things that are all known
     const p = s.match(PHRASE); // sentences set side by side
     if (p?.length > 1) {
       const t = p.map((q) => tr(q));
       if (t.some((q, i) => q !== p[i])) return t.join("");
     }
+    if (/[^.]\.$/.test(s)) {
+      const q = s.slice(0, -1),
+        t = tr(q, 1);
+      if (t !== q) return t + ".";
+    } // the same words, closed by a full stop
     const large = motif(s, () => 1);
     if (large != null) return large;
     if (!dedans && /[A-Za-z]{2}/.test(s)) manque.add(s);
@@ -128,7 +149,9 @@ function attributs(e) {
 }
 function parcourt(r) {
   if (r.nodeType === 3) return interdit(r) ? 0 : texte(r);
-  if (r.nodeType !== 1 || interdit(r)) return;
+  if (r.nodeType !== 1) return;
+  if (r.tagName === "TEXTAREA" && !interdit(r.parentElement || r)) return attributs(r);
+  /* what is written in it is the author's, its example is ours */ if (interdit(r)) return;
   attributs(r);
   if (r.tagName === "OPTION" && !r.hasAttribute("value")) r.setAttribute("value", r.textContent); // the choice keeps its name in the code
   for (const n of [...r.childNodes]) parcourt(n);

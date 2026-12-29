@@ -29,7 +29,7 @@ const op = (o) =>
     body: JSON.stringify({ op: o, by: "AI" }),
   }).then((r) => r.json());
 // what sticks out of the sheet, or is written over something else
-const MESURE = `(()=>{const b=document.querySelector("#boite"),r=b.getBoundingClientRect(),B=[];for(const e of b.querySelectorAll("h2,h3,input,textarea,button,.but,.jeu")){const q=e.getBoundingClientRect();if(q.width&&(q.right>r.right+1||q.left<r.left-1))B.push(e.className||e.textContent.slice(0,30)||e.tagName)}for(const q of [".gauche",".droite"]){const e=b.querySelector(q);if(e.scrollWidth>e.clientWidth+1)B.push(q+" too wide")}const f=b.querySelector(".barre").getBoundingClientRect();if(f.bottom>r.bottom+1)B.push("footer cut");return B})()`;
+const MESURE = `(()=>{const b=document.querySelector("#boite"),r=b.getBoundingClientRect(),B=[];for(const e of b.querySelectorAll("h2,h3,input,textarea,button,.but,.jeu")){const q=e.getBoundingClientRect();if(q.width&&(q.right>r.right+1||q.left<r.left-1))B.push(e.className||e.textContent.slice(0,30)||e.tagName)}for(const q of [".tableau",".cote",".moments"]){const e=b.querySelector(q);if(e.scrollWidth>e.clientWidth+1)B.push(q+" too wide")}const f=b.querySelector(".barre").getBoundingClientRect();if(f.bottom>r.bottom+1)B.push("footer cut");return B})()`;
 try {
   await debout(U);
   await fetch(`${U}/api/carte/example/etat`);
@@ -65,24 +65,69 @@ try {
     );
     await attend(900);
   };
+  const moment = (k) => au(q(`.moments button:nth-child(${k})`));
   await entre();
   ok(
     "it opens from the File menu, already filled",
-    (await ev(`${q("input[type=text]")}.value`)) === "Example" && / a land/.test(await ev(`${q("textarea")}.value`)),
+    (await ev(`${q(".j-menu input")}.value`)) === "Example" &&
+      / a land/.test(await ev(`${q(".j-menu textarea")}.value`)),
   );
   ok("nothing sticks out at 1720", !(await ev(MESURE)).length, await ev(MESURE));
-  for (let i = 0; i < 40 && !(await ev(`!!${q(".nous div")}.style.backgroundImage`)); i++) await attend(100);
-  ok("the picture comes from the map", await ev(`!!${q(".nous div")}.style.backgroundImage`));
+  for (let i = 0; i < 40 && !(await ev(`!!${q(".vignette")}.style.backgroundImage`)); i++) await attend(100);
+  ok("the picture comes from the map", await ev(`!!${q(".vignette")}.style.backgroundImage`));
   if (IM) await photo(join(IM, "sheet-1720.png"));
-  await au(q("input[type=text]"));
+  await au(q(".j-menu input"));
   await ecris("The Vale");
-  ok("the menu follows each letter", (await ev(`${q(".nous b")}.textContent`)) === "The Vale");
   await touche("Enter", "Enter");
   await attend(400);
-  ok("the name is kept with the map", (await etat()).campaign.name === "The Vale");
-  ok("it can follow the map again", await ev(`!!${q(".lien")}`));
+  ok("one writes on the picture, and the name is kept with the map", (await etat()).campaign.name === "The Vale");
+  ok("it can follow the map again", await ev(`!${q(".retourA")}.hidden`));
+  await au(q(".retourA"));
+  await attend(400);
+  ok("and does", !(await etat()).campaign?.name && (await ev(`${q(".j-menu input")}.value`)) === "Example");
+  await op({ op: "campaign", text: "Written by another hand." });
+  await attend(500);
+  ok("what an AI writes shows at once", (await ev(`${q(".j-menu textarea")}.value`)) === "Written by another hand.");
+  await au(q(".j-menu textarea"));
+  await ecris("Mine");
+  await op({ op: "campaign", name: "By the AI" });
+  await attend(500);
+  ok(
+    "but never under the hands of who is writing",
+    (await ev(`${q(".j-menu textarea")}.value`)) === "Mine" &&
+      (await ev(`${q(".j-menu input")}.value`)) === "By the AI",
+  );
+  for (const [k, c] of [
+    [2, "lord"],
+    [3, "tale"],
+    [4, "letter"],
+    [5, "win"],
+  ]) {
+    await moment(k);
+    ok(`the moment ${c}`, await ev(`!!${q(".j-" + c)}`));
+    const m = await ev(MESURE);
+    ok(`nothing sticks out there`, !m.length, m);
+    if (IM) await photo(join(IM, `sheet-${c}.png`));
+  }
+  await moment(4);
+  await au(q(".j-letter .titre"));
+  await ecris("The snow is melting");
+  await touche("Enter", "Enter");
+  await attend(400);
+  ok("the first message is kept", (await etat()).campaign.hello?.title === "The snow is melting");
+  await moment(5);
+  await ev(
+    `(r=>{r.value=1;r.dispatchEvent(new Event("input"));r.dispatchEvent(new Event("change"))})(${q(".j-win input")})`,
+  );
+  await attend(400);
+  ok("a goal is set with a slider", (await etat()).campaign.short === 1, (await etat()).campaign);
   if (jouable.length) {
+    await moment(2);
     const n = await ev(`document.querySelectorAll("#boite .lord input:checked").length`);
+    await au(q(".recit textarea"));
+    await ecris("The last knight.");
+    await au(q(".durete .hard"));
+    ok("a lord has a page", Object.values((await etat()).campaign.pages || {})[0]?.level === "hard");
     await au(q(".lord input:checked"));
     await attend(300);
     ok(
@@ -91,23 +136,17 @@ try {
         (await ev(`document.querySelectorAll("#boite .lord input:checked").length`)) === n - 1,
     );
   }
-  await op({ op: "campaign", text: "Written by another hand." });
-  await attend(500);
-  ok("what an AI writes shows at once", (await ev(`${q("textarea")}.value`)) === "Written by another hand.");
-  for (const [k, t] of [
-    [2, "lord"],
-    [3, "map"],
-  ]) {
-    await au(q(`.onglet button:nth-child(${k})`));
-    ok(`the ${t} page`, await ev(`!!${q(".jeu." + t)}`));
-    if (IM) await photo(join(IM, `sheet-${t}.png`));
-  }
+  await moment(1);
   await au(q(".vues button:nth-child(2)"));
-  await attend(2500);
+  for (let i = 0; i < 60 && !(await etat()).campaign.picture; i++) await attend(250);
   ok("the view on screen becomes the picture", /^[a-f0-9]{16}\.jpg$/.test((await etat()).campaign.picture || ""));
-  await au(q(".onglet button:nth-child(1)"));
-  await attend(500);
+  await au(q(".avis2 summary"));
+  ok(
+    "what is good to know unfolds over the picture",
+    await ev(`${q(".avis2 details")}.open&&${q(".avis2 li")}.getBoundingClientRect().height>0`),
+  );
   if (IM) await photo(join(IM, "sheet-view.png"));
+  await au(q(".avis2 summary"));
   for (const [w, h] of [
     [1280, 720],
     [1024, 640],

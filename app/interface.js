@@ -5,7 +5,9 @@ import { presage, raconteEau } from "./adapte.js";
 import { copies, lienDe } from "./jumeaux.js";
 import { ouverture } from "./ouverture.js";
 import { campaignSheet as feuilleDeCampagne } from "./campagne-vue.js";
-import { paysage } from "./campagne.js";
+import { campagne, paysage } from "./campagne.js";
+import { needs, playPage } from "./play-view.js";
+import { frise, galerie, touches as clavierVu } from "./pages-vue.js";
 import { accroches, raccorde } from "./attaches.js";
 import { faitMur, rempart, tourDe } from "./rempart.js";
 import { accroche } from "./accroche.js";
@@ -985,9 +987,14 @@ const tuile = (d, a = {}) =>
 const parmi = (g, e) => g.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === e));
 
 let echange = null; // the objects that wait for another in their place
+/** true while the next click takes an object of the map in hand. Another tool lets it go : left on, every click would go on looking for an object */
+let pipette = false,
+  tamponne = null;
 function choisitOutil(o) {
   if (geste) return;
   echange = null;
+  tamponne = null;
+  if (pipette && o.id !== "place") pipe(false);
   if (o !== outil) {
     if (o.id !== "look") tait();
     if (compare && !["look", "mesure", "light"].includes(o.id)) comparer(false);
@@ -3565,8 +3572,7 @@ const rivages = (li) => {
   }
 };
 /** linked copies (jumeaux.js) : one piece alone after a double click, one more copy at each click, the next copy of the set */
-let tamponne = null,
-  clicT = 0,
+let clicT = 0,
   clicId = null;
 const deuxFois = (id) => {
   const n = performance.now(),
@@ -4097,7 +4103,6 @@ const dessine = (m, im) => {
   };
   dessineT ||= setTimeout(suit, 12);
 };
-let pipette = false;
 const pipe = (v) => {
   if (v && outil.id !== "place") choisitOutil(OUTILS.find((o) => o.id === "place"));
   pipette = v;
@@ -5443,9 +5448,17 @@ const REPARE = {
   peak_road: ["Make this mountain just small enough to leave the road alone", "The mountain leaves the road alone now"],
   river_end: ["Lead it to the nearest water or to the edge, without climbing", "The river has its mouth now"],
   off_edge: ["Bring it back inside the map", "Every mountain stands on the map now"],
-  repeated: ["Turn one of the two peaks", "The two peaks no longer look alike"],
+  repeated: ["Turn this peak, away from its twins", "They no longer look alike"],
   autre: ["Mend it", "Mended"],
 };
+/** a repair, then the list again at once. Until it is back its buttons sleep : pressed twice, the same one would work twice on a border already soft */
+let enTravaux = false;
+function repare(f) {
+  f();
+  enTravaux = true;
+  page();
+  verifie(60);
+}
 function lignesA(W) {
   const L = [];
   W.forEach((a, i) => {
@@ -5469,7 +5482,7 @@ function lignesA(W) {
               mot("Fix it", (REPARE[a.type] || REPARE.autre)[0] + ", in one gesture you can take back", async () => {
                 if (a.fix.op === "swap" && !(await amene(a.fix.model, ""))) return;
                 essaie(() => {
-                  T.fait(structuredClone(a.fix));
+                  repare(() => T.fait(structuredClone(a.fix)));
                   vole(a.x, a.z, 26);
                   dit((REPARE[a.type] || REPARE.autre)[1] + ". Ctrl+Z takes it back");
                 });
@@ -5481,6 +5494,15 @@ function lignesA(W) {
   // the repairs of a pile become one gesture when they only differ by where they touch
   const joueT = (o) => T.fait(o),
     ensemble = (l) => {
+      const t = l.map((q) => q[0].fix).filter((q) => q?.op === "move" && q.target && q.turn);
+      if (t.length > 1)
+        return {
+          op: "move",
+          follow: true,
+          targets: t.map((q) => q.target),
+          turns: t.map((q) => q.turn),
+          note: { title: "Turned the twin peaks" },
+        };
       const f = l.map((q) => q[0].fix).filter((q) => q?.exact && q.points),
         s = new Set(f.map(({ points, ...q }) => JSON.stringify(q)));
       return f.length > 1 && s.size === 1 ? { ...structuredClone(f[0]), points: f.flatMap((q) => q.points) } : null;
@@ -5530,7 +5552,7 @@ function lignesA(W) {
                   R[0] + ", everywhere, in one gesture you can take back",
                   () =>
                     essaie(() => {
-                      joueT(tout);
+                      repare(() => joueT(tout));
                       dit(`${R[1]}. Ctrl+Z takes it back`);
                     }),
                 ),
@@ -5765,6 +5787,11 @@ function page() {
         ),
       ),
     );
+  if (enTravaux && onglet === "alertes")
+    for (const q of P.querySelectorAll(".choix button")) {
+      q.disabled = true;
+      if (q.closest(".tout")) q.textContent = "Fixing\u2026";
+    }
   P.scrollTop = y;
 }
 function montreRoute(r) {
@@ -5787,6 +5814,10 @@ function verifie(d = 700) {
       r = await fetch(`/api/carte/${nom}/controles`)
         .then((r) => r.json())
         .catch(() => null);
+    if (n === verN && enTravaux) {
+      enTravaux = false;
+      if (!r?.warnings) page();
+    }
     if (r?.warnings && n === verN) {
       alertes = r;
       onglets();
@@ -6066,10 +6097,30 @@ function laFeuille() {
       }
     },
   });
-  ouvreBoite(false, ...f.corps, barre(html("p", { class: "mot" }, "Saved with the map.")));
-  boite.className = "feuilleC";
+  ouvreBoite(
+    false,
+    ...f.corps,
+    barre(
+      html("p", { class: "mot" }, "Saved with the map."),
+      html(
+        "button",
+        {
+          class: "fin",
+          disabled: !T.jeu,
+          title: T.jeu ? null : PASJEU,
+          onclick: () => {
+            venuDe = laFeuille;
+            essaiJeu();
+          },
+        },
+        sceau("valide"),
+        html("span", {}, "Play my map"),
+      ),
+    ),
+  );
+  boite.className = "feuilleC campagneC";
   campagneVue = f;
-  boite.querySelector("input").blur();
+  boite.querySelector("input")?.blur();
 }
 /** the languages of the window, and the flag of the one in use */
 const languesM = () =>
@@ -7299,6 +7350,7 @@ const CALQUES = [
   ici = () => K().passe.findLast((r) => r.op.by === "you");
 // a line of a menu : [name, key, what it does, { on : ticked or not, off : why it cannot be used, reste : the menu stays open }], null draws a rule, a lone text is a heading
 const calquesM = () => CALQUES.map(([k, n, t]) => [n, t, () => bascule(k), { on: calque[k], reste: 1 }]);
+const PASJEU = "This map does not go to the game from here.";
 /** the map as files, with the folder where they are */
 let exporteEnCours = false;
 async function exporteCarte() {
@@ -7316,7 +7368,7 @@ async function exporteCarte() {
       html(
         "p",
         { class: "etroit" },
-        "Nothing was written into the game: the last steps to it are not in this version yet.",
+        "Nothing was written into the game. To walk on this land, press Play my map: it does the rest.",
       ),
       barre(),
     );
@@ -7330,6 +7382,240 @@ async function exporteCarte() {
   } finally {
     exporteEnCours = false;
   }
+}
+/** the last trip, step by step, for whoever wants to know : how long each took, and what was said on the way */
+function rapportJeu(e) {
+  const L = e.report || [],
+    t = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
+  ouvreBoite(
+    false,
+    html("h2", {}, "The last trip, step by step"),
+    L.length
+      ? html(
+          "ol",
+          { class: "rapport" },
+          ...L.map((s) =>
+            html(
+              "li",
+              { class: s.ok ? "fini" : s.ok === false ? "mal" : "court" },
+              html("b", {}, s.step),
+              html("em", {}, s.ok == null ? "\u2026" : t(s.seconds || 0)),
+              ...(s.notes || []).map((n) => html("p", {}, n)),
+            ),
+          ),
+        )
+      : html("p", {}, "No trip yet: press Play my map first."),
+    e.wrong ? html("p", { class: "non" }, e.wrong) : null,
+    barre(html("button", { class: "fin", onclick: essaiJeu }, sceau("annule"), html("span", {}, "Back to the page"))),
+  );
+  boite.className = "pageJeu rapportJeu";
+}
+/** the way to the Steam Workshop. The launcher of the game does it, with the account of the person : nothing goes out from here */
+function partageMod(e) {
+  const pas = (t, d) => html("li", {}, html("b", {}, t), html("p", {}, d));
+  ouvreBoite(
+    false,
+    html("h2", {}, "Give your map to everyone"),
+    html(
+      "p",
+      {},
+      "The game's own launcher sends mods to the Steam Workshop, under your name. Your picture and your pack are already where it looks.",
+    ),
+    html(
+      "ol",
+      { class: "rapport conseils" },
+      pas("Play it once more", "From the menu, with another lord. What you check now, nobody will have to tell you."),
+      pas("Open the launcher, then Mod Manager", "Your map is in the list, with its picture."),
+      pas("Press the arrow beside your map", "The launcher calls it Upload. Choose the tag Campaign."),
+      pas(
+        "Write its page on Steam",
+        "The page is hidden at first. Say what your map is, who it is for, and what is not finished. Then make it public, when you are ready.",
+      ),
+    ),
+    html(
+      "p",
+      { class: "calme" },
+      "Changed your map later? Make your mod again, then press the same arrow: the page stays, and players get the new version.",
+    ),
+    barre(
+      html("button", { class: "fin", onclick: essaiJeu }, sceau("annule"), html("span", {}, "Back to the page")),
+      html(
+        "button",
+        {
+          class: "fin",
+          onclick: () => {
+            const a = html("a", { href: "steam://run/1142710" });
+            document.body.append(a);
+            a.click();
+            a.remove();
+          },
+        },
+        sceau("valide"),
+        html("span", {}, "Open the launcher"),
+      ),
+    ),
+  );
+  boite.className = "pageJeu rapportJeu";
+}
+let essaiN = 0;
+async function essaiJeu() {
+  chargeFactions();
+  const n = ++essaiN,
+    e = await fetch(`/api/carte/${nom}/play`)
+      .then((r) => r.json())
+      .catch(() => null);
+  if (!e || e.error) return dit(e?.error || "The map table does not answer", true);
+  const image = await petiteCarte();
+  if (n !== essaiN) return;
+  const F = faitsDeCarte(),
+    s = campagne(F),
+    T_ = F.regions.filter((r) => !r.sea && !r.void),
+    teinte = (k) => {
+      const c = F.factions.find((f) => f.key === k)?.colour;
+      return c && "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+    },
+    dela = s.happens.filter((h) => h.level === "stops"),
+    rate = (x) => dit(x.message, true),
+    moi = (q) =>
+      poste(nom, "play", q)
+        .then(() => essaiJeu())
+        .catch(rate),
+    part = (go) =>
+      poste(nom, "play", { go })
+        .then(() => essaiJeu())
+        .catch(rate),
+    chez = (u) => {
+      const a = html("a", { href: u, target: "_blank", rel: "noreferrer" });
+      document.body.append(a);
+      a.click();
+      a.remove();
+    };
+  const L = s.lords.filter((l) => l.shown),
+    lui = L.find((l) => l.key === e.lord) || L.find((l) => l.first) || [...L].sort((a, b) => b.holds - a.holds)[0],
+    run =
+      e.run ||
+      (e.kept
+        ? {
+            stopped: {
+              what: "Your game still holds this map",
+              then: "The last trip was cut short. Press the button, and your game is put back as it was.",
+              show: "Put my game back",
+              act: "back",
+            },
+            steps: { start: { ok: false } },
+          }
+        : dela.length
+          ? {
+              stopped: { what: dela[0].what, then: dela[0].then, show: "Show me where", fix: dela[0].fix },
+              steps: { read: { ok: false } },
+            }
+          : null);
+  const va = {
+    play: () => part("play"),
+    again: () => part("again"),
+    mod: () => part("mod"),
+    stop: () =>
+      poste(nom, "play", { stop: true })
+        .then(() => dit("It stops as soon as it safely can", false, 5000))
+        .catch(rate),
+    look: essaiJeu,
+    "caime-at": (v) => moi({ caime: v }),
+    report: () => rapportJeu(e),
+    sheet: () => {
+      venuDe = essaiJeu;
+      laFeuille();
+    },
+    lord: (k) => moi({ set: { lord: k } }),
+    helpers: () => moi({ helpers: true }),
+    extras: () =>
+      poste(nom, "play", { extras: true })
+        .then((r) => dit("Put your files in this folder: " + r.folder, false, 9000))
+        .catch(rate),
+    caime: () => chez("https://github.com/TW-Campaign-Map-Modding-Team/campaignmaptoolkit/releases/latest"),
+    "steam:game": () => chez(e.needs.game.state === "missing" ? "steam://store/1142710" : "steam://nav/downloads"),
+    "steam:kit": () => chez(e.needs.kit.state === "missing" ? "steam://install/1880380" : "steam://nav/downloads"),
+    folder: () =>
+      poste(nom, "play", { folder: true })
+        .then((r) => dit("Your pack is in this folder: " + r.folder, false, 9000))
+        .catch(rate),
+    remove: () =>
+      poste(nom, "play", { out: true })
+        .then(() => essaiJeu())
+        .catch(rate),
+    launcher: () => chez("steam://run/1142710"),
+    share: () => partageMod(e),
+    prepare: () => {
+      const q = needs(e.needs).find((q) => q.faire && q.k !== "memory");
+      q && va[q.faire]();
+    },
+    show: () => {
+      const q = run.stopped,
+        f = q.fix || {};
+      if (q.act === "back") return part("back");
+      boite.close();
+      if (q.at) return vole((q.at[0] + 0.5) * K().UX, (K().H - q.at[1] - 0.5) * K().UZ, 40);
+      if (f.place) {
+        const v = K().villes.find((v) => (v.en || v.nom) === f.place);
+        return v && vole(v.x, v.z, 40);
+      }
+      if (f.tool) return choisitOutil(OUTILS.find((o) => o.id === f.tool));
+      if (f.sheet) return va.sheet();
+      onglet = "alertes";
+      onglets();
+      page();
+    },
+  };
+  for (const [k, q] of [
+    ["mod-name", "name"],
+    ["mod-author", "author"],
+    ["mod-file", "file"],
+    ["until", "until"],
+    ["keep", "keep"],
+    ["prefix", "prefix"],
+  ])
+    va[k] = (v) => moi({ set: { [q]: v } });
+  const corps = [
+    html("h2", {}, "Play my map"),
+    ...playPage(
+      {
+        card: {
+          picture: image,
+          title: s.name,
+          facts: [
+            `${b.sc.hex[0]} \u00d7 ${b.sc.hex[1]} hexes`,
+            F.towns.length === 1 ? "1 town" : F.towns.length + " towns",
+            T_.length === 1 ? "1 region" : T_.length + " regions",
+          ].join(" \u00b7 "),
+          lords: L.map((l) => ({
+            key: l.key,
+            name: l.name,
+            faction: l.faction,
+            home: l.home,
+            flag: l.home && drapeauDe(K().regions.find((r) => r.name === l.home)),
+            colour: teinte(l.key),
+            on: l === lui,
+          })),
+          asleep: !L.length && s.lords.length > 0,
+        },
+        ...e,
+        run,
+      },
+      (q, v) => (va[q] ? va[q](v) : dit("Not ready yet", true)),
+    ),
+    html("button", { class: "ferme", "aria-label": "Close", onclick: () => boite.close() }, sceau("menace", "rouge")),
+  ];
+  if (boite.open && boite.classList.contains("pagePlay")) boite.replaceChildren(...corps);
+  else ouvreBoite(false, ...corps);
+  boite.className = "pageJeu pagePlay";
+}
+let petiteFaite = 0; /** the land as it is now, small : taken again when something was drawn */
+async function petiteCarte() {
+  const q = K().passe.length + 1;
+  if (petiteFaite !== q) {
+    petiteFaite = q;
+    await Promise.race([imageDeCarte(), new Promise((f) => setTimeout(f, 2500))]);
+  }
+  return `/cartes/${nom}/images/card.jpg?${q}`;
 }
 const MENUS = {
   File: () => [
@@ -7347,6 +7633,7 @@ const MENUS = {
     null,
     ["Campaign sheet\u2026", null, laFeuille],
     ["Minimap\u2026", null, laMinimap],
+    ["Play my map\u2026", null, essaiJeu],
     ["Export\u2026", null, exporteCarte],
   ],
   Edit: () => {
@@ -7531,11 +7818,16 @@ $("#actions").append(
   explique(
     html(
       "button",
-      { class: "maitre", "aria-label": "Export", onclick: exporteCarte },
-      trait("sortir"),
-      html("span", {}, "Export"),
+      {
+        class: "maitre",
+        "aria-label": "Play my map",
+        onclick: () => (T.jeu ? essaiJeu() : dit(PASJEU, false, 7000)),
+        ...(T.jeu ? {} : { "aria-disabled": "true" }),
+      },
+      trait("joue"),
+      html("span", {}, "Play my map"),
     ),
-    { n: "Export", a: "Writes this map as files, for Terry and for your own scripts.", cote: "bas" },
+    { n: "Play my map", a: T.jeu ? "From this drawing to your first turn in the game." : PASJEU, cote: "bas" },
   ),
 );
 const FAMILLES = {
@@ -7645,7 +7937,7 @@ const boite = $("#boite"),
   ouvreBoite = (large, ...f) => {
     campagneVue = null;
     boite.className = large ? "large" : "";
-    boite.replaceChildren(...f);
+    boite.replaceChildren(...f.filter((q) => q != null && q !== false));
     if (!boite.open) boite.showModal();
   },
   barre = (...x) =>
@@ -7727,28 +8019,7 @@ async function retours() {
     false,
     html("h2", {}, "Return points"),
     html("p", {}, "The map as it was. Going back keeps what you have now as a point of its own."),
-    e.points.length
-      ? html(
-          "div",
-          { class: "liste" },
-          ...e.points.map((p) =>
-            html(
-              "button",
-              { class: "ligne", onclick: attends(() => revient(p)) },
-              html(
-                "span",
-                {},
-                quand(p.at),
-                html(
-                  "small",
-                  {},
-                  `${p.gestures.toLocaleString("en-US")} ${p.gestures === 1 ? "gesture" : "gestures"}${p.kept ? ", before going back" : ""}`,
-                ),
-              ),
-            ),
-          ),
-        )
-      : html("p", { class: "etroit" }, "None yet. One is kept by itself while you draw."),
+    frise(e, `/cartes/${nom}/images/card.jpg?${K().passe.length}`, (p) => attends(() => revient(p))()),
     ...(e.folder
       ? [
           html(
@@ -7763,6 +8034,7 @@ async function retours() {
     mot,
     barre(),
   );
+  boite.className = "pagePoints";
 }
 async function chezSoi() {
   if (T.attente.length) return dit("One moment: the last gesture is being saved");
@@ -7826,50 +8098,96 @@ async function rendu() {
   }
 }
 function aide() {
-  const L = [
-    ["Travel", `Drag, ${["W", "A", "S", "D"].map(lettre).join("")} or arrows`],
-    ["Turn and tilt", `Right-drag, ${lettre("Q")} and ${lettre("E")}`],
-    ["Move closer", "Wheel"],
-    ["Travel with any tool", "Space or middle-drag"],
-    ["Tools", "1 to ="],
-    ["Brush size", `Shift + wheel, or ${clef("BracketLeft", "[")} and ${clef("BracketRight", "]")}`],
-    ["Brush strength", "Ctrl + wheel"],
-    ["Turn what you place", "R, or Shift + wheel"],
-    ["The opposite gesture", "Shift while painting"],
-    ["Finish a line", "Double-click or Enter"],
-    ["Take back a point; go back to where you were", "Backspace"],
-    ["Take the object under the pointer", "O"],
-    ["Select several objects", "Shift + click"],
-    ["Copy, hold together", "Ctrl+D, Ctrl+G"],
-    ["Undo, redo", "Ctrl+Z, Ctrl+Y"],
-    ["Delete what is selected", "Del"],
-    ["Open a map", "Ctrl+O"],
-    ["This page", "H"],
-    ["Save a picture", "P"],
-    ["Compare", "C"],
-    ["Parchment map", "M"],
-    ["Names", "N"],
-    ["Lords and armies", "Y"],
-    ["Where armies can go", "J"],
-    ["Contours", "K"],
-    ["Trees", "L"],
-    ["Light of the game, or neutral", "I"],
-    ["Full view", "F"],
-    ["Leave, cancel", "Esc"],
-  ];
+  const a = lettre,
+    K = [
+      [
+        "Move around",
+        "mouse",
+        [
+          [
+            "Travel",
+            ["~Drag", a("W") + a("A") + a("S") + a("D")],
+            ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"],
+          ],
+          ["Turn and tilt", ["~Right-drag", a("Q"), a("E")], ["KeyQ", "KeyE"]],
+          ["Move closer", ["~Wheel"]],
+          ["Travel with any tool", ["Space", "~drag"], ["Space"]],
+          ["Back to where you were", ["Backspace"], ["Backspace"]],
+          ["Parchment map", ["M"], ["KeyM"]],
+          ["Full view", ["F"], ["KeyF"]],
+        ],
+      ],
+      [
+        "Draw",
+        "terry",
+        [
+          [
+            "Tools",
+            ["1", "\u2026", "="],
+            [
+              "Digit1",
+              "Digit2",
+              "Digit3",
+              "Digit4",
+              "Digit5",
+              "Digit6",
+              "Digit7",
+              "Digit8",
+              "Digit9",
+              "Digit0",
+              "Minus",
+              "Equal",
+            ],
+          ],
+          [
+            "Brush size",
+            ["Shift", "~wheel", clef("BracketLeft", "["), clef("BracketRight", "]")],
+            ["BracketLeft", "BracketRight"],
+          ],
+          ["Brush strength", ["Ctrl", "~wheel"]],
+          ["The opposite gesture", ["Shift", "~while painting"], ["ShiftLeft", "ShiftRight"]],
+          ["Finish a line", ["~Double-click", "Enter"], ["Enter"]],
+          ["Take back a point", ["Backspace"], ["Backspace"]],
+          ["Turn what you place", ["R"], ["KeyR"]],
+          ["Take the object under the pointer", ["O"], ["KeyO"]],
+        ],
+      ],
+      [
+        "See",
+        "oeil",
+        [
+          ["Names", ["N"], ["KeyN"]],
+          ["Trees", ["L"], ["KeyL"]],
+          ["Lords and armies", ["Y"], ["KeyY"]],
+          ["Where armies can go", ["J"], ["KeyJ"]],
+          ["Contours", ["K"], ["KeyK"]],
+          ["Light of the game, or neutral", ["I"], ["KeyI"]],
+          ["Before and now", ["C"], ["KeyC"]],
+        ],
+      ],
+      [
+        "Keep and undo",
+        "sablier",
+        [
+          ["Undo", ["Ctrl", "Z"], ["KeyZ"]],
+          ["Redo", ["Ctrl", "Y"]],
+          ["Select several objects", ["Shift", "~click"]],
+          ["Copy", ["Ctrl", "D"]],
+          ["Hold together", ["Ctrl", "G"], ["KeyG"]],
+          ["Delete what is selected", ["Del"], ["Delete"]],
+          ["Open a map", ["Ctrl", "O"]],
+          ["Save a picture", ["P"], ["KeyP"]],
+          ["This page", ["H"], ["KeyH"]],
+          ["Leave, cancel", ["Esc"], ["Escape"]],
+        ],
+      ],
+    ];
+  const page_ = clavierVu(K);
   ouvreBoite(
     false,
     html("h2", {}, "Keys and gestures"),
-    html(
-      "p",
-      {},
-      "Everything is saved as you go, and every gesture can be undone. The AI works on this same map: its gestures bear a blue seal, yours a red one.",
-    ),
-    html(
-      "div",
-      { class: "deux" },
-      L.map(([a, k]) => html("p", {}, a, html("kbd", {}, k))),
-    ),
+    html("p", {}, "Press a key, and see what it does. Everything is saved as you go, and every gesture can be undone."),
+    page_,
     html(
       "label",
       { class: "coche" },
@@ -7896,6 +8214,8 @@ function aide() {
       ),
     ),
   );
+  boite.className = "pageTouches";
+  page_.focus();
 }
 $("#titre").onclick = cartes;
 async function cartes() {
@@ -7911,41 +8231,18 @@ async function cartes() {
   ouvreBoite(
     false,
     html("h2", {}, "Your maps"),
-    ...l.map((m) =>
-      html(
-        "div",
-        { class: "ligne", onclick: () => va(m.name) },
-        html("img", { src: ecu(m.name) || "logo/cartographer-32.svg", alt: "", style: "height:30px" }),
-        html(
-          "span",
-          {},
-          html("bdi", { "data-as-typed": "" }, m.title || Nom(m.name)),
-          html("small", {}, `${m.hexes.join(" \u00d7 ")} hexes, ${m.towns.length} towns, ${m.gestures} gestures`),
-        ),
-        m.name === nom ? "Open" : "",
-      ),
-    ),
+    galerie(l, nom, { va, nouvelle: depuis(cartes, nouvelle), projet: depuis(cartes, projet) }),
     barre(
-      html(
-        "button",
-        { class: "fin", onclick: depuis(cartes, nouvelle) },
-        sceau("carte"),
-        html("span", {}, "New map\u2026"),
-      ),
       html(
         "button",
         { class: "fin", onclick: depuis(cartes, pesee) },
         sceau("carte", "miel"),
         html("span", {}, "Size of this map"),
       ),
-      html(
-        "button",
-        { class: "fin", onclick: depuis(cartes, projet) },
-        sceau("valide", "miel"),
-        html("span", {}, "Open a project\u2026"),
-      ),
     ),
   );
+  boite.className = "pageCartes";
+  boite.querySelector(".carton.la")?.focus({ preventScroll: true });
 }
 
 // ================================================================ what the server tells us
@@ -7965,6 +8262,9 @@ T.quand = {
       false,
       6000,
     ),
+  essai: () => {
+    if (boite.open && boite.classList.contains("pagePlay")) essaiJeu();
+  },
   regle: () => {
     onglets();
     if (onglet !== "marches") page();

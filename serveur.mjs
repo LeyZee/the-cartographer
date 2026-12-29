@@ -9,6 +9,8 @@ import { extname, join, normalize, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash, randomBytes } from "node:crypto";
 import { ICI, PREMIERE, charge, dessine, dessusMonts } from "./charger.mjs";
+import { pathToFileURL } from "node:url";
+import { voyages } from "./voyage.mjs";
 import { zones } from "./zones.mjs";
 import { departs, phrase, touchees } from "./app/zones.js";
 import {
@@ -21,6 +23,8 @@ import {
   jeuDuKit,
   machine,
   choisitJeu,
+  caimeDit,
+  retientCaime,
 } from "./reglages.mjs";
 import { balaie, fermeProfil } from "./fermer.mjs";
 import {
@@ -1008,6 +1012,37 @@ const sansPython = (quoi, s) => {
 };
 const TOUT = 1 << 24; // an answer to read whole : a log is cut to its end, a list never
 let file = Promise.resolve();
+// ---- towards the game
+const DOUBLE = process.env.CARTOGRAPHE_STAND_IN ? await import(pathToFileURL(process.env.CARTOGRAPHE_STAND_IN)) : null; // for the tests: a trip and a computer made by hand
+const JEU = voyages(
+  {
+    maps: CARTES,
+    helpers: process.env.CARTOGRAPHE_HELPERS || join(ICI, ...(POSE ? [".."] : []), "helpers"),
+    caime: caimeDit,
+    keepCaime: retientCaime,
+    game: () => (DOUBLE?.machine.jeu() || machine()).game?.path || null,
+    python: () => programme("python") || "python",
+    engine: ENGINE,
+    export: async (k, step) => {
+      await exporte(k);
+      step("The picture of your land");
+      await lance("node", [join(ICI, "minicarte.mjs"), k.nom, "", CARTES], ICI);
+    },
+    sheet: (k) => {
+      const s = feuilleEntiere(k);
+      return { ...s, picture: s.picture ? join(CARTES, k.nom, "images", s.picture) : null };
+    },
+    print: (k) => k.c.passe.map((r) => r.op.id).join(" "),
+    tell: (k) => dis(k, { type: "trial", seq: k.seq }),
+    title: (k) => k.c.campagne?.name || titreDe(k),
+    show: (p) => {
+      if (process.platform === "win32") spawn("explorer.exe", [p], { detached: true, stdio: "ignore" }).unref();
+    },
+    M: DOUBLE?.machine,
+  },
+  DOUBLE?.M,
+);
+if (JEU.reveil()) console.log("The list of mods of the game was still ours: it is back as it was.");
 async function exporte(k) {
   await ecris(k);
   const d = join(CARTES, k.nom, "export");
@@ -1130,7 +1165,8 @@ async function verse(k, t) {
         armies: c.armees,
         regions: c.regions,
         rivers: c.eau,
-        lakes: c.lacs.map((l) => ({ nom: l.nom, y: l.y, bandes: bandes(c, l) })),
+        roads: c.chemins.map((r) => ({ nom: r.nom, P: r.P })),
+        lakes: c.lacs.map((l) => ({ nom: l.nom, y: l.y, bandes: bandes(c, l), nappe: nappe(c, l) })),
         ship_bridges: pontsDeNavires(c).filter((p) => p.banks > 1),
       }),
     ),
@@ -1238,9 +1274,9 @@ const dateDe = (f) =>
     (s) => s.mtimeMs,
     () => 0,
   );
-const feuilleDe = (k) => {
-  const c = k.c,
-    s = campagne({
+const feuilleEntiere = (k) => {
+    const c = k.c;
+    return campagne({
       written: c.campagne,
       title: titreDe(k),
       land: paysage(c),
@@ -1250,15 +1286,19 @@ const feuilleDe = (k) => {
       armies: c.armees,
       factions: factions() || [],
     });
-  return {
-    name: s.name,
-    text: s.text,
-    short: s.victory.short,
-    long: s.victory.long,
-    hidden: c.campagne.hidden || [],
-    picture: s.picture ? join(CARTES, k.nom, "images", s.picture) : null,
+  },
+  feuilleDe = (k) => {
+    const c = k.c,
+      s = feuilleEntiere(k);
+    return {
+      name: s.name,
+      text: s.text,
+      short: s.victory.short,
+      long: s.victory.long,
+      hidden: c.campagne.hidden || [],
+      picture: s.picture ? join(CARTES, k.nom, "images", s.picture) : null,
+    };
   };
-};
 const leBois = async (k) => {
   const s = JSON.parse(await readFile(join(CARTES, k.nom, "base", "scene.json"), "utf8"));
   return { models: s.modeles, trees: s.arbres, woods: s.bois || [] };
@@ -1651,6 +1691,7 @@ async function traite(q, r) {
         notice: k.avis,
         terrain: null,
         zones: (k.zones = await zones(k.sc, join(CARTES, k.nom))),
+        game: true,
       });
     if (a === "regions")
       return json(
@@ -1674,6 +1715,7 @@ async function traite(q, r) {
             })),
           ),
       );
+    if (a === "play") return json(r, JEU.page(k));
     if (a === "controles") return json(r, await controle(k));
     if (a === "etat")
       return json(r, {
@@ -2083,6 +2125,13 @@ async function traite(q, r) {
         throw e.constructor === Error ? erreur(e.message) : e;
       }
     }
+    if (a === "play")
+      return json(
+        r,
+        await JEU.act(k, b).catch((e) => {
+          throw erreur(e.message, e.code === 409 ? 409 : 400);
+        }),
+      );
     if (a === "noter") {
       const o = c.passe.find((q) => q.op.id === b.id)?.op;
       if (!o) throw erreur("This gesture is no longer on the map", 404);

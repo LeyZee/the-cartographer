@@ -49,12 +49,18 @@ export async function facts() {
     [...ui.match(/const FAMILLES = \{([^}]*)\}/)[1].matchAll(/(\w+): "([^"]*)"/g)].map((m) => [m[1], m[2]]),
   );
   const help = ui.slice(ui.indexOf("function aide()"));
-  const from = help.indexOf("const L = [") + 10;
+  const from = help.search(/\bK = \[/) + 4;
   const rows = help.slice(from, help.indexOf("];", from) + 1);
-  const keys = new Function("lettre", "clef", `return ${rows}`)(
+  // in the window a gesture of the mouse begins with ~ ; here everything becomes one short text
+  const written = (caps) =>
+    caps
+      .map((c) => c.replace(/^~/, ""))
+      .reduce((s, c, i, L) => s + (/^(Ctrl|Shift|Space)$/.test(L[i - 1]) ? " + " : ", ") + c)
+      .replace(", \u2026, ", " to ");
+  const keys = new Function("a", "clef", `return ${rows}`)(
     (k) => k,
     (_, k) => k,
-  );
+  ).flatMap(([, , lines]) => lines.map(([does, caps]) => [does, written(caps)]));
   const r = spawnSync(process.execPath, [join(HERE, "mcp.mjs"), "tools"], { encoding: "utf8" });
   const actions = [...r.stdout.matchAll(/^\s*([a-z][a-z_]+)\s{2,}(.+)$/gm)].map((m) => ({
     name: m[1],
