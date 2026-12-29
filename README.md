@@ -2,7 +2,7 @@
 
 <p align="center"><b>The Cartographer is a free 3D campaign map editor for modding Total War: WARHAMMER III (Warhammer 3).</b><br><i>Draw with your mouse. For modders, and for anyone who has never made a mod. Draw a line, and a mountain range rises. No code, no painting hex by hex.</i></p>
 
-<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.3.0, one file, 63 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
+<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.3.0, one file, 65 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
 
 <p align="center"><img src="images/window.jpg" alt="The window of The Cartographer on its example map: mountains, a lake, a river, a castle, and the tools around them" width="900"></p>
 
@@ -75,9 +75,9 @@ One file installs everything. You need **Windows 10 or 11**, and no administrato
 
 <p align="center"><img src="images/setup.jpg" alt="Two windows of the setup. First, a bare parchment and the Install button. Then, a small map is drawn, and it says: Ready to draw, with a red button, Open The Cartographer" width="900"></p>
 
-1. **Download it.** Click **[The-Cartographer-Setup.exe](https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe)**, 63 MB.
+1. **Download it.** Click **[The-Cartographer-Setup.exe](https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe)**, 65 MB.
 2. **Open it, and pass the warning.** Windows shows a blue window: *Windows protected your PC*. Click **More info**, then **Run anyway**.
-3. **Click Install**, then **Open The Cartographer**. It takes 167 MB in your own user folder. Later, you will find it in the Start menu.
+3. **Click Install**, then **Open The Cartographer**. It takes 174 MB in your own user folder. Later, you will find it in the Start menu.
 
 **Why this warning?** Windows shows it for a program that it does not know yet and that has no signature, a kind of seal that says who made it. We do not have one yet. The warning does not mean
 that something bad was found, and it does not prove that the file is safe either: take it from this page only. The code is all here, and you can [run it from the source](#from-the-source) instead.
