@@ -118,7 +118,7 @@ export function sheet(v, o) {
     );
   F.push(
     html("p", { class: "legende" }, "Painted by hand: strong colours. What the land says by itself: pale ones."),
-    ...(v.what === "losses" ? [] : [html("p", { class: "legende" }, "Not seen in the game yet.")]),
+    ...(v.what === "battles" ? [html("p", { class: "legende" }, "Not seen in the game yet.")] : []),
   );
   return F;
 }

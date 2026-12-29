@@ -15,7 +15,7 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
   brings it back (*not seen in the game yet*).
 - **Snow**, a tool of its own (key `Z`): lay snow, or melt it. It adds to the snow of the heights, and stays thin on roads and around towns. Seen in the game: it lies where it was painted.
 - **Land rules**, a tool of its own (key `\`): paint, by hand or a whole region at once, the climate, the losses of armies that stop there, where corruption shows first, and the battlefields. The land answers by itself
-  where you paint nothing. Each town also has the map of its siege. Seen in the game: an army that camps on a painted swamp loses men each turn. The rest is *not seen in the game yet*.
+  where you paint nothing. Each town also has the map of its siege. Seen in the game: losses, corruption, and the climate a painted region gives its town. Battlefields and sieges are *not seen in the game yet*.
 - **Marks on the ground**: mud, stones, cobbles, roots and leaves of the game, laid flat on the land. Place them one by one with *Objects*, or brush them with *Fields*. Seen in the game, flat on the ground.
 - The export carries all of this, and the tint, in pictures of their own. A map opened again from its export keeps its tint, snow, land rules, lights and campaign sheet.
 - **For an AI or a script**: `set_light` chooses, tunes, mixes and names a light, `move_land` moves a piece of land, and `paint_snow`, `set_land_rule` and `set_siege_map` do what their names say.

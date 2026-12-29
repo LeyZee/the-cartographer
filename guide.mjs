@@ -30,7 +30,7 @@ In a province, the capital is the region whose town has the size city.`,
   rules: `paint_snow and set_land_rule only change what the land says by itself: leave the rest alone. A wrong value gets the whole list of the right ones back.
 climate gives the seasons and the cost of a march. losses hurt the armies that stop there: a few places a player learns to fear, with a way round them. battles chooses the maps a battle is fought on; the values for a defile are for narrow places only.
 corruption only says where it shows first on the ground: spread, or guard for never. set_siege_map chooses the map of a siege.
-Seen in the game: snow, and the losses of an army that camps. Not seen yet: climate, corruption, battlefields and sieges; say so.`,
+Seen in the game: snow, losses, corruption, and the climate a whole painted region gives its town. Not seen yet: battlefields and sieges; say so.`,
   checks: `check, or the answer to any gesture, gives warnings. ! is serious: armies stuck, towns unreachable, water uphill. - is a matter of taste or care.
 Do not leave a serious warning you caused. fix_warnings with a type mends all of that type at once; the others say which tool to use.
 Bare land means more than 4 hexes away from any tree, rock, water or town. Patches under 25 hexes are not counted. A few meadows are right: fill the large ones, not every one.

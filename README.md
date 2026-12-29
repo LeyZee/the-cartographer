@@ -15,6 +15,8 @@ https://github.com/user-attachments/assets/95314e1b-cdd5-4dee-8190-e7c027ef25a6
 > [!IMPORTANT]
 > **Early version, December 2026.** You can draw a whole map today, but you cannot play it yet with this repository alone: we are
 > still building that part. [What works, what does not](#what-works-what-does-not) tells you exactly where we are.
+>
+> **The setup still installs 0.2.0.** The setup of 0.3.0 is ready and comes next. In 0.2.0, *Export* fails once installed: until then, export [from the source](#from-the-source).
 
 <!-- reread: 0.3.0 -->
 
@@ -213,7 +215,7 @@ were small maps drawn from nothing in the tool, islands most of all, and one pie
 | **Roads** | Roads, bridges and a ford. The game lays roads hex by hex, so small differences remain | An army on a bridge over a closed river. Speed on a road, compared with open ground | |
 | **Towns** | Towns of the game, in their place, with their banner and their lord. A wall of several pieces, without a gap | Most of the 26 peoples | |
 | **Regions** | Regions shared out by the tool. **A border cut across a river** instead of following it | Borders pushed by hand, provinces, owners, named seas, secret regions | |
-| **Rules of the land** | An army that camps on a painted swamp loses men, turn after turn | Climates, corruption, battlefields and siege maps, painted by hand | |
+| **Rules of the land** | An army that camps on a painted swamp loses men, turn after turn. A corrupted land shows it where you let it, and never where you forbid it. A region painted with one climate gives it to its town | Battlefields and siege maps | |
 | **Life** | | The size of the crops, corrected since. Models of your own. Fires, smoke, lights and sounds. Objects tilted, grouped, replaced, or linked in sets. Armies you place | One library for every tree, ground and object |
 | **Campaign sheet** | Its text and its victories. **The picture in the menu was wrong** | | |
 | **Minimap** | On parchment, without colour on the land that is out of play | Your own picture, or your strokes over ours. Colours for each faction | |
@@ -319,7 +321,7 @@ keyboard, the window shows the right one. The same list on one page, with every 
 |---|---|---|---|
 | <img src="images/tools/town.svg" alt="" width="36"> | **Town** <kbd>9</kbd> | Found a town or a castle, with a harbour if you wish | The ring shows its 19 hexes. With the Assembly Kit, choose among 26 peoples |
 | <img src="images/tools/borders.svg" alt="" width="36"> | **Borders** <kbd>X</kbd> | Share the land among the towns, push a border with the mouse, name provinces and seas, say who holds each region | New borders follow rivers and crests. With the Assembly Kit, choose the owner among the factions of the game |
-| <img src="images/tools/land-rules.svg" alt="" width="36"> | **Land rules** <kbd>\</kbd> | Paint what the land does: its climate, the losses of armies that stop there, where corruption shows first, and which battlefields a fight is held on | The land answers by itself everywhere. Paint only what should differ, by hand or a whole region at once. Each town also has the map of its siege. *In the game, we have only seen the losses* |
+| <img src="images/tools/land-rules.svg" alt="" width="36"> | **Land rules** <kbd>\</kbd> | Paint what the land does: its climate, the losses of armies that stop there, where corruption shows first, and which battlefields a fight is held on | The land answers by itself everywhere. Paint only what should differ, by hand or a whole region at once. Each town also has the map of its siege. *Battlefields and sieges: not seen in the game yet* |
 | <img src="images/tools/objects.svg" alt="" width="36"> | **Objects** <kbd>0</kbd> | Place a house, a ruin, a tower, a fire, a light or a sound | With the game and its kit, search about <!-- auto:objects -->2,800<!-- /auto --> objects. Draw a wall in one line: its pieces meet without a gap. Make a farm a **linked set**: change one copy, and all the others follow |
 
 <p align="center"><img src="images/land-rules.jpg" alt="The tool Land rules, on the climate: frozen land along the mountains, two enchanted forests and a marsh, hex by hex, with the list of climates on the right" width="820"></p>

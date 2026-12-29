@@ -1,7 +1,7 @@
 // rules.js - what the land does to those who live and march on it, painted by hand over what the land says by itself : snow, corruption, climate, losses, battlefields.
 // Five more layers, made the first time they are needed : a map nobody painted carries nothing, and keeps following its relief, its woods and its towns.
 // Measured on the game's own great map on 28.12.2026 (Immortal Empires, Assembly Kit) : its snow picture melts along the roads and around the towns ; its corruption picture is brightest on each town (187, 112 at six hexes, 73 at
-// twelve), 20 to 25 at sea, 30 to 60 on land, and 0 in a few places only, Athel Loren first. That this picture says where corruption shows first, and that 0 means never, is deduced from it, not seen in the game yet.
+// twelve), 20 to 25 at sea, 30 to 60 on land, and 0 in a few places only, Athel Loren first. Seen in the game on 29 December, three provinces wholly corrupted : it shows where this picture is bright, painted or not, and never where it is 0.
 import { borne, bruit, lisse } from "./noyau.js";
 import { caseP, classeP, lieuP } from "./regions.js";
 import { climatsDe, CLIMATS } from "./climats.js";
