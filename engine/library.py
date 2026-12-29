@@ -50,10 +50,11 @@ FOLDERS = {
     "Camps and works": "encampments mines lumberyard scaffold shacks barrels_crates fences_spikes torches resources weapons bridges",
     "Plants": "shrubs shrubs_single gen_roots",
     "Ice": "ice gen_icicle ice_maze",
+    "Marks on the ground": "decals",
 }
 FAMILIES = {folder: family for family, folders in FOLDERS.items() for folder in folders.split()}
 LEFT_OUT = (  # flat, or made for another screen: nothing to place on a map
-    *("decals/", "height_patch/", "water_fall/", "rifts/"),
+    *("height_patch/", "water_fall/", "rifts/"),
     *("vegetation/grass", "vegetation/trees", "vegetation/shrubs_and_grass"),
     *("generic_props/" + n for n in ("ui", "prebattle_screens", "matte_planes")),
 )
@@ -70,6 +71,8 @@ PLAIN = (  # what the game draws with a shader has no picture: a plain colour, c
 
 def family(path):
     folders = path[len(ROOT) :].split("/")
+    if folders[0] == "decals":  # mud, cobbles, roots, painted by the game on the ground: one family, whoever left them
+        return FAMILIES["decals"]
     for folder in (folders[1] if len(folders) > 1 else "", folders[0]):
         if folder in FAMILIES:
             return FAMILIES[folder]
@@ -244,6 +247,7 @@ class Base:
             "feuille": int(material.cut_out and (tree or "vegetation" in path.lower())),
             "sous": int("gen_grass" in path.lower()),
             "mont": int(mountain),
+            **({"plat": 1} if material.flat else {}),
             "gain": [1, 1, 1] if mountain else list(material.gain),
             **({"trois": [list(shade) for shade in material.shades]} if material.shades else {}),
         }

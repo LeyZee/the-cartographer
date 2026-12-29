@@ -169,6 +169,7 @@ try {
   await va("claim_land", { region: "Testburg", points: [[69, 70]], radius: 3, ...S });
   await va("set_province", { name: "Test Reach", regions: ["Testburg"], ...S });
   await va("list_regions", {}, (t) => t.includes("Test Reach"));
+  await va("set_light", { regions: ["Testburg"], light: "steel", ...S });
   await va("set_holding", { town: "Testburg", holds_a_region: true, ...S });
   await va("name_landmark", { name: "Test Stone", at: [50, 60], ...S });
   if (TOUS.includes("campaign_sheet")) {

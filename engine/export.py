@@ -5,6 +5,7 @@ Nothing is written in the game or in the Assembly Kit. The game is not needed ; 
 
 import json
 import os
+import shutil
 import sys
 import time
 
@@ -62,6 +63,31 @@ class Export:
         self.save(roads, F.EXACT_ROADS)
         self.save(F.roads_per_hex(roads), F.ROADS)
 
+    def tint(self):
+        """The tint of the ground, only when a brush laid one: Terry's ColorOverlay, where 128 changes nothing."""
+        path = os.path.join(self.raw, "K.bin")
+        if not os.path.exists(path):
+            return
+        k = round((os.path.getsize(path) / 4 / self.w / self.h) ** 0.5)
+        colours = self.layer("K", np.uint8, self.w * k * 4, self.h * k).reshape(self.h * k, self.w * k, 4)[..., :3]
+        if (colours != 128).any():
+            size = self.w * 8, self.h * 8
+            Image.fromarray(np.ascontiguousarray(colours)).resize(size, Image.BILINEAR).save(os.path.join(self.out, F.TINT))
+
+    def rules(self):
+        """What the land does to those who live on it: painted by hand where a hand passed, as the land says elsewhere."""
+        w, h = self.w, self.h
+        for name, picture in (("snow", F.SNOW), ("corruption", F.CORRUPTION)):
+            self.save(self.layer(name, np.uint8, w * 2, h * 2), picture)
+        for name, picture in (("climate", F.CLIMATES), ("losses", F.LOSSES)):
+            self.save(self.layer(name, np.uint8, w, h), picture)
+        os.makedirs(os.path.join(self.out, "battles"), exist_ok=True)
+        zones = {"": "battles", "_settlement_standard": "sieges", "_settlement_unfortified": "sieges"}
+        for end, name in zones.items():
+            picture = self.layer(name, np.uint8, w * 2 * 3, h * 2 + 1).reshape(h * 2 + 1, w * 2, 3)
+            self.save(picture, os.path.join("battles", f"blm_catchment_override{end}.png"))
+        return read_json(self.raw, "rules.json")
+
     def tree_picture(self):
         """The colours Terry gives to the trees, taken from the Assembly Kit. Without the kit, map.json is enough."""
         rows, trees = game.table("campaign_tree_ids"), self.state["trees"]
@@ -86,6 +112,9 @@ class Export:
             mountain = item["s"] == "mont"
             place = [item["p"][0], item["p"][1] if mountain else item["y"], item["p"][2]]
             matrix = np.array(item["M"], float).reshape(3, 3)
+            if "/decals/" in item["m"]:
+                entities.append(F.decal(len(entities), item["m"], matrix, place))
+                continue
             entities.append(F.entity(len(entities), item["m"], matrix, place, mountain))
         for river in self.state["rivers"]:
             for fall in river.get("chutes") or []:
@@ -160,6 +189,7 @@ class Export:
             "lakes": [{"name": v["nom"], "level": v["y"], "cells": v["bandes"]} for v in s["lakes"]],
             "ship_bridges": [{"water": b["cells"], "road": b["road"]} for b in s["ship_bridges"]],
             "trees": s["trees"],
+            "land_rules": self.rules(),
         }
 
 
@@ -170,6 +200,8 @@ def main():
     maps = os.environ.get("CARTOGRAPHE_CARTES") or os.path.join(os.path.dirname(game.HERE), "maps")
     export = Export(os.path.join(maps, sys.argv[1]))
     export.pictures()
+    export.tint()
+    shutil.copyfile(os.path.join(export.raw, F.PAINTED), os.path.join(export.out, F.PAINTED))
     export.tree_picture()
     objects, data = export.objects(), export.description()
     with open(os.path.join(export.out, F.MAP), "w", encoding="utf-8") as file:

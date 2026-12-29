@@ -63,6 +63,21 @@ try {
     !juge(`"${join(D, "New One")}"`, J).why && !juge(join(D, "Games", "W3b"), J).why,
   );
   ok("a cloud is said, not refused", /OneDrive/.test(juge(join(D, "OneDrive", "m"), J).careful || ""));
+  ok(
+    "never among the maps of the table",
+    /own list of maps/.test(juge(join(T, "land"), { ...J, cartes: T }).why || "") &&
+      !juge(join(T, ".folders", "land"), { ...J, cartes: T }).why,
+  );
+  {
+    const q = join(T, "twice");
+    let dit = "";
+    try {
+      await installe(T, "twice", q, "Twice");
+    } catch (e) {
+      dit = e.message;
+    }
+    ok("a folder that fails leaves nothing behind", dit && !existsSync(q), dit.slice(0, 60));
+  }
   const p = join(D, "The Iron Vale"),
     defait = await installe(T, "the-iron-vale", p, "The Iron Vale");
   ok("the folder is laid out", (await readdir(p)).sort().join("|") === "Map|Mod|My files|The Iron Vale.cartographer");

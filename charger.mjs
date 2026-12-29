@@ -3,6 +3,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { regionsDe } from "./app/regions.js";
 import { dessus } from "./app/detours.js";
+import { lisPeinture } from "./app/painted.js";
+import { inflateSync } from "node:zlib";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,5 +64,14 @@ export async function charge(nom, racine = join(ICI, "maps")) {
   const rg = existsSync(join(d, "regions.json"))
     ? regionsDe(JSON.parse(await readFile(join(d, "regions.json"), "utf8")), sc.hex)
     : {};
-  return { sc, b: { relief, sols, classes, routes, arbres, dessus: await dessusMonts(sc, d), ...rg } };
+  const f = join(d, "painted.json"),
+    peint =
+      sc.painted && existsSync(f)
+        ? await lisPeinture(
+            JSON.parse(await readFile(f, "utf8")),
+            sc.hex,
+            (t) => new Uint8Array(inflateSync(Buffer.from(t, "base64"))),
+          )
+        : null;
+  return { sc, b: { relief, sols, classes, routes, arbres, peint, dessus: await dessusMonts(sc, d), ...rg } };
 }

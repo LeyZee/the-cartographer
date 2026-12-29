@@ -286,6 +286,16 @@ export const ICONES = {
     t("M2 46L30 20h9L21 46z", SABLE) +
     chateau(38, 21, 0.5) +
     l("M12 43L31 24", 2.2, R, 'class="m-file" stroke-dasharray="4 3"'),
+  land:
+    FOND(EAU) +
+    l("M4 33c0-8 6-12 11-12s9 5 8 11-6 11-11 11-8-4-8-10z", 1.8, "#fff3d6", 'stroke-dasharray="3.500 3"') +
+    l("M18 14c3-6 9-9 15-8M29 2.500l5.500 3.500-4 5", 2.6, R) +
+    g(
+      "m-flotte",
+      t("M22 26c0-9 7-14 13-14s11 6 10 14-7 14-13 14-10-6-10-14z", SABLE) +
+        t("M25 26c0-7 5-11 10-11s8 5 7 11-5 11-10 11-7-5-7-11z", HERBE) +
+        t("M28 28l4-8 3 5 2-3 4 6z", ROC),
+    ),
   pass:
     FOND("#f4dc9a") +
     t("M12 30h24v18H12z", HERBE, 'stroke="none"') +
@@ -388,6 +398,95 @@ export const ICONES = {
     t("M37 3l5 5-9 9-5-5z", BOIS) +
     t("M26 10l9 9-3 3-9-9z", O) +
     t("M22 14l9 9c-3 5-9 7-15 6 4-4 2-10 6-15z", NEIGE),
+  rules:
+    FOND(PARCH) +
+    t("M12 4l10 6v11l-10 6-10-6V10z", HERBE) +
+    t("M34 8l10 6v11l-10 6-10-6V14z", NEIGE) +
+    t("M23 23l10 6v11l-10 6-10-6V29z", SABLE) +
+    g(
+      "m-pousse",
+      l("M12 24V10M12 14l-4 3M12 14l4 3M12 19l-4 3M12 19l4 3", 1.8, "#3f5c25") +
+        l("M34 13v13M28.500 16l11 7M39.500 16l-11 7", 1.8, "#5b7ba9") +
+        `<circle cx="23" cy="34.500" r="4.200" fill="${O}"/>`,
+    ),
+  marks:
+    FOND(HERBE) +
+    t("M0 34C12 26 20 30 28 24S42 14 48 12v9C40 24 34 30 27 33S10 38 0 44z", SABLE) +
+    g(
+      "m-peint",
+      t("M8 17c3-6 12-7 16-3s2 10-4 11-14-2-12-8z", "#6d4a2b", 'stroke-width="1.200"') +
+        t("M29 38c2-4 9-5 13-2s1 8-4 8-11-2-9-6z", "#6d4a2b", 'stroke-width="1.200"') +
+        t(
+          "M13 17a1.800 1.400 0 103.600 0 1.800 1.400 0 10-3.600 0zM18 21a1.500 1.200 0 103 0 1.500 1.200 0 10-3 0zM34 40a1.500 1.200 0 103 0 1.500 1.200 0 10-3 0z",
+          ROC,
+          'stroke-width=".900"',
+        ),
+    ),
+  guard:
+    FOND(HERBE2) +
+    g(
+      "m-pousse",
+      t("M24 5l15 5v13c0 10-7 16-15 20C16 39 9 33 9 23V10z", NEIGE) +
+        t("M24 5l15 5v13c0 10-7 16-15 20z", OMBRE, 'stroke="none"') +
+        l("M24 5l15 5v13c0 10-7 16-15 20C16 39 9 33 9 23V10z") +
+        l("M16.500 23l6 6 10-12", 3.2, "#3f5c25"),
+    ),
+  snowfall:
+    FOND(CIEL) +
+    pic(16, 40, 17, 30) +
+    t("M0 38C9 30 19 34 27 36s14-4 21-2V48H0z", NEIGE) +
+    g(
+      "m-tombe",
+      l("M36 5v14M30 8.500l12 7M42 8.500l-12 7", 2, "#5b7ba9") +
+        `<circle cx="27" cy="24" r="1.900" fill="${NEIGE}" stroke-width="1"/><circle cx="41" cy="27" r="1.900" fill="${NEIGE}" stroke-width="1"/><circle cx="8" cy="9" r="1.900" fill="${NEIGE}" stroke-width="1"/>`,
+    ),
+  melt:
+    FOND(CIEL) +
+    SOL(34) +
+    t("M6 40c4-7 9-6 13-8s9-1 12 2 8 2 11 6-3 5-9 5H14c-6 0-10-1-8-5z", NEIGE) +
+    g(
+      "m-pousse",
+      `<circle cx="24" cy="15" r="7" fill="${O}"/>` +
+        l(
+          "M24 3v3M24 24v4M12 15h3M33 15h3M15.500 6.500l2 2M32.500 6.500l-2 2M15.500 23.500l2-2M32.500 23.500l-2-2",
+          1.8,
+        ),
+    ),
+  losses:
+    FOND(PARCH) +
+    SOL(39) +
+    g(
+      "m-pousse",
+      t("M24 7c-9 0-14 6-14 13 0 5 2 8 5 10v6h18v-6c3-2 5-5 5-10 0-7-5-13-14-13z", NEIGE) +
+        t(
+          "M15 21a4 4 0 108 0 4 4 0 10-8 0zM25 21a4 4 0 108 0 4 4 0 10-8 0zM24 26l2 4h-4z",
+          "#3b2414",
+          'stroke="none"',
+        ) +
+        l("M20 32v4M24 32v4M28 32v4", 1.5),
+    ),
+  corruption:
+    FOND(ROC2) +
+    t("M0 40C10 34 18 41 27 37s13 2 21-1V48H0z", ARBRE2) +
+    g(
+      "m-pousse",
+      l(
+        "M24 44C24 34 14 34 13 25S20 14 14 7M24 38c2-7 10-7 11-14s-5-9 0-16M13 25c-5 0-7-3-8-7M35 24c4 1 7-1 8-5",
+        3.2,
+        "#7b3f86",
+      ) +
+        `<circle cx="14" cy="7" r="3" fill="#a55bb0"/><circle cx="35" cy="8" r="3" fill="#a55bb0"/><circle cx="5" cy="17" r="2.400" fill="#a55bb0"/><circle cx="43" cy="18" r="2.400" fill="#a55bb0"/>`,
+    ),
+  battle:
+    FOND(CIEL) +
+    SOL(36) +
+    g(
+      "m-pousse",
+      l("M9 41L35 9M39 41L13 9", 4.6, E) +
+        l("M9 41L35 9M39 41L13 9", 2.4, "#e9e4d4") +
+        l("M8 31l9 8M40 31l-9 8", 3.2, "#8b6236") +
+        `<circle cx="7.500" cy="42.500" r="2.600" fill="${O}"/><circle cx="40.500" cy="42.500" r="2.600" fill="${O}"/>`,
+    ),
   clair:
     FOND(HERBE2) +
     g("m-peint", t("M5 31c0-9 9-15 19-14s19 6 18 15-9 12-19 12S5 40 5 31z", "#d9d391", 'stroke-width="1.200"')) +
@@ -671,6 +770,15 @@ export const ICONES = {
   name: t("M46 1C30 4 21 17 18 34l4 1C35 30 44 16 46 1z", BLEU) + l("M41 8L15 43", 2) + l("M4 45h22", 3),
 };
 Object.assign(ICONES, {
+  light:
+    FOND(CIEL) +
+    g(
+      "m-loin",
+      l("M24 3v5M9 9l3.500 3.500M39 9l-3.500 3.500M4 23h5M44 23h-5", 3, "#c98f22") +
+        `<circle cx="24" cy="22" r="9.500" fill="${O}" stroke="${E}" stroke-width="2"/>`,
+    ) +
+    SOL(33) +
+    t("M0 48V37c10-6 17-5 26 0s15 3 22-1v12z", HERBE2),
   claim:
     FOND(PARCH) +
     t("M0 0H27L22 13 29 24 23 35 27 48H0z", HERBE, 'stroke="none"') +
@@ -863,7 +971,7 @@ let n = 0;
 export function icone(k, cls = "") {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"),
     i = "ic" + ++n,
-    d = ICONES[k] || ICONES[{ grow: "scale", turn: "yaw" }[k]] || ICONES.look,
+    d = ICONES[k] || ICONES[{ grow: "scale", turn: "yaw", fade: "edge" }[k]] || ICONES.look,
     tuile = d.startsWith('<path d="M0 0H48V48H0z"');
   s.setAttribute("viewBox", "0 0 48 48");
   s.setAttribute("aria-hidden", "true");

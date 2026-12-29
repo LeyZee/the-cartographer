@@ -15,7 +15,7 @@ import { RANGS_ROUTE, redresse, tronconEn } from "./voies.js";
 import { carre } from "./ponts.js";
 import { ecarts, entre, temps } from "./marches.js";
 import { CLIMATS, climatsPeints } from "./climats.js";
-import { capitaleDe, placesDe, regionDe, regionEn, teintes } from "./regions.js";
+import { caseP, capitaleDe, placesDe, regionDe, regionEn, teintes } from "./regions.js";
 import { mesureMers, placesMers } from "./mers.js";
 import { compteCotes, traitsDeCote } from "./cotes.js";
 import { LOIN as LOIN_QUAI, modeleDePort, quaiProche } from "./ports.js";
@@ -59,6 +59,10 @@ import { feux, fiche as ficheObjet } from "./objets.js";
 import { poignees } from "./poignees.js";
 import { vie } from "./vie.js";
 import { BOIS } from "./bois.js";
+import { CIELS, communDe, pourEcran, reglages as reglagesCiel } from "./ciels.js";
+import { atelier as atelierLumiere } from "./lumiere-vue.js";
+import { terre as mainDeTerre } from "./land-vue.js";
+import { voyage } from "./land.js";
 import { PEUPLES, VILLES_DU_JEU, nomDuModele, peupleDeCle, peupleDuModele, rangDuModele, villesDe } from "./peuples.js";
 import { peintCarte, ornements } from "./parchemin.js";
 import {
@@ -78,6 +82,9 @@ import { choisitLangue, enAnglais, langue, langueVoulue, LANGUES, parle, tape } 
 import { repond, vueDemandee } from "./images.js";
 import { achemine, sansFin } from "./detours.js";
 import { contours, enMots, index, zonesEn } from "./zones.js";
+import { COUCHES, SIEGES, couleurDe, finale } from "./rules.js";
+import { BRUSH, WHAT, dessous, sheet as reglesVue } from "./rules-view.js";
+import { SEMES, estMarque, taille as tailleMarque } from "./marques.js";
 import { icone, sceau, trait, souris as dessinSouris, pigments, CURSEURS } from "./icones.js";
 
 const $ = (s) => document.querySelector(s);
@@ -239,6 +246,18 @@ const OUTILS = [
     c: [
       R_("width", "Width", 1.4, 8, 2.4, larg),
       { k: "open", coche: "Open", dit: "Armies can march up it, even through closed rock", i: "open", val: true },
+    ],
+  },
+  {
+    id: "land",
+    f: "land",
+    n: "Move a piece of land",
+    t: "Move land",
+    a: "Draw a line around the land. Then pull it where it should go, and turn it by its ring. Its towns, woods, roads and rivers go with it.",
+    type: "land",
+    c: [
+      R_("turn", "Turn", 0, 355, 0, (v) => Math.round(v) + "\u00b0", 5),
+      R_("fade", "Its edge melts over", 0.5, 8, 2.5, (v) => (+v).toFixed(1) + " hex", 0.5),
     ],
   },
   {
@@ -445,6 +464,24 @@ const OUTILS = [
     ],
   },
   {
+    id: "snowfall",
+    f: "wilds",
+    n: "Snow on the ground",
+    t: "Snow",
+    a: "Paint the snow. It stays thin on the roads and around the towns, as in the game. Shift melts it.",
+    type: "trait",
+    c: [
+      C_("mode", [
+        ["lay", "Lay snow", "snowfall"],
+        ["melt", "Melt it", "melt"],
+        ["clear", "As the height says: above the snow line of the map", "naturel"],
+      ]),
+      R_("radius", "Size", 0.6, 24, 5, larg),
+      R_("strength", "Strength", 0.05, 1, 0.8, pct),
+      R_("edge", "Soft edge", 0.1, 1, 0.5, pct),
+    ],
+  },
+  {
     id: "dress",
     f: "wilds",
     n: "Fields, rocks and flowers",
@@ -455,12 +492,21 @@ const OUTILS = [
       C_("mode", [
         ["fields", "Fields: wheat, crops and vines along the nearest road"],
         ["rocks", "Rocks: boulders in heaps"],
+        ["marks", "Marks on the ground: mud by the roads, stones on the slopes, roots in the woods"],
         ["flowers", "Flowers and bushes"],
         ["clear", "Clear them, trees stay"],
       ]),
       R_("radius", "Size", 0.6, 12, 3, larg),
       R_("density", "Density", 0.3, 2, 1, pct),
     ],
+  },
+  {
+    id: "light",
+    f: "wilds",
+    n: "Light and weather of each land",
+    t: "Light",
+    a: "Click a land to see its light. Drag from it to pour that light over its neighbours.",
+    type: "terre",
   },
   {
     id: "town",
@@ -500,6 +546,30 @@ const OUTILS = [
     a: "Press inside a region, or a sea, and push: it grows over its neighbour. Shift gives the ground to the one chosen here, wherever you paint.",
     type: "trait",
     c: [R_("radius", "Size", 0.5, 14, 2.4, larg)],
+  },
+  {
+    id: "rules",
+    f: "realm",
+    n: "Climate, losses, corruption and battlefields",
+    t: "Land rules",
+    a: "Choose what to paint, then its value, and brush the land. Shift gives it back to what the land says.",
+    type: "trait",
+    c: [
+      C_(
+        "what",
+        Object.entries(WHAT).map(([k, q]) => [k, q[0], q[2]]),
+      ),
+      {
+        ...C_("mode", [
+          ["spread", BRUSH.spread, "corruption"],
+          ["guard", BRUSH.guard, "guard"],
+          ["clear", BRUSH.clear, "naturel"],
+        ]),
+        si: (v) => v.what === "corruption",
+      },
+      { k: "whole", coche: "Whole region", dit: "One click fills the region under the hand", i: "regions", val: false },
+      { ...R_("radius", "Size", 0.5, 24, 4, larg), si: (v) => !v.whole },
+    ],
   },
   {
     id: "place",
@@ -580,6 +650,7 @@ const TOUCHES0 = [
     "Digit3",
     "Digit4",
     "KeyU",
+    "Quote",
     "Digit5",
     "KeyV",
     "Comma",
@@ -587,15 +658,43 @@ const TOUCHES0 = [
     "Digit7",
     "Digit8",
     "Period",
+    "KeyZ",
     "KeyT",
+    "Slash",
     "Digit9",
     "KeyX",
+    "Backslash",
     "Digit0",
     "Minus",
     "Equal",
     "KeyB",
   ],
-  NOMT0 = ["1", "G", "2", "3", "4", "U", "5", "V", ",", "6", "7", "8", ".", "T", "9", "X", "0", "-", "=", "B"];
+  NOMT0 = [
+    "1",
+    "G",
+    "2",
+    "3",
+    "4",
+    "U",
+    "'",
+    "5",
+    "V",
+    ",",
+    "6",
+    "7",
+    "8",
+    ".",
+    "Z",
+    "T",
+    "/",
+    "9",
+    "X",
+    "\\",
+    "0",
+    "-",
+    "=",
+    "B",
+  ];
 let TOUCHES = TOUCHES0,
   NOMT = NOMT0;
 const val = {};
@@ -603,6 +702,7 @@ for (const o of OUTILS) {
   val[o.id] = {};
   for (const c of o.c || []) val[o.id][c.k] = c.val;
 }
+val.rules.pick = { climate: "snow", losses: "swamp", battles: "mountain_pass" };
 let outil = OUTILS[0];
 
 // ================================================================ the map
@@ -890,14 +990,19 @@ function choisitOutil(o) {
   echange = null;
   if (o !== outil) {
     if (o.id !== "look") tait();
-    if (compare && !["look", "mesure"].includes(o.id)) comparer(false);
+    if (compare && !["look", "mesure", "light"].includes(o.id)) comparer(false);
     $("#dit").classList.remove("on");
     if (o.id !== "look") $("#fiche .clos")?.click();
   }
   outil = o;
   pts = [];
+  {
+    const q = $("#guide [data-k=gauche] small");
+    if (q) q.textContent = o.type === "main" ? "drag" : "Space + drag";
+  }
   mesure = null;
   trace = null;
+  TERRE.oublie();
   if (o.id !== "look") choisit(null);
   if (o.id === "terrain") bascule("jeu", true);
   if (K().regions.length) etiq(true);
@@ -908,7 +1013,10 @@ function choisitOutil(o) {
 }
 function pointeur() {
   toile.style.cursor =
-    (geste && ["pan", "tourne", "deplace", "cours", "rue"].includes(geste.t)) || espace
+    (geste &&
+      (["pan", "tourne", "deplace", "cours", "rue"].includes(geste.t) ||
+        (geste.t === "land" && geste.on !== "line"))) ||
+    espace
       ? geste
         ? "grabbing"
         : "grab"
@@ -918,6 +1026,7 @@ function pointeur() {
           cadre: "var(--c-plume)",
           point: "var(--c-tampon)",
           mesure: "var(--c-plume)",
+          land: "var(--c-plume)",
         }[outil.type] || "var(--c-fleche)";
 }
 function choisit(i, eau = null) {
@@ -1293,6 +1402,20 @@ function gesteDe(o, plus = {}) {
   if (o.type === "trait") op.exact = true;
   if (o.id === "sculpt") op.adapt = 2;
   if (EMERGENT.has(o.id)) op.emerge = true;
+  if (o.id === "snowfall") {
+    op.op = "mark";
+    op.what = "snow";
+    if (plus.inverse) op.mode = op.mode === "melt" ? "lay" : "melt";
+  }
+  if (o.id === "rules") {
+    const L = COUCHES[v.what].L;
+    op.op = "mark";
+    if (L) {
+      op.value = plus.inverse ? "" : v.pick[v.what];
+      delete op.mode;
+    } else if (plus.inverse) op.mode = "clear";
+    if (!v.whole) delete op.whole;
+  }
   if (o.id === "claim") op.region = paysC;
   if (o.id === "coast") {
     if (plus.inverse) op.mode = op.mode === "cliff" ? "beach" : "cliff";
@@ -1374,7 +1497,7 @@ toile.addEventListener("pointerdown", (e) => {
       ? prendObjet(o)
       : dit(o ? "A town is founded with its own tool" : "Point at an object that stands on the map", true);
   }
-  if (compare && !["look", "mesure"].includes(outil.id)) {
+  if (compare && !["look", "mesure", "light"].includes(outil.id)) {
     comparer(false);
     dit("The comparison is closed: you are drawing on the map of now");
   } // half of the window would hide what is drawn
@@ -1422,6 +1545,8 @@ toile.addEventListener("pointerdown", (e) => {
     return;
   }
   if (!p) return;
+  if (outil.id === "rules" && val.rules.whole && !K().regions.length)
+    return dit("This map has no region yet: choose Borders, then Share the land", true);
   if (outil.id === "water" && !e.shiftKey && ["fill", "ford", "fall"].includes(val.water.mode)) {
     const v = val.water;
     return void essaie(() =>
@@ -1432,6 +1557,11 @@ toile.addEventListener("pointerdown", (e) => {
         ...(v.mode === "fill" ? { level: r3(K().haut(...p) + v.depth) } : {}),
       }),
     );
+  }
+  if (outil.type === "land") {
+    geste = { t: "land", on: TERRE.prend(p, cam.l), x: e.clientX, y: e.clientY };
+    pointeur();
+    return change();
   }
   if (outil.id === "claim") {
     if (!K().regions.length)
@@ -1485,6 +1615,22 @@ toile.addEventListener("pointerdown", (e) => {
     return;
   }
   if (outil.type === "point") return pointe(p, e.altKey, e.shiftKey);
+  if (outil.type === "terre") {
+    const r = K().regions.length && regionEn(K(), ...p);
+    if (r && !r.sea && !r.void) {
+      const l = r.light || communDe(K());
+      return LUM.porte(toile, e, l, () => {
+        if (paysC === r.id && cielOu !== "all") return;
+        paysC = r.id;
+        if (cielOu === "all") cielOu = "region";
+        LUM.oublie();
+        reglages();
+        change();
+      });
+    }
+    geste = { t: "pan", x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, net: true, terre: p };
+    return;
+  }
   if (outil.type === "mesure") {
     if (!mesure || mesure.b) mesure = { a: p };
     else {
@@ -1503,7 +1649,7 @@ toile.addEventListener("pointermove", (e) => {
   souris = ou(e);
   altT = e.altKey;
   besoin = true;
-  if (!geste) return;
+  if (!geste || LUM.verse) return;
   const dx = e.clientX - geste.x,
     dy = e.clientY - geste.y;
   if (geste.t === "pan") {
@@ -1639,6 +1785,10 @@ toile.addEventListener("pointermove", (e) => {
       if (b) p = [b.x, b.z];
       geste.vu = detour(r, i, p, e.altKey);
     }
+  } else if (geste.t === "land") {
+    vise();
+    TERRE.suit(sol0);
+    relisTerre();
   } else if (geste.t === "ligne") {
     vise();
     const d = pts.at(-1);
@@ -1986,6 +2136,24 @@ const lache = (annule) => {
   geste = null;
   pointeur();
   if (!g || g.t === "pays") return;
+  if (g.t === "land") {
+    TERRE.lache(annule);
+    reglages();
+    return change();
+  }
+  if (g.terre) {
+    if (!g.net || annule) return;
+    if (!K().regions.length)
+      return dit("Share the land among the towns first, with Borders. Or light the whole map", true);
+    const r = regionEn(K(), ...g.terre);
+    if (r && !r.sea) {
+      paysC = r.id;
+      if (cielOu === "all") cielOu = "region";
+      reglages();
+      change();
+    }
+    return;
+  }
   if (g.t === "pan" && g.net && !annule && tamponne) {
     if (g.sol) pose1(g.sol);
   } else if (g.t === "deplace" && !g.on && !annule && deuxFois(g.id)) piece(K().inst.get(g.id));
@@ -2499,7 +2667,9 @@ function fantome(libre) {
     r = ville ? 1.79 : Math.max(0.2, ((q.hi[0] - q.lo[0]) / 2) * e),
     p =
       quai === undefined
-        ? place(c, x, z, ville, r)
+        ? estMarque(m) && c.val("R", x, z)
+          ? { ok: 1 }
+          : place(c, x, z, ville, r)
         : quai
           ? { ok: 1 }
           : { ok: 0, why: `No quay fits within ${LOIN_QUAI} hexes of here` },
@@ -2552,31 +2722,41 @@ const teinte = () => {
             : v.mode;
   return hud.mal || outil.id === "bulldoze"
     ? [1, 0.2, 0.08]
-    : outil.id === "claim"
-      ? teintes(K()).get(paysC) || [1, 0.8, 0.35]
-      : outil.id === "road"
-        ? [1, 0.42, 0.16]
-        : outil.id === "water"
-          ? (geste?.op?.mode || (maj ? "dry" : v.mode)) === "dry"
-            ? [1, 0.62, 0.25]
-            : [0.35, 0.72, 1]
-          : {
-              clear: [1, 0.42, 0.16],
-              plant: [0.62, 0.95, 0.3],
-              change: [0.4, 0.85, 0.7],
-              fields: [1, 0.84, 0.3],
-              rocks: [0.86, 0.84, 0.8],
-              flowers: [1, 0.62, 0.78],
-              block: [0.95, 0.2, 0.1],
-              open: [0.35, 0.85, 0.95],
-              lower: [0.45, 0.72, 1],
-              level: [1, 0.97, 0.86],
-              smooth: [0.95, 0.85, 1],
-              slope: [0.8, 0.95, 0.7],
-              beach: [1, 0.86, 0.42],
-              cliff: [0.62, 0.6, 0.72],
-              erode: [0.93, 0.72, 0.5],
-            }[m] || [1, 0.8, 0.35];
+    : outil.id === "snowfall"
+      ? (geste?.t === "trait" ? geste.op.mode : maj && v.mode !== "melt" ? "melt" : v.mode) === "lay"
+        ? [0.92, 0.97, 1]
+        : [1, 0.62, 0.25]
+      : outil.id === "rules"
+        ? !COUCHES[v.what].L
+          ? { spread: [0.75, 0.35, 0.85], guard: [0.45, 0.95, 0.6] }[m] || [1, 0.8, 0.35]
+          : v.pick[v.what] && !maj
+            ? couleurDe(v.what, v.pick[v.what]).map((q) => Math.min(1, 0.25 + q / 300))
+            : [1, 0.8, 0.35]
+        : outil.id === "claim"
+          ? teintes(K()).get(paysC) || [1, 0.8, 0.35]
+          : outil.id === "road"
+            ? [1, 0.42, 0.16]
+            : outil.id === "water"
+              ? (geste?.op?.mode || (maj ? "dry" : v.mode)) === "dry"
+                ? [1, 0.62, 0.25]
+                : [0.35, 0.72, 1]
+              : {
+                  clear: [1, 0.42, 0.16],
+                  plant: [0.62, 0.95, 0.3],
+                  change: [0.4, 0.85, 0.7],
+                  fields: [1, 0.84, 0.3],
+                  rocks: [0.86, 0.84, 0.8],
+                  flowers: [1, 0.62, 0.78],
+                  block: [0.95, 0.2, 0.1],
+                  open: [0.35, 0.85, 0.95],
+                  lower: [0.45, 0.72, 1],
+                  level: [1, 0.97, 0.86],
+                  smooth: [0.95, 0.85, 1],
+                  slope: [0.8, 0.95, 0.7],
+                  beach: [1, 0.86, 0.42],
+                  cliff: [0.62, 0.6, 0.72],
+                  erode: [0.93, 0.72, 0.5],
+                }[m] || [1, 0.8, 0.35];
 };
 let tour = 0,
   tourT = null;
@@ -2734,6 +2914,11 @@ addEventListener("keydown", (e) => {
     if (pipette) return pipe(false);
     if (!$("#parchemin").hidden) return parchemin(false);
     if (geste) return lache(true);
+    if (outil.type === "land" && TERRE.pris) {
+      TERRE.oublie();
+      reglages();
+      return change();
+    }
     if (pts.length) {
       pts = [];
       reglages();
@@ -2750,7 +2935,7 @@ addEventListener("keydown", (e) => {
   if (k === "o") {
     const o = souris && R.objet(V, ...souris);
     o && !o.ville && !o.fixe ? prendObjet(o) : pipe(!pipette);
-  } else if (k === "enter" && !e.target.closest?.("button")) acheve();
+  } else if (k === "enter" && !e.target.closest?.("button")) outil.type === "land" ? TERRE.fait() : acheve();
   else if (k === "backspace" && pts.length) {
     pts.pop();
     reglages();
@@ -3061,6 +3246,216 @@ const coteC = () => {
     k = c.passe.length + ":" + c.passe.at(-1)?.op.id;
   if (coteM?.k !== k) coteM = { k, n: compteCotes(c) };
   return coteM.n;
+};
+/** the light of a land : the workshop (lumiere-vue.js). What is under the hand shows on the whole window before it is done */
+let cielOu = "region",
+  cielVu = null,
+  coules = null;
+const lumPortee = () => {
+  const c = K(),
+    rs = regionDe(c, paysC),
+    r = rs && !rs.sea && !rs.void ? rs : null,
+    ou = c.regions.length ? cielOu : "all",
+    tout = ou === "all";
+  return {
+    c,
+    r,
+    ou,
+    tout,
+    terres:
+      tout || !r
+        ? []
+        : ou === "province" && r.province
+          ? c.regions.filter((q) => q.province === r.province && !q.sea && !q.void)
+          : [r],
+  };
+};
+/** the hand that moves a piece of land : its sheet says at once what goes, and what stands in the way */
+const TERRE = mainDeTerre({
+  carte: () => K(),
+  val: val.land,
+  dit: (m, mal) => dit(m, mal),
+  relu: () => reglages(),
+  pose: (op) =>
+    essaie(() => {
+      T.fait(op);
+      const r = K().passe.at(-1);
+      dit(
+        [
+          op.turn ? "The land is moved and turned" : "The land is moved",
+          ...(r?.dit || []).filter((q) => typeof q === "string"),
+        ].join(". ") + ". Ctrl+Z brings it back",
+        null,
+        6000,
+      );
+      change();
+      return true;
+    }),
+});
+function relisTerre() {
+  if (outil.type !== "land") return;
+  const m = TERRE.mots(),
+    b = $("#pose-terre"),
+    i = $("#reglages input[data-k=turn]");
+  if (!b) return;
+  b.disabled = !m.va;
+  $("#mots-terre").textContent = m.t || "";
+  $("#mal-terre").textContent = m.mal || "";
+  if (i && +i.value !== val.land.turn && document.activeElement !== i) {
+    i.value = val.land.turn;
+    const c = i.closest(".champ");
+    c.style.setProperty("--p", val.land.turn / 355);
+    c.querySelector("output").textContent = Math.round(val.land.turn) + "\u00b0";
+  }
+}
+const LUM = atelierLumiere({
+  relu: () => {
+    if (outil.id === "light") reglages();
+  },
+  dit: (m, mal, ms) => dit(m, mal, ms),
+  montre: (q) => {
+    cielVu = q ? pourEcran(reglagesCiel(q)) : null;
+    change();
+  },
+  anneaux: (L) => {
+    coules = L;
+    change();
+  },
+  portee: () => {
+    const { c, r, tout } = lumPortee();
+    if (!tout && !r) return null;
+    const l = tout ? c.campagne?.light : r.light;
+    return { light: l || communDe(c), given: !!l, whole: tout };
+  },
+  pose: (q) => {
+    const { tout, terres } = lumPortee();
+    cielVu = null;
+    essaie(() => T.fait({ op: "light", ...(tout ? { all: true } : { regions: terres.map((q) => q.id) }), light: q }));
+    reglages();
+    change();
+  },
+  survol: (e) => {
+    const r = toile.getBoundingClientRect();
+    if (
+      document.elementFromPoint(e.clientX, e.clientY)?.closest("#panneau,aside,header,nav,dialog") ||
+      e.clientX < r.left ||
+      e.clientY < r.top ||
+      e.clientX > r.right ||
+      e.clientY > r.bottom
+    )
+      return 0;
+    const p = R.touche(V, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height),
+      q = p && regionEn(K(), ...p);
+    return q && !q.sea && !q.void ? q.id : 0;
+  },
+  couvre: (L) => {
+    const c = K();
+    return cielOu !== "province"
+      ? L
+      : [
+          ...new Set(
+            L.flatMap((i) => {
+              const r = regionDe(c, i);
+              return r?.province
+                ? c.regions.filter((q) => q.province === r.province && !q.sea && !q.void).map((q) => q.id)
+                : [i];
+            }),
+          ),
+        ];
+  },
+  verse: (L, q) => {
+    cielVu = null;
+    essaie(() => {
+      T.fait({ op: "light", regions: L, light: q });
+      paysC = L.at(-1);
+      if (cielOu === "all") cielOu = "region";
+      dit(L.length > 1 ? `${L.length} lands lit. Ctrl+Z takes it back` : "This land is lit. Ctrl+Z takes it back");
+    });
+    reglages();
+    change();
+  },
+});
+const feuilleL = () => {
+  const c = K(),
+    { r, ou, tout } = lumPortee(),
+    F = [
+      html(
+        "div",
+        { class: "portee" },
+        [
+          ["region", "This region"],
+          ["province", "Its province"],
+          ["all", "Whole map"],
+        ].map(([k, n]) =>
+          html(
+            "button",
+            {
+              "aria-pressed": String(ou === k),
+              disabled: k !== "all" && !c.regions.length,
+              onclick: () => {
+                cielOu = k;
+                LUM.oublie();
+                reglages();
+                change();
+              },
+            },
+            n,
+          ),
+        ),
+      ),
+    ];
+  if (!tout && !r) {
+    F.push(html("p", { class: "legende" }, "Click a land on the map to hold it."));
+    return F;
+  }
+  F.push(
+    html("h3", {}, tout ? "The whole map" : ou === "province" ? r.province || "No province" : NR(r)),
+    ...LUM.panneau(),
+  );
+  return F;
+};
+/** the lands a light is being poured over : a ring of gold on each */
+const versees = (li) => {
+  if (!coules) return;
+  const c = K(),
+    L = centresR(c);
+  for (const i of coules) {
+    const q = L.get(i);
+    if (!q) continue;
+    const r = Math.max(1.6, cam.l * 0.03),
+      P = Array.from({ length: 41 }, (_, k) => [
+        q[0] + r * Math.cos((k * Math.PI) / 20),
+        q[1] + r * Math.sin((k * Math.PI) / 20),
+      ]);
+    li.push(
+      { P, large: Math.max(0.16, cam.l * 0.009), c: [0.12, 0.06, 0.02, 0.6] },
+      { P, large: Math.max(0.09, cam.l * 0.005), c: [1, 0.84, 0.4, 1] },
+    );
+  }
+};
+let centresM = null;
+const centresR = (c) => {
+  if (centresM?.a !== c.regions) {
+    const S = new Map();
+    const a = c.C.P.a;
+    for (let k = 0; k < a.length; k += 3) {
+      if (!a[k]) continue;
+      const q = S.get(a[k]) || [0, 0, 0],
+        [x, z] = c.centre(k % c.W, (k / c.W) | 0);
+      q[0] += x;
+      q[1] += z;
+      q[2]++;
+      S.set(a[k], q);
+    }
+    const m = new Map();
+    for (const [i, [x, z, n]] of S) {
+      const r = regionDe(c, i),
+        v = r && villeR(r);
+      m.set(i, v ? [v.x, v.z] : [x / n, z / n]);
+    }
+    centresM = { a: c.regions, m };
+  }
+  return centresM.m;
 };
 const feuilleC = () => {
   const n = coteC();
@@ -3751,7 +4146,7 @@ const ETAL = etagere({
     if (v.model !== m)
       Object.assign(v, {
         model: m,
-        scale: mont ? 0.8 : vie(m)?.size || 1,
+        scale: mont ? 0.8 : vie(m)?.size || (estMarque(m) ? Math.min(3, tailleMarque(m)) : 1),
         lean: mont ? 0 : pente(m),
         lift: vie(m)?.k === "lamp" ? 0.3 : 0,
         size: null,
@@ -4171,11 +4566,19 @@ function reglages(leger) {
                 pointeur();
                 setTimeout(reglages);
               }
-            : ["sculpt", "ground", "forest", "tint"].includes(o.id)
+            : ["sculpt", "ground", "forest", "tint", "rules"].includes(o.id)
               ? () => setTimeout(reglages)
-              : o.id === "river"
-                ? direPassage
-                : undefined,
+              : o.id === "dress"
+                ? () => {
+                    if (v.mode === "marks" && jeuLa)
+                      (async () => {
+                        for (const m of SEMES) if (!(await amene(m, ""))) return;
+                        dit("The marks are here: brush the land");
+                      })();
+                  }
+                : o.id === "river"
+                  ? direPassage
+                  : undefined,
         ),
       );
     else if (c.bois) {
@@ -4300,8 +4703,8 @@ function reglages(leger) {
             "aria-pressed": !!v[c.k],
             onclick: (e) => {
               v[c.k] = !v[c.k];
-              if (c.suite) {
-                c.suite(v);
+              if (c.suite || o.id === "rules") {
+                c.suite?.(v);
                 return void setTimeout(reglages);
               }
               e.currentTarget.setAttribute("aria-pressed", v[c.k]);
@@ -4309,7 +4712,21 @@ function reglages(leger) {
           },
         ),
       );
-    else F.push(curseur(c, o, o.id === "river" && c.k === "width" ? direPassage : undefined));
+    else
+      F.push(
+        curseur(
+          c,
+          o,
+          o.id === "river" && c.k === "width"
+            ? direPassage
+            : o.type === "land"
+              ? () => {
+                  TERRE.change();
+                  relisTerre();
+                }
+              : undefined,
+        ),
+      );
   }
   if (o.id === "river") F.push(html("p", { class: "legende", id: "passage" }, passageDe(v)));
   if (cases.length && o.id === "bulldoze") {
@@ -4337,7 +4754,34 @@ function reglages(leger) {
       ),
     );
   if (o.type === "ligne" && !pts.length) F[1].textContent += " Click or hold to draw, double-click to finish.";
+  if (o.type === "land")
+    F.push(
+      html(
+        "button",
+        { class: "gros", id: "pose-terre", disabled: true, onclick: () => TERRE.fait() },
+        sceau("valide", "miel"),
+        html("span", {}, "Set it down"),
+      ),
+      html("p", { class: "legende", id: "mots-terre", "aria-live": "polite" }),
+      html("p", { class: "legende mal", id: "mal-terre", role: "alert" }),
+    );
+  if (o.id === "light") F.push(...feuilleL());
   if (o.id === "claim") F.push(...feuilleR());
+  if (o.id === "rules")
+    F.push(
+      ...reglesVue(v, {
+        c: K(),
+        refait: () => {
+          reglages();
+          change();
+        },
+        fait: (op) => {
+          essaie(() => T.fait(op));
+          setTimeout(reglages);
+        },
+        vole: (t) => vole(t.x, t.z),
+      }),
+    );
   if (o.id === "coast") F.push(...feuilleC());
   if (o.id === "look") {
     const i = objet();
@@ -4530,7 +4974,9 @@ function reglages(leger) {
     );
   }
   S.replaceChildren(...F);
-  $("#panneau").classList.toggle("large", o.id === "place");
+  relisTerre();
+  if (neuf) S.scrollTop = 0;
+  $("#panneau").classList.toggle("large", o.id === "place" || o.id === "rules" || !!S.querySelector(".lum"));
   if (o.id === "place") ETAL.remet();
   pointeur();
 }
@@ -4558,19 +5004,24 @@ const GESTE = {
     seas: "water",
     harbour: "harbour",
     coasts: "coast",
+    siege: "town",
   },
   cire = (op) =>
     html(
       "span",
       { class: "fait" },
       icone(
-        op.op === "dress"
-          ? op.mode
-          : op.op === "forest" && op.mode === "clear"
-            ? "clear"
-            : op.op === "terrain" && op.mode === "open"
-              ? "open"
-              : GESTE[op.op] || op.op,
+        op.op === "mark"
+          ? op.what === "snow"
+            ? "snowfall"
+            : "rules"
+          : op.op === "dress"
+            ? op.mode
+            : op.op === "forest" && op.mode === "clear"
+              ? "clear"
+              : op.op === "terrain" && op.mode === "open"
+                ? "open"
+                : GESTE[op.op] || op.op,
       ),
       sceau(op.by === "you" ? "toi" : "ia", op.by === "you" ? "rouge" : "bleu"),
     );
@@ -4579,11 +5030,13 @@ const lieuDe = (op) =>
       ? op.points[op.points.length >> 1]
       : op.x != null
         ? [op.x, op.z]
-        : op.op === "sheet"
-          ? ((v) => (v ? [v.x, v.z] : null))(
-              [...K().villes, ...K().lieux].find((v) => clefFiche(v.en || v.nom) === clefFiche(op.name)),
-            )
-          : null,
+        : op.op === "land"
+          ? ((v) => v.va(...v.milieu))(voyage(K(), op))
+          : op.op === "sheet"
+            ? ((v) => (v ? [v.x, v.z] : null))(
+                [...K().villes, ...K().lieux].find((v) => clefFiche(v.en || v.nom) === clefFiche(op.name)),
+              )
+            : null,
   matiere = (s) => (s || "").replaceAll("_", " ");
 const raconte = (op) =>
   op.note?.title ||
@@ -4606,6 +5059,9 @@ const raconte = (op) =>
     banks: "Set the banks of a bridge",
     claim: `Moved the border of ${(regionDe(K(), op.region) || {}).name || "a region"}`,
     regions: op.tidy ? "Tidied the borders" : op.all ? "Drew every border anew" : "Shared the land among the towns",
+    light: op.light
+      ? `${op.light.name || CIELS[op.light.mood].name}${op.all ? " over the whole map" : ` over ${op.regions.length > 1 ? op.regions.length + " regions" : (regionDe(K(), op.regions[0]) || {}).name || "a region"}`}`
+      : "Gave lands back to the light of the map",
     province:
       op.capital != null
         ? `${(regionDe(K(), op.regions[0]) || {}).name || "A region"} ${op.capital ? "leads its province" : "no longer leads its province"}`
@@ -4627,6 +5083,7 @@ const raconte = (op) =>
     ridge: "Raised a mountain range",
     pass: "Carved a pass",
     ramp: "Built a ramp",
+    land: op.turn ? "Moved and turned a piece of land" : "Moved a piece of land",
     river: op.name ? `The ${op.name} flows` : "Drew a river",
     water:
       { fill: "Filled a hollow", ford: "Opened a ford", fall: "Made a waterfall", dry: "Dried up the water" }[
@@ -4645,6 +5102,23 @@ const raconte = (op) =>
         : op.mode === "blend"
           ? "Softened a border"
           : `Painted ${matiere(op.texture)}`,
+    mark:
+      op.what === "snow"
+        ? { lay: "Laid snow", melt: "Melted the snow", clear: "Left the snow to the height" }[op.mode]
+        : op.what === "corruption"
+          ? {
+              spread: "Opened land to corruption",
+              guard: "Kept land from corruption",
+              clear: "Left corruption to the land",
+            }[op.mode]
+          : op.value
+            ? `${{ climate: "Climate", losses: "Losses", battles: "Battlefield" }[op.what]}: ${(COUCHES[op.what].L[op.value] || {}).name}`
+            : {
+                climate: "Left the climate to the land",
+                losses: "Took losses away",
+                battles: "Left the battlefields to the land",
+              }[op.what],
+    siege: op.map ? `Siege of ${op.town}: ${SIEGES[op.map].name}` : `${op.town}: besieged as its people`,
     tint:
       {
         light: "Lightened the ground",
@@ -4654,6 +5128,7 @@ const raconte = (op) =>
       }[op.mode] || "Tinted the ground as the land asks",
     dress: {
       fields: "Laid out fields",
+      marks: "Laid marks on the ground",
       rocks: "Scattered rocks",
       flowers: "Sowed flowers",
       clear: "Cleared fields and rocks",
@@ -7011,12 +7486,19 @@ $("#gestes").append(
   ),
 );
 $("#vues").append(
-  explique(html("button", { id: "revient", hidden: "", onclick: reviens }, trait("revient")), {
-    n: "Back to where you were",
-    a: "Every jump, to a warning, a town or the whole map, can be walked back.",
-    k: "Backspace",
-    cote: "bas",
-  }),
+  explique(
+    html(
+      "button",
+      { id: "revient", hidden: "", "aria-label": "Back to where you were", onclick: reviens },
+      trait("revient"),
+    ),
+    {
+      n: "Back to where you were",
+      a: "Every jump, to a warning, a town or the whole map, can be walked back.",
+      k: "Backspace",
+      cote: "bas",
+    },
+  ),
   ...VUESN.map(([n, a, f]) => explique(html("button", { onclick: f }, n), { n, a, cote: "bas" })),
 );
 $("#calques").append(
@@ -7618,7 +8100,14 @@ function guide(o) {
   G.hidden = false;
   G.replaceChildren(
     ...PAS.map(([k, n, a]) =>
-      html("div", { class: "pas", "data-k": k }, dessinSouris(k), html("b", {}, n), html("small", {}, a), cachet()),
+      html(
+        "div",
+        { class: "pas", "data-k": k },
+        dessinSouris(k),
+        html("b", {}, n),
+        html("small", {}, k === "gauche" && outil.type !== "main" ? "Space + drag" : a),
+        cachet(),
+      ),
     ),
     html("button", { "aria-label": "Close the first steps", onclick: () => guide(false) }, sceau("ferme", "miel")),
   );
@@ -7751,6 +8240,8 @@ function image1(n) {
       besoin = true;
     }
     if (outil.id === "coast") rivages(li);
+    if (outil.type === "land") TERRE.lignes(li, cam.l);
+    versees(li);
     if (Zc.length && calque.gardes && cam.l < 90 && ["trait", "ligne", "point"].includes(outil.type)) {
       let n = 0;
       for (const q of Zc) {
@@ -7813,12 +8304,21 @@ function image1(n) {
     const rase = designe(),
       o = {
         rase,
-        lumiere: calque.lumiere ? "game" : "neutral",
+        lumiere: outil.id === "light" ? cielVu || "game" : calque.lumiere ? "game" : "neutral",
         jeu: calque.jeu ? 1 : 0,
         relief: calque.relief ? 1 : 0,
         pente: calque.pente ? 1 : 0,
-        regions: K().regions.length && (calque.regions || outil.id === "claim") ? 1 : 0,
-        region: outil.id === "claim" ? paysC : 0,
+        regions: !K().regions.length
+          ? 0
+          : outil.id === "light"
+            ? cielOu !== "all"
+              ? 0.4
+              : 0
+            : calque.regions || outil.id === "claim"
+              ? 1
+              : 0,
+        region: outil.id === "claim" || (outil.id === "light" && cielOu === "region") ? paysC : 0,
+        voile: outil.id === "rules" ? val.rules.what : null,
         sansArbres: !calque.arbres,
         vite: !!actif,
         brume: borne(1 - (cam.l - 60) / 60, 0, 1) * (1 - lisse(borne((cam.t - 0.8) / 0.3, 0, 1))),
@@ -7870,7 +8370,13 @@ function image1(n) {
     if (R.pousse > n) besoin = true;
     if (compare && avantV) {
       const x = Math.round(L * part);
-      R.dessine(avantV, c, L, H, null, { ...o, pinceau: null, lignes: [], ciseaux: [0, 0, x, H] });
+      R.dessine(avantV, c, L, H, null, {
+        ...o,
+        ...(typeof o.lumiere === "object" ? { lumiere: "game" } : {}),
+        pinceau: null,
+        lignes: [],
+        ciseaux: [0, 0, x, H],
+      });
       R.dessine(V, c, L, H, null, { ...o, ciseaux: [x, 0, L - x, H] });
     } else R.dessine(V, c, L, H, null, o);
     etiq();
@@ -7883,6 +8389,16 @@ function image1(n) {
     pied();
   }
 }
+let sousC = "",
+  sousF = null;
+const sousR = (w) => {
+  const k = w + K().passe.length + (K().passe.at(-1)?.op.id || "") + (geste?.op?.points.length || "");
+  if (k !== sousC) {
+    sousC = k;
+    sousF = finale(K(), w);
+  }
+  return sousF;
+}; // what every hex wears, kept until a gesture
 let piedT = "",
   vueT = -2;
 function pied() {
@@ -7902,6 +8418,12 @@ function pied() {
     const [x, z] = sol0,
       h = hexDe(K(), x, z);
     t = `Hex ${h.join(", ")}   \u00b7   height ${K().haut(x, z).toFixed(1)}   \u00b7   slope ${Math.round(degres(K(), ...centreDe(K(), ...h)))}\u00b0   \u00b7   ${{ plaine: "plain", prairie: "meadow", collines: "hills", bois: "woods", foret_dense: "deep forest", marais: "marsh", montagne: "mountain, closed", infranchissable: "rock, closed", vallee_ou_passe: "pass", riviere: "river, armies wade it", fleuve_navigable: "great river, ships only", riviere_infranchissable: "deep river, closed", lac: "lake", mer: "sea", foret_infranchissable: "closed forest", bois_infranchissable: "closed woods", collines_boisees: "wooded hills" }[K().classe(x, z)] || K().classe(x, z)}${K().val("R", x, z) ? ", road" : ""}`;
+  }
+  if (sol0 && outil.id === "rules") {
+    const w = val.rules.what,
+      k = caseP(K(), ...sol0),
+      d = k >= 0 && COUCHES[w].L && dessous(K(), w, k, sousR(w));
+    if (d) t += `   \u00b7   ${WHAT[w][0].toLowerCase()}: ${d}`;
   }
   if (sol0 && Z.length) {
     const l = zonesEn(K(), ...sol0, Zi);
@@ -7945,7 +8467,8 @@ try {
     if (o && o !== outil) choisitOutil(o);
     if (m.modele && b.sc.modeles[m.modele]) {
       val.place.model = m.modele;
-      val.place.scale = b.sc.modeles[m.modele].sorte === "mont" ? 0.8 : 1;
+      val.place.scale =
+        b.sc.modeles[m.modele].sorte === "mont" ? 0.8 : estMarque(m.modele) ? Math.min(3, tailleMarque(m.modele)) : 1;
       reglages();
       dit(nomObjet({ m: m.modele }) + " is on this map now: click on the ground to place it", false, 6000);
     }

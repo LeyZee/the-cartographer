@@ -24,6 +24,7 @@ class Material:
     saturation: float = 1.0
     tinted: bool = False
     shades: tuple = ()  # three (red, green, blue, saturation): plants mix them vertex by vertex
+    flat: bool = False  # laid on the ground like paint
 
     @property
     def gain(self):
@@ -128,6 +129,8 @@ class Library:
         if not data or data[:4] != b"RMV2":
             return None
         count, _, _, at = struct.unpack_from("<IIII", data, 140)
+        if len(data) >= at + 336 and struct.unpack_from("<H", data, at)[0] == DECAL:
+            return mark(data[at + 80 : at + 336])
         parts = []
         for i in range(count):
             _, _, size, v_at, v_count, i_at, i_count = struct.unpack_from("<HHIIIII", data, at)
@@ -173,6 +176,24 @@ class Library:
                 for points, *rest in self.model(name) or []:
                     parts.append((points @ matrix + place, *rest))
         return parts
+
+
+DECAL = 100  # the material of a mark on the ground
+
+
+def mark(field, cells=8):
+    """A mark laid flat. Its model is a box one unit wide that throws a picture down ; it names that picture without its ending.
+    Here it is a sheet of small cells, which the window drapes over the ground."""
+    name = field.split(b"\0")[0].decode("latin-1").replace("\\", "/").lower() + "_base_colour.dds"
+    u, v = np.meshgrid(*[np.linspace(0, 1, cells + 1)] * 2)
+    corner = np.arange(cells * (cells + 1)).reshape(cells, cells + 1)[:, :-1].ravel()
+    below = corner + cells + 1
+    triangles = np.concatenate(
+        [np.stack([corner, below, corner + 1], 1), np.stack([corner + 1, below, below + 1], 1)]
+    )
+    points = np.stack([u.ravel() - 0.5, np.zeros(u.size), v.ravel() - 0.5], 1)
+    uv = np.stack([u.ravel(), v.ravel()], 1).astype(np.float32)
+    return [(points, uv, triangles.astype(np.int64), Material(name, True, flat=True), None)]
 
 
 def _names(data):

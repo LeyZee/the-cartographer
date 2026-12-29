@@ -75,6 +75,7 @@ class Scene:
                 "feuille": int(leaves),
                 "sous": int("gen_grass" in path.lower()),
                 "mont": int(kind == "mont"),
+                **({"plat": 1} if material.flat else {}),
                 "gain": [1, 1, 1] if kind == "mont" else list(material.gain),
                 **({"trois": material.shades} if material.shades else {}),
             }
@@ -268,6 +269,10 @@ def build(name, source, folder):
         "prefabs": {k: v for k, v in TOWNS.items() if "ville:" + k in scene.models},
         "cree": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
+    by_hand = os.path.join(source.path, F.PAINTED)
+    if os.path.exists(by_hand):  # tint, snow, land rules, lights : the window lays them again when it opens the map
+        shutil.copyfile(by_hand, os.path.join(folder, F.PAINTED))
+        description["painted"] = True
     with open(os.path.join(folder, "scene.json"), "w", encoding="utf-8") as file:
         json.dump(description, file, ensure_ascii=False)
     if data.get("regions"):  # the lands, and whose hex is whose, as they went out

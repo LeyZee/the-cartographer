@@ -1,6 +1,7 @@
 // table.js - loads a map and keeps it in step with the server : what I draw shows at once, what others draw arrives in the server's order.
 import { Carte, marqueNeuve } from "./noyau.js";
 import { regionsDe } from "./regions.js";
+import { lisPeinture } from "./painted.js";
 export const poste = (nom, a, b, type) =>
   fetch(`/api/carte/${nom}/${a}`, {
     method: "POST",
@@ -63,6 +64,22 @@ export async function chargeBase(nom, dit = () => {}) {
   {
     const r = await fetch(`/cartes/${nom}/base/regions.json`);
     if (r.ok) Object.assign(b, regionsDe(await r.json(), b.sc.hex));
+  }
+  if (b.sc.painted) {
+    const r = await fetch(`/cartes/${nom}/base/painted.json`);
+    if (r.ok)
+      b.peint = await lisPeinture(
+        await r.json(),
+        b.sc.hex,
+        async (t) =>
+          new Uint8Array(
+            await new Response(
+              new Blob([Uint8Array.from(atob(t), (q) => q.charCodeAt(0))])
+                .stream()
+                .pipeThrough(new DecompressionStream("deflate")),
+            ).arrayBuffer(),
+          ),
+      );
   }
   return b;
 }

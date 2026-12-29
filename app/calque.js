@@ -116,7 +116,7 @@ function retrouve(c, op) {
   for (const q of O) q[0] = la.get(q[0]) || q[0];
   return true;
 }
-const PAPIERS = new Set(["claim", "regions", "seas", "province", "holding"]); // borders lie on the map, not in the ground
+const PAPIERS = new Set(["claim", "regions", "seas", "province", "holding", "light"]); // borders lie on the map, not in the ground
 const NIVEAU = (op) =>
   op.op === "river" ||
   op.op === "bend" ||

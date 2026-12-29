@@ -16,5 +16,19 @@
       "Environ 2 800 objets du jeu au choix",
       "Un seul fichier à installer, et des mises à jour toutes seules"
     ]
+  },
+  "0.3.0": {
+    "en": [
+      "A light for each land: fourteen are ready",
+      "A workshop to tune a light, mix two, and keep your own",
+      "Move an island or a valley, with all that stands on it",
+      "Snow, climates, losses, corruption and battlefields, by brush"
+    ],
+    "fr": [
+      "Une lumière pour chaque région : quatorze sont prêtes",
+      "Un atelier pour régler une lumière, en mélanger deux, garder la sienne",
+      "Déplacer une île ou une vallée, avec tout ce qui est dessus",
+      "Neige, climats, pertes, corruption et champs de bataille au pinceau"
+    ]
   }
 }

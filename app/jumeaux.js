@@ -225,6 +225,36 @@ export function suivent(c, op, { assied }) {
       continue;
     }
     if (op.op === "link" && op.off) continue;
+    if (op.op === "land") {
+      // a copy taken whole goes with the land, its frame too ; one that was cut, or partly covered, goes on its own
+      for (const [g, M] of [...C]) {
+        const L = [...M.values()],
+          b = L.filter((i) => avant.has(i.id));
+        if (!b.length) continue;
+        const e = b.find((i) => i.t.hold !== "on") || b[0],
+          a = avant.get(e.id);
+        if (
+          b.length < L.length ||
+          !a ||
+          [...avant].some(([id, q]) => q?.t?.set === set && q.t.group === g && !c.inst.get(id))
+        ) {
+          delies(g);
+          continue;
+        }
+        const F = a.t.of,
+          u = ((op.turn || 0) * Math.PI) / 180,
+          x = F[0] - a.p[0],
+          z = F[1] - a.p[2],
+          N = [
+            net(e.p[0] + x * Math.cos(u) + z * Math.sin(u)),
+            net(e.p[2] - x * Math.sin(u) + z * Math.cos(u)),
+            net(rond(F[2] + (op.turn || 0))),
+            ...F.slice(3),
+          ];
+        for (const i of L) met(i, { ...i.t, of: N });
+      }
+      continue;
+    }
     // a group made or broken by hand takes the copy out of the set
     if (op.group !== undefined) {
       for (const i of [...c.inst.values()])

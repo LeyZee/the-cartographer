@@ -128,6 +128,23 @@ try {
   await writeFile(join(D, "build.json"), JSON.stringify(G.map((g) => ({ ...g, args: { map: "example", ...g.args } }))));
   r = await cmd(["run", join(D, "build.json")]);
   ok("a file of gestures", r.code === 0 && /Codeville|gesture g/.test(r.o), r.e || r.o.split("\n").slice(-2).join(" "));
+  {
+    const f = join(D, "refused.json");
+    await writeFile(
+      f,
+      JSON.stringify([
+        { tool: "place_town", args: { name: "Lost", at: [9000, 3] } },
+        { tool: "place_town", args: { name: "Never", at: [10, 10] } },
+        { tool: "check", args: {} },
+      ]),
+    );
+    const q = await cmd(["run", f, "--map", "example"]);
+    ok(
+      "a refused gesture stops the file, and says what was left",
+      q.code === 1 && /off the map/.test(q.o) && /Step 3 of the file was not run/.test(q.e) && !/Never done/.test(q.o),
+      q.e,
+    );
+  }
   r = await dit("measure_march", { from: "Codeville", to: "Aubercourt" });
   ok("an army walks there", /turns/.test(r.j.text), r.j.text);
   r = await dit("draw_road", { points: ["Codeville", "Aubercourt"], widht: 1 });
@@ -227,7 +244,7 @@ try {
   r = await cmd(["guide"]);
   ok(
     "one page holds everything",
-    r.o.length < 16000 && /EVERY TOOL/.test(r.o) && /RECIPE/.test(r.o),
+    r.o.length < 17000 && /EVERY TOOL/.test(r.o) && /RECIPE/.test(r.o),
     r.o.length + " letters",
   );
   r = await cmd(["guide", "water"]);

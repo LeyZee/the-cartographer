@@ -12,6 +12,8 @@ import { HEX_U, borne, hexDe as hexVrai } from "./app/noyau.js";
 import { SIGNES } from "./app/lecture.js";
 import { GUIDE, REMEDES } from "./guide.mjs";
 import { CLIMATS } from "./app/climats.js";
+import { CIELS, TEMPS, FINS, lisCiel, melange } from "./app/ciels.js";
+import { FIELDS, LOSSES, SIEGES } from "./app/rules.js";
 import { BOIS } from "./app/bois.js";
 import { PEUPLES, VILLES_DU_JEU as VILLES, peupleDuModele, rangDuModele } from "./app/peuples.js";
 import { GENRES, cherche, feux, fiche, nu } from "./app/objets.js";
@@ -351,6 +353,96 @@ const G = {
     ["town", "holds_a_region"],
     (k, a) => ({ op: "holding", town: a.town, land: a.holds_a_region }),
   ],
+  set_light: [
+    "Light and weather of some regions, or of the whole map. The screen takes the light of the land the camera looks at, and passes softly to the next. The game lights its map the same way. set goes to the last detail; mix goes part of the way to another light. look shows it.",
+    {
+      light: S(
+        "A ready-made light. " +
+          Object.entries(CIELS)
+            .map(([k, q]) => k + ": " + q.words)
+            .join("; ") +
+          ". none gives these lands back to the light of the map",
+        [...Object.keys(CIELS), "none"],
+      ),
+      regions: {
+        type: "array",
+        items: { type: "string" },
+        minItems: 1,
+        maxItems: 400,
+        description: "Names of regions, of their towns, or of whole provinces. Leave it out to light the whole map",
+      },
+      sun: N("Strength of the sun, -1 to 1", -1, 1),
+      shade: N("Light left in the shadows, -1 to 1", -1, 1),
+      warmth: N("From cold, -1, to warm, 1", -1, 1),
+      haze: N("From clear, -1, to misty, 1", -1, 1),
+      weather: S("Another weather than the one of this light", Object.keys(TEMPS)),
+      set: {
+        type: "object",
+        description: `Fine settings of the game's own light file, smallest..greatest (usual) of its 46 campaign lights: ${Object.entries(
+          FINS,
+        )
+          .map(
+            ([k, d]) =>
+              k +
+              " " +
+              (d.among
+                ? Object.keys(d.among).join("|")
+                : d.rgb
+                  ? "[r,g,b] 0..1"
+                  : d.min + ".." + d.max + (d.usual != null ? " (" + d.usual + ")" : "")),
+          )
+          .join("; ")}. Seen in the game: ${Object.keys(FINS)
+          .filter((k) => FINS[k].seen)
+          .join(", ")}; the others not yet`,
+      },
+      mix: {
+        type: "object",
+        additionalProperties: false,
+        required: ["with", "part"],
+        description: "Go part of the way from this light to another",
+        properties: {
+          with: S("The other ready-made light", Object.keys(CIELS)),
+          part: N("0 is this light, 1 the other", 0, 1),
+        },
+      },
+      name: S("A name for this light, 40 letters at most"),
+    },
+    ["light"],
+    async (k, a) => ({
+      op: "light",
+      ...(a.regions
+        ? {
+            regions: [
+              ...new Set(
+                a.regions.flatMap((n) => {
+                  const P = k.e.regions.filter(
+                    (r) => !r.sea && r.province && r.province.toLowerCase() === n.trim().toLowerCase(),
+                  );
+                  return P.length ? P.map((r) => r.id) : [paysDe(k, n).id];
+                }),
+              ),
+            ],
+          }
+        : { all: true }),
+      light:
+        a.light === "none"
+          ? null
+          : ((q) => (a.mix ? net({ ...melange(q, { mood: a.mix.with }, a.mix.part), name: a.name }) : q))(
+              lisCiel(
+                net({
+                  mood: a.light,
+                  sun: a.sun,
+                  shade: a.shade,
+                  warmth: a.warmth,
+                  haze: a.haze,
+                  weather: a.weather,
+                  set: a.set,
+                  name: a.name,
+                }),
+              ),
+            ),
+    }),
+  ],
   set_province: [
     "Put regions in a province, or give one region another name. The provinces of the game hold four regions at most, side by side.",
     {
@@ -489,6 +581,34 @@ const G = {
     },
     ["points"],
     (k, a) => ({ op: "ramp", points: ligne(k, a.points), width: u(a.width ?? 3.6), open: a.open ?? true }),
+  ],
+  move_land: [
+    "Move a whole piece of land, turned if you like: its relief, grounds, woods, towns, roads, whole rivers and lakes, regions and armies go with it. The hole closes by itself, with sea around an island. It refuses to cut a town, a lake or a river, to cover a town, and to leave the map.",
+    {
+      outline: {
+        ...POINTS,
+        minItems: 3,
+        description: "The line around the land, [column, row] hexes, at least 3 hexes away from any town",
+      },
+      by: {
+        type: "array",
+        items: { type: "number" },
+        minItems: 2,
+        maxItems: 2,
+        description: "How far: columns east, rows south",
+      },
+      turn: N("Degrees, clockwise seen from above", -360, 360),
+      edge: N("Hexes over which its edge melts into the new ground, default 2.5", 0.5, 12),
+    },
+    ["outline"],
+    (k, a) => ({
+      op: "land",
+      zone: ligne(k, a.outline),
+      dx: +((a.by?.[0] || 0) * k.UX).toFixed(3),
+      dz: +(-(a.by?.[1] || 0) * k.UZ).toFixed(3),
+      turn: a.turn || 0,
+      fade: a.edge ?? 2.5,
+    }),
   ],
   draw_river: [
     "Draw a river. It digs its bed and flows from its higher end to its lower one without ever climbing. Existing roads that meet it are bridged. An end within 1.5 hexes of a river, a lake, the sea or the edge is tied to it: a real confluence, at the right level, turned the way the water goes. The answer says what each end was tied to.",
@@ -706,12 +826,59 @@ const G = {
       edge: a.soft_edge ?? 0.8,
     }),
   ],
+  paint_snow: [
+    "Lay snow on the ground, or melt it: more or less than the height alone gives. Thin on roads and around towns.",
+    {
+      points: POINTS,
+      radius: N("In hexes", 0.5, 40),
+      mode: S("Default lay. clear: as the height says", ["lay", "melt", "clear"]),
+      strength: N("Default 0.8", 0.05, 1),
+      soft_edge: N("Default 0.5", 0.1, 1),
+    },
+    ["points", "radius"],
+    (k, a) => ({
+      op: "mark",
+      what: "snow",
+      points: ligne(k, a.points),
+      radius: u(a.radius),
+      mode: a.mode || "lay",
+      strength: a.strength ?? 0.8,
+      edge: a.soft_edge ?? 0.5,
+    }),
+  ],
+  set_land_rule: [
+    "Say hex by hex what the land does, over what it says by itself: its climate, the losses of armies that stop there, the kind of battlefield, the look of corruption. guide rules says how to choose.",
+    {
+      rule: S("Which one", ["climate", "losses", "battles", "corruption"]),
+      value: S(
+        "Empty: as the land says. corruption: spread or guard. The others: a key; a wrong one gets the whole list back",
+      ),
+      points: POINTS,
+      radius: N("In hexes, default 3", 0.5, 40),
+      whole_region: B("Fill the whole region under each point instead"),
+    },
+    ["rule", "points"],
+    (k, a) => ({
+      op: "mark",
+      what: a.rule,
+      points: ligne(k, a.points),
+      radius: u(a.radius ?? 3),
+      ...(a.rule === "corruption" ? { mode: a.value || "clear", strength: 1 } : { value: a.value || "" }),
+      ...(a.whole_region ? { whole: true } : {}),
+    }),
+  ],
+  set_siege_map: [
+    "Which map of the game a town is besieged on. By itself, that of its people.",
+    { town: S("Its name"), map: S("Empty: that of its people", ["", ...Object.keys(SIEGES)]) },
+    ["town"],
+    (k, a) => ({ op: "siege", town: a.town, map: a.map || "" }),
+  ],
   dress: [
-    "Fields (wheat, crops, vines, in parcels along the nearest road), rocks (boulders in heaps) or flowers and bushes, along a line or at a point. They keep off roads, water and towns. Clear removes them and leaves the trees. A whole kingdom is too large for them: open a region of it first.",
+    "Fields (wheat, crops, vines, in parcels along the nearest road), rocks (boulders in heaps), marks (mud, stones and roots laid flat on the ground, by where they fall; they come from the game) or flowers and bushes, along a line or at a point. They keep off roads, water and towns. Clear removes them and leaves the trees. A whole kingdom is too large for them: open a region of it first.",
     {
       points: POINTS,
       radius: N("In hexes", 0.5, 30),
-      mode: S("What to lay down", ["fields", "rocks", "flowers", "clear"]),
+      mode: S("What to lay down", ["fields", "rocks", "marks", "flowers", "clear"]),
       density: N("Default 1", 0.2, 3),
     },
     ["points", "radius", "mode"],
@@ -1264,11 +1431,7 @@ const G = {
   ],
 };
 /** what can be said of any gesture */
-const DIRE = {
-  title: S("Name in the history"),
-  why: S("Source or reason"),
-  proposed: B("Undecided by the person, default true"),
-};
+const DIRE = { title: S("For the history"), why: S("Source or reason"), proposed: B("Undecided, default true") };
 const cle = (w) => `${w.type}|${Math.round(w.x / 2)}|${Math.round(w.z / 2)}`,
   remede = (w) => (w.fix ? `fix_warnings with type ${w.type}` : REMEDES[w.type]),
   dit = (w) => `${w.level > 1 ? "!" : "-"} [${w.type}] ${w.text} (hex ${w.hex.join(", ")})`;
@@ -1392,6 +1555,7 @@ const NOMMENT = new Set([
   "name_landmark",
   "share_land",
   "set_province",
+  "set_light",
   "set_harbour",
   "set_holding",
   "move_object",
@@ -1466,6 +1630,7 @@ async function gestes(k, liste, voir, blanc) {
       compte(ap),
     ],
     C = [texte(T.join("\n"))];
+  C.refused = !!rate;
   if (voir !== false && liste.some(([n]) => n !== "edit_campaign" && n !== "write_sheet"))
     try {
       C.push(await photo(k, cadre(k, P.length ? P : [[k.e.u[0] / 2, k.e.u[1] / 2]])));
@@ -2498,7 +2663,7 @@ const signe = (o) => {
 const signes = () =>
   `* is needed. at, from, to: [column, row] or a name. points: a list of them. Every tool also takes map. Those that draw also take title, why, proposed, picture and dry_run. help <tool> says what one parameter means.
 ` + OUTILS.map(signe).join("\n");
-const MAP = { map: S("Default: the last map named") },
+const MAP = { map: S("Default: the last one") },
   LIT = new Set([
     "map_overview",
     "start_sheet",
@@ -2650,8 +2815,9 @@ async function commande() {
         writeFileSync(out, Buffer.from(im.data, "base64"));
         brutes || console.log("Picture: " + out);
       }
-      if (r.isError) process.exitCode = 1;
-      return !r.isError;
+      const bon = !r.isError && !r.content.refused;
+      if (!bon) process.exitCode = 1;
+      return bon;
     };
   if (typeof table === "string") courante = table;
   if (n === "stop") {
@@ -2708,9 +2874,32 @@ async function commande() {
   if (n === "run") {
     const L = await entree(s && s !== "-" && s[0] !== "@" ? "@" + s : s);
     if (!Array.isArray(L)) throw Error('A run is a list of {"tool": "...", "args": {...}}');
-    for (const [i, q] of L.entries()) {
-      brutes || console.log(`\n# ${i + 1}. ${q.tool}`);
-      if (!(await joue(q.tool, q.args))) return;
+    for (let i = 0; i < L.length;) {
+      const q = L[i],
+        seul = (p) => brutes || !G[p.tool] || p.args?.picture != null || p.args?.dry_run;
+      let j = i + 1;
+      if (!seul(q)) while (j < L.length && j - i < 60 && !seul(L[j]) && L[j].args?.map === q.args?.map) j++; // gestures that follow each other go together : one check for all of them, not two for each
+      brutes || console.log(j - i > 1 ? `\n# ${i + 1} to ${j}. ${j - i} gestures` : `\n# ${i + 1}. ${q.tool}`);
+      if (
+        !(j - i > 1
+          ? await joue("draw_many", {
+              ...(q.args?.map ? { map: q.args.map } : {}),
+              gestures: L.slice(i, j).map((p) => {
+                const { map, ...args } = p.args || {};
+                return { tool: p.tool, args };
+              }),
+            })
+          : await joue(q.tool, q.args))
+      ) {
+        if (j < L.length)
+          console.error(
+            j + 1 === L.length
+              ? `Step ${L.length} of the file was not run.`
+              : `Steps ${j + 1} to ${L.length} of the file were not run.`,
+          );
+        return;
+      }
+      i = j;
     }
     return;
   }

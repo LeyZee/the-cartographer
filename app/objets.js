@@ -94,6 +94,7 @@ export const GENRES = [
   ["fx", "Fire, smoke, mist"],
   ["lamp", "Lights"],
   ["sound", "Sounds"],
+  ["mark", "Marks on the ground"],
   ["rock", "Rocks and cliffs"],
   ["mount", "Mountains"],
   ["plant", "Plants"],
@@ -107,6 +108,7 @@ export const GENRES = [
 ];
 // the first rule that fits gives the kind ; n is the name of the file, d its folder
 const REGLES = [
+  ["mark", (b, d) => d.includes("/decals/")],
   ["mount", (n, d) => /\/mountains?\//.test(d)],
   ["rock", (n, d) => /gen_cracks|\/lava\/|\/oil\/|\/moons\/|glacial_lake/.test(d)],
   ["farm", (n) => /farm_|ricepaddy|vineyard|wooden_cart|gen_fence|flowerbed/.test(n)],

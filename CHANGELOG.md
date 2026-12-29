@@ -4,6 +4,37 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 
 *Not seen in the game yet* means that it works in the window, and that we have not looked at it inside WARHAMMER III.
 
+## 0.3.0
+
+**New**
+
+- **Light**, a tool of its own (key `/`): give the whole map a light, and another one to any land. Fourteen are ready, from a clear meadow to smoke and embers.
+- The export carries the lights of your map in one more file, `light.json`.
+- **A workshop for the light.** Move the sun's strength, the shadows, the haze, the low mist, the colours, the weather and the snow on the ground, mix two lights, and keep yours under a name.
+- **Move land**, a tool of its own (key `'`): draw a line around an island or a valley, pull it elsewhere, turn it by its ring. Its towns, woods, roads, whole rivers and lakes, regions and armies go with it, and one undo
+  brings it back (*not seen in the game yet*).
+- **Snow**, a tool of its own (key `Z`): lay snow, or melt it. It adds to the snow of the heights, and stays thin on roads and around towns. Seen in the game: it lies where it was painted.
+- **Land rules**, a tool of its own (key `\`): paint, by hand or a whole region at once, the climate, the losses of armies that stop there, where corruption shows first, and the battlefields. The land answers by itself
+  where you paint nothing. Each town also has the map of its siege. Seen in the game: an army that camps on a painted swamp loses men each turn. The rest is *not seen in the game yet*.
+- **Marks on the ground**: mud, stones, cobbles, roots and leaves of the game, laid flat on the land. Place them one by one with *Objects*, or brush them with *Fields*. Seen in the game, flat on the ground.
+- The export carries all of this, and the tint, in pictures of their own. A map opened again from its export keeps its tint, snow, land rules, lights and campaign sheet.
+- **For an AI or a script**: `set_light` chooses, tunes, mixes and names a light, `move_land` moves a piece of land, and `paint_snow`, `set_land_rule` and `set_siege_map` do what their names say.
+- **A list of gestures in a file is drawn much faster**: 233 of them took over six minutes, they now take 17 seconds. A refused gesture stops the file, and the steps left are named.
+
+**Better**
+
+- The fourteen lights look closer to the game. We photographed each one in WARHAMMER III, over a meadow and a town, and corrected the window with those pictures: the warm ones were too orange, and the grey ones too dark.
+
+**Corrected**
+
+- In a window under about 1,150 pixels high, the bottom of a long sheet was out of reach (*Light*, *Forest*, *Borders*). It scrolls now, and *Light* takes the whole height.
+- When a piece of land moved, about half of its hexes could take the region of the hex above or below. Each border keeps its shape now.
+- In a low window, the last tools of the bar and the end of the *View* menu were cut.
+- In French, the names of the grounds and some lines were still in English.
+- With a light on the map, the *History* page stayed shut and the window reported an error.
+- The first picture an AI asked for could come out without its sea and its relief. It is now the same as the next ones.
+- The folder of a new map cannot be put inside the program's own list of maps any more, and a folder that could not be made leaves nothing behind.
+
 ## 0.2.0
 
 **New**

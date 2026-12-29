@@ -3,7 +3,7 @@
 import http from "node:http";
 import { execFile, spawn } from "node:child_process";
 import { Worker } from "node:worker_threads";
-import { createReadStream, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { extname, join, normalize, sep } from "node:path";
 import { tmpdir } from "node:os";
@@ -43,6 +43,7 @@ import { accroche } from "./app/accroche.js";
 import { refus } from "./app/taille.js";
 import { factions } from "./factions.mjs";
 import { campagne, paysage } from "./app/campagne.js";
+import { fichierJeu, lisCiel } from "./app/ciels.js";
 import { perimes } from "./app/minicarte.js";
 import { rapporte } from "./minicarte.mjs";
 import { USES as IMAGES_DU_JEU } from "./retouches.mjs";
@@ -80,6 +81,10 @@ import { redresse, tronconEn } from "./app/voies.js";
 import { cases, ligne, places } from "./app/lecture.js";
 import { rejoue, releve, temoin } from "./app/calque.js";
 import { plan } from "./app/sentiers.js";
+import { SEMES } from "./app/marques.js";
+import { peinture } from "./app/painted.js";
+import { deflateSync } from "node:zlib";
+import { COUCHES, SIEGES, finale, images, legendes, terrainsDeBataille } from "./app/rules.js";
 import { contient, decale, ecart, pareil } from "./app/porte.js";
 
 let PORT = +(process.argv[process.argv.indexOf("--port") + 1 || 1e9] || process.env.CARTOGRAPHE_PORT || 4530),
@@ -368,7 +373,7 @@ const SIENNE =
     (!!POSE && normalize(CARTES) === normalize(POSE.maps)) || normalize(CARTES) === normalize(join(ICI, "maps")),
   RACINE = process.env.CARTOGRAPHE_DOCUMENTS || SIENNE ? racine() : join(CARTES, ".folders");
 if (!SIENNE) process.env.CARTOGRAPHE_TABLE_ESSAI = "1";
-const jugeIci = (p) => juge(p, { jeu: machine().game?.path, ici: ICI });
+const jugeIci = (p) => juge(p, { jeu: machine().game?.path, ici: ICI, cartes: CARTES });
 /** makes the folder of a new map when one is asked : a path, or "auto" for the usual place. Gives back what undoes it */
 async function loge(b) {
   if (b.folder == null || b.folder === "") return null;
@@ -405,7 +410,7 @@ const MODES = {
       mode: ["plant", "change", "clear"],
       species: ["auto", "lowland", "mountain", "snow", "shrubs", ...Object.keys(BOIS)],
     },
-    dress: { mode: ["fields", "rocks", "flowers", "clear"] },
+    dress: { mode: ["fields", "rocks", "marks", "flowers", "clear"] },
     terrain: { mode: ["block", "open"] },
     coast: { mode: ["beach", "cliff", "free"] },
     water: { mode: ["paint", "fill", "ford", "dry", "fall"], shore: ["beach", "cliff", "marsh"] },
@@ -486,6 +491,23 @@ function verifie(k, op) {
     if (typeof op.town !== "string" || typeof op.land !== "boolean")
       throw erreur('This gesture needs "town", a name, and "land", true or false');
   }
+  if (op.op === "light") {
+    if (
+      !op.all &&
+      !(
+        Array.isArray(op.regions) &&
+        op.regions.length &&
+        op.regions.length <= 2000 &&
+        op.regions.every(Number.isInteger)
+      )
+    )
+      throw erreur('This gesture needs "regions", a list of numbers, or "all": true for the whole map');
+    try {
+      op.light = lisCiel(op.light);
+    } catch (e) {
+      throw erreur(e.message);
+    }
+  }
   if (op.op === "province") {
     if (!(
       Array.isArray(op.regions) &&
@@ -536,6 +558,7 @@ function verifie(k, op) {
       "dress",
       "ground",
       "tint",
+      "mark",
       "terrain",
       "water",
       "claim",
@@ -599,6 +622,7 @@ function verifie(k, op) {
     terrain: ["radius", "mode"],
     claim: ["radius"],
     coast: ["radius", "mode"],
+    mark: ["what", ...(op.whole ? [] : ["radius"])],
     water: ["radius"],
     bulldoze: ["radius"],
     town: ["name", "x", "z"],
@@ -627,6 +651,33 @@ function verifie(k, op) {
     const f = propre(op);
     for (const n of ["text", "fields", "image"]) delete op[n];
     Object.assign(op, f);
+  }
+  if (op.op === "mark") {
+    const m = COUCHES[op.what];
+    if (!m) throw erreur(`"what" must be one of: ${Object.keys(COUCHES).join(", ")}`);
+    if (m.L) {
+      if (op.value != null && op.value !== "" && !Object.hasOwn(m.L, op.value))
+        throw erreur(`"value" must be one of: ${Object.keys(m.L).join(", ")}, or empty for what the land says`);
+    } else {
+      const l = op.what === "snow" ? ["lay", "melt", "clear"] : ["spread", "guard", "clear"];
+      if (!l.includes(op.mode)) throw erreur(`"mode" must be one of: ${l.join(", ")}`);
+    }
+    if (op.whole != null && typeof op.whole !== "boolean") throw erreur('"whole" is true or false');
+  }
+  if (
+    op.op === "siege" &&
+    (typeof op.town !== "string" || (op.map != null && op.map !== "" && !Object.hasOwn(SIEGES, op.map)))
+  )
+    throw erreur(
+      `This gesture needs "town", a name, and "map", one of: ${Object.keys(SIEGES).join(", ")}, or empty for the map of its people`,
+    );
+  if (op.op === "land") {
+    LIGNE("zone", op.zone, k.c);
+    if (op.zone.length < 3) throw erreur('"zone" is the outline of the land: three positions at least');
+    num("dx", -2 * LX, 2 * LX);
+    num("dz", -2 * LZ, 2 * LZ);
+    num("turn", -360, 720);
+    num("fade", 0.2, 12);
   }
   if (op.op === "region") throw erreur("There is no kingdom map in this version");
   if (op.op === "shape" && op.amount == null && op.target == null)
@@ -754,7 +805,7 @@ async function repete(k, L, auteur) {
           at: Date.now(),
         };
         if (op.op === "claim") op.region = num(op.region);
-        if (op.op === "province" && Array.isArray(op.regions)) op.regions = op.regions.map(num);
+        if (["province", "light"].includes(op.op) && Array.isArray(op.regions)) op.regions = op.regions.map(num);
         if (Array.isArray(op.points)) op.points = op.points.map((p) => quais.get(String(p)) || p); // a harbour went to its quay : the roads of the list go there too
         verifie(k, op);
         frais(k, op);
@@ -961,7 +1012,11 @@ async function exporte(k) {
   await ecris(k);
   const d = join(CARTES, k.nom, "export");
   await verse(k, join(d, "raw"));
-  const s = await lance("python", ["-u", join(ENGINE, "export.py"), k.nom], ICI);
+  const s = await lance("python", ["-u", join(ENGINE, "export.py"), k.nom], ICI),
+    lum = fichierJeu(k.c, k.nom),
+    fl = join(d, "output", "light.json");
+  if (lum) await writeFile(fl, JSON.stringify(lum, null, 1));
+  else await rm(fl, { force: true });
   return { folder: join(d, "output"), log: s.trim() };
 }
 /** the grounds, trees, mountains and houses of the game itself, for a map drawn from nothing : a small piece of the kingdom, cut out once and kept out of the list of maps. The richest place is taken, whatever the kingdom */
@@ -1042,6 +1097,20 @@ async function verse(k, t) {
     B = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength),
     seul =
       !c.regions.length && !/^neuf:/.test(k.sc.source || "") && c.villes.some((v) => !v.sans) ? partageSeul(c) : null;
+  const regle = images(c),
+    bat = terrainsDeBataille(c);
+  await Promise.all(
+    [
+      ["snow", regle.snow],
+      ["corruption", regle.corruption],
+      ["climate", finale(c, "climate")],
+      ["losses", finale(c, "losses")],
+      ["battles", bat.champ],
+      ["sieges", bat.siege],
+    ].map(([n, a]) => writeFile(join(t, n + ".bin"), a)),
+  );
+  await writeFile(join(t, "rules.json"), JSON.stringify(legendes(c)));
+  await writeFile(join(t, "painted.json"), JSON.stringify(peinture(c, (b) => deflateSync(b).toString("base64"))));
   await Promise.all([
     ...Object.entries(c.C).map(([n, q]) =>
       writeFile(join(t, n + ".bin"), B(n === "S" ? solDuJeu(c) : n === "P" && seul ? seul.a : q.a)),
@@ -1233,6 +1302,14 @@ async function apporte(k, m) {
 /** the town of the game a gesture asks for, when this map has never had one */
 const villeVoulue = async (k, op) => {
   let venu = false;
+  if (op?.op === "dress" && op.mode === "marks")
+    for (const m of SEMES)
+      if (!k.sc.modeles[m] && (await duJeu(m).catch(() => false)))
+        await apporte(k, m)
+          .then(() => {
+            venu = true;
+          })
+          .catch(() => {});
   if (op?.op === "dress" && (op.mode === "fields" || op.mode === "rocks"))
     for (const [m] of Object.values(CROQUIS))
       if (
@@ -1399,6 +1476,28 @@ async function traite(q, r) {
         throw erreur(e.message);
       }),
     );
+  }
+  if (p[1] === "lights") {
+    const f = join(CARTES, ".my-lights.json"),
+      lit = async () => {
+        try {
+          return JSON.parse(await readFile(f, "utf8"))
+            .map(lisCiel)
+            .filter(Boolean);
+        } catch {
+          return [];
+        }
+      };
+    if (q.method !== "POST") return json(r, await lit());
+    const { lights } = JSON.parse(await corps(q));
+    if (!Array.isArray(lights) || lights.length > 60)
+      throw erreur("A person keeps 60 lights at most: take one away first");
+    const L = lights.map(lisCiel);
+    if (L.some((l) => !l?.name)) throw erreur("Each light that is kept has a name");
+    const t = f + "." + randomBytes(4).toString("hex");
+    await writeFile(t, JSON.stringify(L, null, 1));
+    await rename(t, f);
+    return json(r, L);
   }
   if (p[1] === "towns") return json(r, await villesANous());
   if (p[1] === "factions") return json(r, factions() || []);

@@ -10,6 +10,19 @@ terrain_4px_per_hex.png        terrain classes, named in map.json
 roads_2px_per_hex.png          roads in the brown of the tile map
 roads_exact.png                the same at 4 points per hex, as the window draws them ; set aside too when the picture above changes
 objects.layer                  a Terry layer: mountains, houses, bridges, rocks
+color_overlay_8px_per_hex.png  the tint of the ground, for Terry's ColorOverlay. Only when the map has one
+snow_2px_per_hex.png           Terry's SnowMask: 255 is deep snow
+corruption_2px_per_hex.png     Terry's CorruptionMask, brightest where a corrupted land shows it first
+climate_per_hex.png            one number per hex, row 0 at the north, odd columns half a hex further north. Named in map.json
+losses_per_hex.png             the same for the attrition of the ground ; 0 is none
+battles/                       the three catchment pictures of the battle terrain: 2 points per hex and one row more, in the
+                               colours of the game's own zones
+
+painted.json                   what was laid by hand and that the pictures above cannot give back: tint, snow, land rules, lights, the
+                               sheet of the campaign, the map of each siege. Only The Cartographer reads it, to open the map again
+
+In map.json, land_rules names those numbers and zones, says which town is besieged on which map, and which of the five was
+painted by hand. None of them was seen in the game yet.
 
 In map.json, ship_bridges lists the bridges over rivers that ships sail: the water hexes of each one and the file its road takes,
 as [column, row from the north]. They belong in the Bridges layer of the campaign map, every water hex of the block and not only
@@ -34,6 +47,9 @@ HEIGHT_STEPS = 2000
 ROAD, NO_ROAD = (93, 66, 24), (223, 180, 145)
 MAP, HEIGHTS, GROUND = "map.json", "heights_8px_per_hex.png", "ground_8px_per_hex.png"
 EXACT_ROADS = "roads_exact.png"
+TINT, SNOW, CORRUPTION = "color_overlay_8px_per_hex.png", "snow_2px_per_hex.png", "corruption_2px_per_hex.png"
+CLIMATES, LOSSES = "climate_per_hex.png", "losses_per_hex.png"
+PAINTED = "painted.json"
 EXACT, LOWEST = "heights_exact.png", 2000  # steps : no ground of the window goes deeper
 TERRAIN, ROADS, LAYER = "terrain_4px_per_hex.png", "roads_2px_per_hex.png", "objects.layer"
 
@@ -135,6 +151,35 @@ def entity(number, model, matrix, place, mountain):
 \t\t\t<ECPropHeightPatch apply_height_patch="{mountain}" for_camera_height_map_only="false"/>
 \t\t\t<ECCampaignProperties {shown}/>
 \t\t\t<ECTransform position="{three(place)}" rotation="{three(turn)}" scale="{three(size)}" pivot="0 0 0"/>
+\t\t</entity>"""
+
+
+def decal(number, model, matrix, place):
+    """A mark on the ground, with the settings that the 24,852 of the game's own great map all share."""
+    size = np.linalg.norm(matrix, axis=1)
+    turn = math.degrees(math.atan2(-matrix[0, 2], matrix[0, 0]))
+    three = lambda values: " ".join(f"{v:.5f}" for v in values)  # noqa: E731
+    how = 'parallax_scale="0" tiling="0" normal_mode="DNM_BLEND" apply_to_terrain="True" apply_to_objects="False"'
+    shown = " ".join(
+        f'{name}="{value}"'
+        for name, value in {
+            "visible_inside_snow_region": True,
+            "visible_outside_snow_region": True,
+            "visible_inside_destruction_region": True,
+            "visible_outside_destruction_region": True,
+            "visible_in_shroud": False,
+            "visible_in_shroud_only": False,
+            "no_culling": False,
+            "culture_mask": "",
+        }.items()
+    )
+    spread = three((size[0], max(size[1], 1), size[2]))
+    return f"""\t\t<entity id="7c{number:014x}">
+\t\t\t<ECDecal model_path="{model}" {how} render_above_snow="False"/>
+\t\t\t<ECVisibilitySettingsCampaign visible_in_tactical_view="False" visible_in_tactical_view_only="False"/>
+\t\t\t<ECPropHeightPatch apply_height_patch="False" for_camera_height_map_only="false"/>
+\t\t\t<ECCampaignProperties {shown}/>
+\t\t\t<ECTransform position="{three(place)}" rotation="{three((0, turn, 0))}" scale="{spread}" pivot="0 0 0"/>
 \t\t</entity>"""
 
 
@@ -246,7 +291,7 @@ class MapFolder:
         with open(os.path.join(self.path, LAYER), encoding="utf-8") as file:
             text = file.read()
         for found in ENTITY.finditer(text):
-            place, model = PLACE.search(found[0]), re.search(r'<ECMesh model_path="([^"]+)"', found[0])
+            place, model = PLACE.search(found[0]), re.search(r'<EC(?:Mesh|Decal) model_path="([^"]+)"', found[0])
             if place and model and "/water_fall/" not in model[1]:  # waterfalls are in map.json, with their river
                 v = [float(q) for q in place.groups()]
                 mountain = 'apply_height_patch="True"' in found[0]

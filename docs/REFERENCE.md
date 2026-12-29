@@ -2,7 +2,7 @@
 
 <!-- Written by docs.mjs from the program itself. Do not edit: your change would be lost at the next version. -->
 
-Version 0.2.0. This page is written from the program, so it always says what this version does.
+Version 0.3.0. This page is written from the program, so it always says what this version does.
 
 ## Tools
 
@@ -14,6 +14,7 @@ Version 0.2.0. This page is written from the program, so it always says what thi
 | Terrain | **Mountains** | `3` | Draw the crest line. Foothills, rock and the game's own peaks follow. |
 | Terrain | **Pass** | `4` | Draw it from one valley to the other. An army needs at least 3 hexes. |
 | Terrain | **Ramp** | `U` | Click the foot, then the top. The climb is even from one to the other. |
+| Terrain | **Move land** | `'` | Draw a line around the land. Then pull it where it should go, and turn it by its ring. Its towns, woods, roads and rivers go with it. |
 | Water, roads | **River** | `5` | It runs from its higher end to its lower one, digs its bed and never climbs. |
 | Water, roads | **Water** | `V` | Paint the water: it digs its bed and its banks. Shift dries it up. |
 | Water, roads | **Coast** | `,` | Brush along the shore. A fleet lands on a beach or in a harbour, and nowhere else. Shift does the opposite. |
@@ -21,9 +22,12 @@ Version 0.2.0. This page is written from the program, so it always says what thi
 | Nature | **Forest** | `7` | Plant, change or clear a forest |
 | Nature | **Ground** | `8` | The game's own grounds, from the meadow to the rock. |
 | Nature | **Tint** | `.` | Wide soft patches, lighter or darker, over any ground: they break its repetition. Shift does the opposite. |
+| Nature | **Snow** | `Z` | Paint the snow. It stays thin on the roads and around the towns, as in the game. Shift melts it. |
 | Nature | **Fields** | `T` | Paint them on the land. They keep off the roads and the water. Shift clears them. |
+| Nature | **Light** | `/` | Click a land to see its light. Drag from it to pour that light over its neighbours. |
 | Towns | **Town** | `9` | The ground is levelled and cleared around it. The ring shows its 19 hexes. |
 | Towns | **Borders** | `X` | Press inside a region, or a sea, and push: it grows over its neighbour. Shift gives the ground to the one chosen here, wherever you paint. |
+| Towns | **Land rules** | `\` | Choose what to paint, then its value, and brush the land. Shift gives it back to what the land says. |
 | Towns | **Objects** | `0` | Take one, then click on the ground. Click again for another. |
 | Check | **Passage** | `-` | Red is closed to armies, gold is a road, blue is deep water. |
 | Check | **Measure** | `=` | Click where the army starts, then where it goes. |
@@ -63,7 +67,7 @@ Version 0.2.0. This page is written from the program, so it always says what thi
 | Full view | F |
 | Leave, cancel | Esc |
 
-## The 76 actions an AI or a script can call
+## The 81 actions an AI or a script can call
 
 `node mcp.mjs help draw_river` gives the parameters of one of them.
 
@@ -105,12 +109,14 @@ Version 0.2.0. This page is written from the program, so it always says what thi
 | `share_land` | Regions: share the land among the towns, each one taking what its armies reach first, so that borders fall on rivers and crests. |
 | `claim_land` | Give the land along a line, or at a point, to a region: this is how a border is pushed onto a stream, a crest or a wood. |
 | `set_holding` | Say whether a town holds a region. |
+| `set_light` | Light and weather of some regions, or of the whole map. |
 | `set_province` | Put regions in a province, or give one region another name. |
 | `smooth_land` | Smooth, or roughen, the land along a line, or bring its slopes down to an angle. |
 | `raise_mountains` | Raise a mountain range along a crest line: foothills, rock, snow, closed ground, and the game's own mountains standing on it. |
 | `carve_pass` | Carve a pass that armies can walk, from one valley to another. |
 | `fix_bridge` | Bring both banks of a bridge to the height of its deck, when check says the ground covers it or that it hangs. |
 | `build_ramp` | Build a ramp: an even climb from the ground of the first point to the ground of the last. |
+| `move_land` | Move a whole piece of land, turned if you like: its relief, grounds, woods, towns, roads, whole rivers and lakes, regions and armies go with it. |
 | `draw_river` | Draw a river. |
 | `bend_river` | Give a river that is already on the map another course. |
 | `set_river` | Say who crosses a river, from its source to its mouth: armies on foot, armies by its bridges only, or ships. |
@@ -120,7 +126,10 @@ Version 0.2.0. This page is written from the program, so it always says what thi
 | `erase_road` | Wipe a road off the map: its drawing, its passage and its bridges. |
 | `bulldoze` | Take away everything under a brush, along a line or at a point: objects, trees, mountains, roads with their bridges, rivers, lakes and seas. |
 | `tint_ground` | Tint the ground without changing its texture: wide soft patches that break its repetition. |
-| `dress` | Fields (wheat, crops, vines, in parcels along the nearest road), rocks (boulders in heaps) or flowers and bushes, along a line or at a point. |
+| `paint_snow` | Lay snow on the ground, or melt it: more or less than the height alone gives. |
+| `set_land_rule` | Say hex by hex what the land does, over what it says by itself: its climate, the losses of armies that stop there, the kind of battlefield, the look of corruption. |
+| `set_siege_map` | Which map of the game a town is besieged on. |
+| `dress` | Fields (wheat, crops, vines, in parcels along the nearest road), rocks (boulders in heaps), marks (mud, stones and roots laid flat on the ground, by where they fall; they come from the game) or flowers and bushes, along a line or at a point. |
 | `forest` | Plant or clear trees along a line or at a point, or change the kind of those that stand there: same places, other trees. |
 | `draw_water` | Lakes and seas. |
 | `natural_ground` | Lay natural ground along the points: meadow, dry grass, earth, stones and rock, each where the slope and the rock beside it ask for it (a soft hilltop stays grass), with the widths and the grained borders measured on the game's own mountains. |

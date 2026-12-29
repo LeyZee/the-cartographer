@@ -3,6 +3,7 @@
 import { avecVie, vie } from "./vie.js";
 import { lie, suivent, tampon } from "./jumeaux.js";
 import { jouable } from "./jouable.js";
+import { eclaireTerres } from "./ciels.js";
 import { alertesDetours } from "./detours.js";
 import { BOIS, semisDuBois } from "./bois.js";
 import { PEUPLES, VILLES_DU_JEU, peupleDuModele, rangDuModele } from "./peuples.js";
@@ -11,6 +12,10 @@ import { alertesRaccords } from "./raccords.js";
 import { effaceSentiers, sentier, surSentier } from "./sentiers.js";
 import { adoucit, limites, naturel, peint } from "./sols.js";
 import { teint } from "./teinte.js";
+import { deplaceTerre } from "./land.js";
+import { choisitSiege, marqueSol } from "./rules.js";
+import { depeint } from "./painted.js";
+import { SEMIS, estMarque, taille as tailleMarque } from "./marques.js";
 import { pose as poseFiche } from "./fiches.js";
 import { pose as poseCampagne } from "./campagne.js";
 import { RANGS_ROUTE, alertesRoutes, cases, redresse, trace } from "./voies.js";
@@ -330,6 +335,7 @@ export class Carte {
           mort: 0,
         });
     });
+    depeint(this, b.peint);
     this.passe = [];
     this.futur = [];
     this.rec = null;
@@ -452,6 +458,7 @@ export class Carte {
     return [x0, y0, x1, y1];
   }
   salir(k, x0, y0, x1, y1) {
+    if (k === "P") this.partageN = (this.partageN || 0) + 1;
     if (k === "T" || k === "R") {
       const f = this.foule;
       this.foule = f
@@ -1027,7 +1034,8 @@ function pare(c, op, x, z) {
   if (mode === "clear") {
     const B = new Set(HERBES(c));
     for (const i of [...c.inst.values()])
-      if (i.s === "objet" && !i.fixe && PARURE.test(i.m) && Math.hypot(i.p[0] - x, i.p[2] - z) < r) c.ote(i.id);
+      if (i.s === "objet" && !i.fixe && (PARURE.test(i.m) || estMarque(i.m)) && Math.hypot(i.p[0] - x, i.p[2] - z) < r)
+        c.ote(i.id);
     for (let i = 0; i < c.arb.length; i++) {
       const a = c.arb[i];
       if (!a.mort && B.has(a.e) && Math.hypot(a.x - x, a.z - z) < r) {
@@ -1083,11 +1091,14 @@ function pare(c, op, x, z) {
           : [],
       ),
       fl: HERBES(c).filter((q) => /^shrubs_0/.test(c.essences[q])),
+      sol: Object.fromEntries(Object.entries(SEMIS).map(([k, l]) => [k, l.filter((m) => c.sc.modeles[m])])),
       occ: [...c.inst.values()]
-        .filter((i) => !i.fixe && i.s !== "ville")
+        .filter((i) => !i.fixe && i.s !== "ville" && !estMarque(i.m))
         .map((i) => [i.p[0], i.p[2], i.s === "mont" ? c.rayon(i) * 0.72 : Math.min(0.9, c.rayon(i) * 0.8)]),
     };
   })());
+  if (mode === "marks" && !Object.values(m.sol).some((l) => l.length))
+    throw Error("These marks come from the game: they are still being fetched, or it was not found on this computer");
   if (
     (mode === "rocks" && !m.roc.length) ||
     (mode === "fields" && !m.cult.some((q) => q[0].length)) ||
@@ -1177,6 +1188,40 @@ function pare(c, op, x, z) {
       c.disque("T", X, Z, 0.4, (i) => {
         if ([e.bois, e.foret_dense].includes(T[i])) T[i] = e.prairie;
       });
+    }
+    return;
+  }
+  if (mode === "marks") {
+    const pas = 1.25 / Math.sqrt(den),
+      n = Math.ceil(((3.1416 * r * r) / (pas * pas)) * 0.7),
+      P = (op.v ??= [...c.inst.values()].filter((i) => estMarque(i.m)).map((i) => [i.p[0], i.p[2]])),
+      bois = [e.bois, e.foret_dense, e.foret_infranchissable, e.bois_infranchissable],
+      dur = [e.montagne, e.infranchissable, e.vallee_ou_passe];
+    for (let k = 0; k < n; k++) {
+      const t = g() * 6.283,
+        q = r * Math.sqrt(g()),
+        X = x + q * Math.cos(t),
+        Z = z + q * Math.sin(t),
+        a = g(),
+        b = g(),
+        w = g(),
+        f = bruit((X - DU[0]) / 3, (Z - DU[1]) / 3, 57);
+      if (
+        q > bord(X, Z) ||
+        !dedans(X, Z) ||
+        P.some((p) => (p[0] - X) ** 2 + (p[1] - Z) ** 2 < pas * pas) ||
+        mouille(X, Z, 0.45) ||
+        c.val("R", X, Z)
+      )
+        continue;
+      const T = c.val("T", X, Z),
+        pres = route(X, Z, 0.8),
+        ou = bois.includes(T) ? "wood" : dur.includes(T) || pente(c, X, Z, 0.5) > 0.5 ? "rock" : pres ? "road" : "open";
+      if (ou === "open" && f < 0.1) continue;
+      const l = m.sol[ou].length ? m.sol[ou] : Object.values(m.sol).find((l) => l.length),
+        M = l[(a * l.length) | 0];
+      P.push([X, Z]);
+      c.pose(M, X, Z, b * 360, Math.min(2.4, tailleMarque(M)) * (0.7 + 0.6 * w), "objet");
     }
     return;
   }
@@ -2415,6 +2460,9 @@ const TOUCHES = {
   tint(c, op, x, z) {
     teint(c, op, x, z);
   },
+  mark(c, op, x, z) {
+    marqueSol(c, op, x, z);
+  },
   ground(c, op, x, z) {
     (op.mode === "natural" ? naturel : op.mode === "blend" ? adoucit : peint)(c, op, x, z);
   },
@@ -2820,6 +2868,10 @@ function plie(c, op) {
   pontsPeints(c, P, demi, y);
 }
 const GESTES = {
+  /** the light of some lands, or of the whole map (all) : ciels.js. light null gives them back */
+  light(c, op) {
+    eclaireTerres(c, op);
+  },
   sculpt(c, op) {
     for (const [x, z] of pts(op)) TOUCHES.sculpt(c, op, x, z);
   },
@@ -2828,6 +2880,12 @@ const GESTES = {
   },
   tint(c, op) {
     for (const [x, z] of traces(op)) TOUCHES.tint(c, op, x, z);
+  },
+  mark(c, op) {
+    for (const [x, z] of traces(op)) marqueSol(c, op, x, z);
+  },
+  siege(c, op) {
+    choisitSiege(c, op);
   },
   /** whose land it is : painted by hand, shared out among the towns, or named */
   claim(c, op) {
@@ -3612,6 +3670,10 @@ const GESTES = {
   },
   stamp(c, op) {
     tampon(c, op, { assied });
+  },
+  /** a whole piece of land goes elsewhere, with all that stands on it (land.js) */
+  land(c, op) {
+    deplaceTerre(c, op, { assied });
   },
   /** the same objects again, a little further : { ids, dx, dz }. What stood on one of them stands on its copy */
   copy(c, op) {
@@ -6627,7 +6689,7 @@ export function controles(c) {
         for (let i = Math.max(0, (a - ra) | 0); i <= Math.min(m.w - 1, a + ra); i++) pl[j * m.w + i] = 1;
     };
   for (const a of c.arb) if (!a.mort) met(a.x, a.z, 0.1);
-  for (const i of c.inst.values()) if (!i.fixe) met(i.p[0], i.p[2], c.rayon(i) * 0.75);
+  for (const i of c.inst.values()) if (!i.fixe && !estMarque(i.m)) met(i.p[0], i.p[2], c.rayon(i) * 0.75);
   for (const r of c.eau) r.x.forEach((x, k) => met(x, r.z[k], r.demi[k]));
   const T = c.C.T;
   for (let j = 0; j < m.h; j++)
@@ -6781,7 +6843,7 @@ export function controles(c) {
   // a rock lying across the road : the army would march through the stone
   const cail = [];
   for (const i of c.inst.values()) {
-    if (i.fixe || i.s !== "objet" || !/rock/.test(i.m) || /bridge|cliff/.test(i.m)) continue;
+    if (i.fixe || i.s !== "objet" || !/rock/.test(i.m) || /bridge|cliff/.test(i.m) || estMarque(i.m)) continue;
     const r = c.rayon(i) * 0.6,
       [x, , z] = i.p;
     if (r < 0.22 || V.some((v) => Math.hypot(v.x - x, v.z - z) < 2.5)) continue;

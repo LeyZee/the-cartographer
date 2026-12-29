@@ -58,6 +58,13 @@ try {
     await ev(`CARTOGRAPHE.choisitOutil(CARTOGRAPHE.OUTILS.find(o=>o.id===${JSON.stringify(o)}))`);
     await etape("tool " + o);
   }
+  await ev(`CARTOGRAPHE.choisitOutil(CARTOGRAPHE.OUTILS.find(o=>o.id==="rules"))`);
+  for (const w of ["losses", "corruption", "battles"]) {
+    await ev(
+      `CARTOGRAPHE.val.rules.what = "${w}"; CARTOGRAPHE.choisitOutil(CARTOGRAPHE.OUTILS.find(o=>o.id==="rules"))`,
+    );
+    await etape("rules " + w);
+  }
   const M = await ev(`document.querySelectorAll("#menus button").length`);
   for (let i = 0; i < M; i++) {
     await ev(`document.querySelectorAll("#menus button")[${i}].click()`);

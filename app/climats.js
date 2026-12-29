@@ -74,7 +74,7 @@ const PEINT = [
   [/^wasteland_chaos/, "chaos"],
   [/^wasteland/, "wasteland"],
 ];
-/** the climate each region shows by its painted ground alone : Map of the region's number to a climate. Half of it at least, and rock never counts */
+/** the climate each region shows by itself : Map of the region's number to a climate. Its painted ground, half of it at least, and rock never counts ; or the climate painted there by hand (Land rules), which speaks louder */
 export function climatsPeints(c) {
   const N = c.sc.noms_sols || {},
     S = c.C.S,
@@ -106,6 +106,20 @@ export function climatsPeints(c) {
     }
   for (const [id, n] of C)
     if (!mers.has(id)) for (let i = 1; i < 5; i++) if (n[i] > n[5] / 2) o.set(id, PEINT[i - 1][1]);
+  const D = c.C.D?.a;
+  if (D) {
+    const K = Object.keys(CLIMATS),
+      F = new Map();
+    for (let i = 0; i < D.length; i++) {
+      const id = a[i];
+      if (!id || mers.has(id)) continue;
+      let f = F.get(id);
+      if (!f) F.set(id, (f = [0]));
+      f[0]++;
+      if (D[i]) f[D[i]] = (f[D[i]] || 0) + 1;
+    }
+    for (const [id, f] of F) for (let i = 1; i < f.length; i++) if (f[i] > f[0] / 2) o.set(id, K[i - 1]);
+  }
   return o;
 }
 /** the climate of every region that has one, chosen by hand or shown by its ground */

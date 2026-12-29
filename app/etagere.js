@@ -1,6 +1,7 @@
 // etagere.js - the shelf : every object of the game at once, by kind, by people, by a word half remembered ; the favourites, the last ones used, those already on this map. Choosing one never closes the map.
 import { GENRES, cherche, feux, fiche, nu } from "./objets.js";
 import { COMPTES, vie } from "./vie.js";
+import { POSES } from "./marques.js";
 import { cachet, garde, html } from "./elements.js";
 import { icone, trait } from "./icones.js";
 const PEUPLE = [
@@ -33,6 +34,7 @@ const PORTES = {
   fx: /fire_small/,
   lamp: /light_warm/,
   sound: /sound_waterfall$/,
+  mark: /cobbles_decal_04/,
   rock: /generic_props.*gen_rock_0?[1-9]/,
   mount: /empire\/.*mountain/,
   plant: /reeds|shrub/,
@@ -99,7 +101,7 @@ export function etagere(o) {
             }),
       {},
     ]).then(([l, u]) => {
-      U = { ...u, ...COMPTES };
+      U = { ...u, ...COMPTES, ...POSES };
       jeu = !!l;
       const ici = locaux();
       L = l ? [...new Set([...l, ...ici])] : ici;

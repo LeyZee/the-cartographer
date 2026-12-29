@@ -37,7 +37,7 @@ export const propose = (titre, r = racine()) => {
   }
 };
 /** is this a good place ? { why } stops, { careful } only says it. jeu : the folder of the game ; ici : that of this program */
-export function juge(p, { jeu = null, ici = null } = {}) {
+export function juge(p, { jeu = null, ici = null, cartes = null } = {}) {
   p = String(p || "")
     .trim()
     .replace(/^"(.*)"$/, "$1");
@@ -60,6 +60,16 @@ export function juge(p, { jeu = null, ici = null } = {}) {
     return { why: "Windows empties this folder by itself. Choose another place." };
   if (dans(p, ici))
     return { why: "This is the folder of The Cartographer: an update may replace it. Choose another place." };
+  if (
+    cartes &&
+    normalize(dirname(p)).toLowerCase() ===
+      normalize(cartes)
+        .toLowerCase()
+        .replace(/[\\/]+$/, "")
+  )
+    return {
+      why: "The Cartographer keeps its own list of maps in this folder. Choose another place, in Documents for instance.",
+    };
   if (existsSync(p)) {
     try {
       if (!statSync(p).isDirectory()) return { why: "This is a file, not a folder." };
@@ -119,16 +129,23 @@ export async function installe(cartes, nom, p, titre) {
   const l = join(cartes, nom),
     neuf = !existsSync(p);
   if (existsSync(l) || perdues(cartes).includes(nom)) throw Error("A map with this name already exists");
-  await mkdir(join(p, "Map"), { recursive: true });
-  for (const d of ["My files", "Mod"]) await mkdir(join(p, d), { recursive: true });
-  await ecritFiche(p, { name: nom, title: titre });
-  await symlink(join(p, "Map"), l, "junction");
-  return async () => {
-    await unlink(l).catch(() => {});
+  let lie = false;
+  const defait = async () => {
+    if (lie) await unlink(l).catch(() => {});
     await unlink(join(p, nomDeDossier(titre) + FICHE)).catch(() => {});
     for (const d of ["Map", "My files", "Mod"]) await rmdir(join(p, d)).catch(() => {});
     if (neuf) await rmdir(p).catch(() => {});
   }; // only what is empty goes : rmdir never takes a file with it
+  try {
+    for (const d of ["Map", "My files", "Mod"]) await mkdir(join(p, d), { recursive: true });
+    await ecritFiche(p, { name: nom, title: titre });
+    await symlink(join(p, "Map"), l, "junction");
+    lie = true;
+    return defait;
+  } catch (e) {
+    await defait();
+    throw e;
+  }
 }
 /** a folder of map shown by hand, copied from elsewhere or moved : { name, title }. libre(name) : a name nobody has on this table */
 export async function adopte(cartes, chemin) {

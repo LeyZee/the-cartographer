@@ -187,11 +187,101 @@ const NUMERO = {
   wasteland_badlands: 136,
   wasteland_chaos: 140,
 };
+/** how light the game's own ground, rock and stone are on average (linear light, thousandths) : numbers measured, the pictures are ours. Without them the example looked twice as bright here as in the game (photographs of 26 December 2026) */
+const JUSTE = {
+  grass_dry: [
+    [113, 88, 11],
+    [171, 122, 35],
+  ],
+  grass_flowers: [
+    [123, 110, 24],
+    [100, 89, 24],
+  ],
+  grass_tundra: [
+    [67, 33, 13],
+    [71, 42, 16],
+  ],
+  grass_wet: [
+    [61, 66, 15],
+    [64, 65, 14],
+  ],
+  marsh: [
+    [60, 53, 31],
+    [52, 49, 23],
+  ],
+  mud_dry: [
+    [183, 111, 49],
+    [214, 125, 52],
+  ],
+  mud_wet: [
+    [47, 41, 25],
+    [55, 50, 25],
+  ],
+  sand_rocky: [
+    [48, 36, 26],
+    [62, 44, 27],
+  ],
+  sand_tropical: [
+    [297, 195, 87],
+    [304, 199, 91],
+  ],
+  scree_flowers: [
+    [96, 81, 59],
+    [102, 82, 60],
+  ],
+  scree_mountain: [
+    [78, 68, 53],
+    [71, 63, 49],
+  ],
+  scree_sandy: [
+    [135, 98, 50],
+    [183, 128, 63],
+  ],
+  snow: [
+    [570, 549, 529],
+    [681, 671, 661],
+  ],
+  underlay_forest: [
+    [71, 60, 32],
+    [65, 66, 15],
+  ],
+  underlay_forest_flowers: [
+    [127, 108, 59],
+    [112, 102, 41],
+  ],
+  wasteland_badlands: [
+    [186, 124, 55],
+    [186, 124, 55],
+  ],
+  wasteland_chaos: [
+    [54, 47, 37],
+    [89, 75, 56],
+  ],
+};
+const LIN = Float64Array.from({ length: 256 }, (_, v) =>
+    v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
+  ),
+  ENC = (v) => 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+/** brings the picture k to that mean, channel by channel */
+function juste(k, cible) {
+  const o = couches[k];
+  for (let j = 0; j < 3; j++) {
+    let g = 1;
+    for (let t = 0; t < 8; t++) {
+      let m = 0;
+      for (let i = j; i < o.length; i += 4) m += Math.min(1, LIN[o[i]] * g);
+      g *= cible[j] / 1000 / (m / (T * T));
+    }
+    const L = Uint8Array.from(LIN, (v) => Math.round(ENC(Math.min(1, v * g))));
+    for (let i = j; i < o.length; i += 4) o[i] = L[o[i]];
+  }
+  return k;
+}
 const noms_sols = {},
   sols = {};
 for (const [n, f] of Object.entries(SOLS)) {
-  const a = teinte(f(0)),
-    b = teinte(f(7)),
+  const a = juste(teinte(f(0)), JUSTE[n][0]),
+    b = juste(teinte(f(7)), JUSTE[n][1]),
     id = NUMERO[n];
   if (id == null) throw Error("no number for the ground " + n);
   for (let v = 0; v < (n.startsWith("underlay") ? 2 : 4); v++) {
@@ -214,18 +304,21 @@ const roc = (a, b) => (i) => {
     (v) => v * (0.72 + 0.22 * N.fin[i] + 0.3 * lisse(s * 3.2) + creux(N.moyen, i, 4) * 3.2),
   );
 };
-const tRoc = teinte(roc([136, 132, 124], [96, 92, 90])),
-  tRoc2 = teinte(roc([112, 106, 98], [74, 72, 74]));
-const tPierre = teinte((i, x, y) => {
-  const r = y >> 5,
-    u = (x + (r % 2) * 32) % 64,
-    v = y % 32,
-    joint = u < 3 || v < 3,
-    q = (((r * 7 + (((x + (r % 2) * 32) % T) >> 6) * 13) * 37) % 100) / 100;
-  return (joint ? [120, 112, 96] : melange([196, 188, 168], [168, 160, 142], q)).map(
-    (w) => w * (0.82 + 0.24 * N.fin[i] + 0.1 * N.moyen[i]),
-  );
-});
+const tRoc = juste(teinte(roc([136, 132, 124], [96, 92, 90])), [80, 73, 57]),
+  tRoc2 = juste(teinte(roc([112, 106, 98], [74, 72, 74])), [60, 54, 44]);
+const tPierre = juste(
+  teinte((i, x, y) => {
+    const r = y >> 5,
+      u = (x + (r % 2) * 32) % 64,
+      v = y % 32,
+      joint = u < 3 || v < 3,
+      q = (((r * 7 + (((x + (r % 2) * 32) % T) >> 6) * 13) * 37) % 100) / 100;
+    return (joint ? [120, 112, 96] : melange([196, 188, 168], [168, 160, 142], q)).map(
+      (w) => w * (0.82 + 0.24 * N.fin[i] + 0.1 * N.moyen[i]),
+    );
+  }),
+  [204, 190, 158],
+);
 const tuile = (a, b) => (i, x, y) => {
   const r = y >> 5,
     u = ((x + (r % 2) * 16) % 32) - 16,

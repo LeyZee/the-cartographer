@@ -2,7 +2,7 @@
 
 <p align="center"><b>The Cartographer is a free 3D campaign map editor for modding Total War: WARHAMMER III (Warhammer 3).</b><br><i>Draw with your mouse. For modders, and for anyone who has never made a mod. Draw a line, and a mountain range rises. No code, no painting hex by hex.</i></p>
 
-<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.2.0, one file, 63 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
+<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.3.0, one file, 63 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
 
 <p align="center"><img src="images/window.jpg" alt="The window of The Cartographer on its example map: mountains, a lake, a river, a castle, and the tools around them" width="900"></p>
 
@@ -16,9 +16,9 @@ https://github.com/user-attachments/assets/95314e1b-cdd5-4dee-8190-e7c027ef25a6
 > **Early version, December 2026.** You can draw a whole map today, but you cannot play it yet with this repository alone: we are
 > still building that part. [What works, what does not](#what-works-what-does-not) tells you exactly where we are.
 
-<!-- reread: 0.2.0 -->
+<!-- reread: 0.3.0 -->
 
-**New here?** [Install](#install), then draw [your first map in ten minutes](#first-steps).
+**New here?** [Install](#install), then draw [your first map in ten minutes](#first-steps). There is also a [page on bretonia.dev](https://bretonia.dev/cartographer/).
 
 If The Cartographer helps you make a map, a star here on GitHub helps other modders discover the tool.
 
@@ -94,7 +94,13 @@ that something bad was found, and it does not prove that the file is safe either
 The home page opens in Microsoft Edge, which Windows already has, or in Google Chrome. If it is not in English, press the flag at the top. Your work is saved as you go: close the window when you
 like, and open The Cartographer again to come back to it.
 
-**New in 0.2.0**: one file to install, updates that come by themselves, a brush that tints the ground, walls drawn in one line, and linked sets, where changing one farm changes all its copies.
+**New in 0.3.0**
+
+- **A light for each land.** Fourteen are ready, and a workshop tunes them, mixes two, and keeps yours. We photographed the fourteen in the game.
+- **Move a piece of land.** Draw a line around an island or a valley, pull it, turn it: its towns, woods, roads and rivers go with it.
+- **Snow, and rules for the land.** Paint snow, climates, losses, corruption and battlefields, by brush or a whole region at once.
+- **Marks on the ground.** Mud, stones and roots of the game, laid flat, one by one or by brush.
+
 The whole list is in the [changelog](CHANGELOG.md).
 
 <details>
@@ -200,13 +206,14 @@ were small maps drawn from nothing in the tool, islands most of all, and one pie
 | | Seen in the game | Done, not seen in the game yet | Planned |
 |---|---|---|---|
 | **The whole map** | A few small maps, made from nothing: they load as a new campaign, and we played up to three turns. **Not a full campaign** | Sieges. More than three turns. A map as large as Immortal Empires made with the tool | Your map to the game, by yourself |
-| **Land** | Hills, mountains, trees and grounds stand where they were drawn, with a tint painted by brush | Trees of the jungle, the desert and Chaos, with the woods of Nurgle and Tzeentch. Real heights from a GeoTIFF, tried with files we made | Painted snow, light region by region |
+| **Land** | Hills, mountains, trees and grounds stand where they were drawn, with a tint painted by brush. Each land has its own light. Snow lies where it was painted, and mud, stones and roots lie flat on the ground | Trees of the jungle, the desert and Chaos, with the woods of Nurgle and Tzeentch. The weather and the workshop of the lights. Real heights from a GeoTIFF, tried with files we made. | |
 | **Rivers** | They flow where they were drawn. An army stops at a closed river, and wades an open one. A lake, and a river that reaches the sea | The banks of a lake, corrected since. Lakes and rivers that adjust when you change the land around them | Ships that sail on rivers |
 | **Waterfalls** | In the right place, **but too pale** | | A better look |
 | **Coasts** | The sea at the right height, with ships that float. A harbour town and its quays. An army that lands | The beach beside a quay, and the sea floor under a beach, both corrected since. Cliffs | |
 | **Roads** | Roads, bridges and a ford. The game lays roads hex by hex, so small differences remain | An army on a bridge over a closed river. Speed on a road, compared with open ground | |
 | **Towns** | Towns of the game, in their place, with their banner and their lord. A wall of several pieces, without a gap | Most of the 26 peoples | |
 | **Regions** | Regions shared out by the tool. **A border cut across a river** instead of following it | Borders pushed by hand, provinces, owners, named seas, secret regions | |
+| **Rules of the land** | An army that camps on a painted swamp loses men, turn after turn | Climates, corruption, battlefields and siege maps, painted by hand | |
 | **Life** | | The size of the crops, corrected since. Models of your own. Fires, smoke, lights and sounds. Objects tilted, grouped, replaced, or linked in sets. Armies you place | One library for every tree, ground and object |
 | **Campaign sheet** | Its text and its victories. **The picture in the menu was wrong** | | |
 | **Minimap** | On parchment, without colour on the land that is out of play | Your own picture, or your strokes over ours. Colours for each faction | |
@@ -218,7 +225,7 @@ were small maps drawn from nothing in the tool, islands most of all, and one pie
 - **From this repository, a map stops at the export.** To play it, you still need CAIME, then BOB, and work by hand. There is no guide for those steps
   here yet.
 - **Nobody but us has tried it yet.** The setup and the start of the program also passed on a new Windows machine of GitHub. The way to the game has only run on our own computer. If it fails on yours, that is worth telling us.
-- The tool does not choose the battlefields of your map. Battles and sieges on a map drawn here are not proven.
+- The tool chooses among the battlefields of the game, for each hex and each town. It does not make new ones. Battles and sieges on a map drawn here are not proven.
 - A river marked for ships is only closed to armies. Ships do not sail on it.
 - The turns of a march are an estimate. Only the price of a ford has been measured in the game.
 - Windows only.
@@ -248,7 +255,7 @@ were small maps drawn from nothing in the tool, islands most of all, and one pie
 
 ## <img src="images/title-the-tools.svg" alt="The tools" width="100%">
 
-On the left of the window, <!-- auto:tools -->twenty<!-- /auto --> tools wait in <!-- auto:families -->six<!-- /auto --> families. Rest the mouse on a tool, and its picture moves to show what it does. **Press a line below to open
+On the left of the window, <!-- auto:tools -->twenty-four<!-- /auto --> tools wait in <!-- auto:families -->six<!-- /auto --> families. Rest the mouse on a tool, and its picture moves to show what it does. **Press a line below to open
 it.** The small letter or number beside a name is its key. On another
 keyboard, the window shows the right one. The same list on one page, with every key and gesture: [`docs/REFERENCE.md`](docs/REFERENCE.md).
 
@@ -271,6 +278,7 @@ keyboard, the window shows the right one. The same list on one page, with every 
 | <img src="images/tools/mountains.svg" alt="" width="36"> | **Mountains** <kbd>3</kbd> | Raise a whole range from its crest line | Foothills, rock and peaks follow. The rock is closed to armies |
 | <img src="images/tools/pass.svg" alt="" width="36"> | **Pass** <kbd>4</kbd> | Carve a way through | An army needs at least 3 hexes, and 5 is comfortable |
 | <img src="images/tools/ramp.svg" alt="" width="36"> | **Ramp** <kbd>U</kbd> | Climb evenly from one point to another | Leads an army up to a plateau |
+| <img src="images/tools/land.svg" alt="" width="36"> | **Move land** <kbd>'</kbd> | Draw a line around a piece of land, pull it elsewhere, turn it by its ring | Its towns, woods, roads, whole rivers and lakes, and regions go with it. The sea closes behind an island. It says why when it cannot. *Not seen in the game yet* |
 
 </details>
 
@@ -287,14 +295,20 @@ keyboard, the window shows the right one. The same list on one page, with every 
 </details>
 
 <details>
-<summary><b>Nature</b>: forests, grounds, fields</summary>
+<summary><b>Nature</b>: forests, grounds, fields, light</summary>
 
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Tool | What it does | Good to know |
 |---|---|---|---|
 | <img src="images/tools/forest.svg" alt="" width="36"> | **Forest** <kbd>7</kbd> | Plant, change or clear trees | *Natural* picks the right trees for each height. *Change* keeps every tree in its place, and gives it another kind |
 | <img src="images/tools/ground.svg" alt="" width="36"> | **Ground** <kbd>8</kbd> | Lay meadow, earth, stones and rock by the slope, or paint one ground | It also softens the edge between two grounds |
 | <img src="images/tools/tint.svg" alt="" width="36"> | **Tint** <kbd>.</kbd> | Lay wide soft patches, lighter or darker, over any ground | It breaks the repetition of a large meadow. *As the land asks* darkens damp ground and lightens the backs of hills. `Shift` does the opposite |
-| <img src="images/tools/fields.svg" alt="" width="36"> | **Fields** <kbd>T</kbd> | Paint fields, rocks or flowers | They keep off roads and water |
+| <img src="images/tools/snow.svg" alt="" width="36"> | **Snow** <kbd>Z</kbd> | Lay snow, or melt it | Heights are white by themselves. The brush adds to it, and keeps it thin on roads and around towns. `Shift` melts. In the game, the trees stay green |
+| <img src="images/tools/fields.svg" alt="" width="36"> | **Fields** <kbd>T</kbd> | Paint fields, rocks, flowers or marks on the ground | They keep off roads and water. *Marks* lays mud by the roads, stones on the slopes and roots in the woods, flat on the ground. They come from the game |
+| <img src="images/tools/light.svg" alt="" width="36"> | **Light** <kbd>/</kbd> | Give the whole map a light and a weather, and another one to any land | Fourteen are ready, from a clear meadow to smoke and embers. Click a land to see its light, then drag from it to pour that light over its neighbours. The workshop tunes the sun, the shadows, the mist, the colours and the snow, mixes two lights, and keeps yours under a name. *Not seen in the game yet* |
+
+<p align="center"><img src="images/snow.jpg" alt="The snow tool: a range, its pines and the foot of its pass under snow, a road that stays bare, and green fields across the river" width="820"></p>
+
+<p align="center"><img src="images/light.jpg" alt="The light tool: Cold steel over the whole map, a small landscape where the sun and the mist are pulled by hand, and the ready-made lights below" width="820"></p>
 
 </details>
 
@@ -305,7 +319,10 @@ keyboard, the window shows the right one. The same list on one page, with every 
 |---|---|---|---|
 | <img src="images/tools/town.svg" alt="" width="36"> | **Town** <kbd>9</kbd> | Found a town or a castle, with a harbour if you wish | The ring shows its 19 hexes. With the Assembly Kit, choose among 26 peoples |
 | <img src="images/tools/borders.svg" alt="" width="36"> | **Borders** <kbd>X</kbd> | Share the land among the towns, push a border with the mouse, name provinces and seas, say who holds each region | New borders follow rivers and crests. With the Assembly Kit, choose the owner among the factions of the game |
+| <img src="images/tools/land-rules.svg" alt="" width="36"> | **Land rules** <kbd>\</kbd> | Paint what the land does: its climate, the losses of armies that stop there, where corruption shows first, and which battlefields a fight is held on | The land answers by itself everywhere. Paint only what should differ, by hand or a whole region at once. Each town also has the map of its siege. *In the game, we have only seen the losses* |
 | <img src="images/tools/objects.svg" alt="" width="36"> | **Objects** <kbd>0</kbd> | Place a house, a ruin, a tower, a fire, a light or a sound | With the game and its kit, search about <!-- auto:objects -->2,800<!-- /auto --> objects. Draw a wall in one line: its pieces meet without a gap. Make a farm a **linked set**: change one copy, and all the others follow |
+
+<p align="center"><img src="images/land-rules.jpg" alt="The tool Land rules, on the climate: frozen land along the mountains, two enchanted forests and a marsh, hex by hex, with the list of climates on the right" width="820"></p>
 
 **A region can be secret.** It never appears on the minimap, nor on the pictures made for the game: keep a lair as a surprise. We have not checked this in the game yet.
 
@@ -410,9 +427,16 @@ Press the red **Export** button. When it is done, the window shows you a folder.
 | `ground_8px_per_hex.png` | The ground at each point, by its number in Terry |
 | `terrain_4px_per_hex.png` | What each place is: open land, forest, water, closed rock |
 | `roads_2px_per_hex.png` | The roads |
+| `color_overlay_8px_per_hex.png` | The tint of the ground, for Terry. Only if you painted one |
+| `snow_2px_per_hex.png` | The snow, for Terry: white is deep |
+| `corruption_2px_per_hex.png` | Where a corrupted land shows it first, for Terry |
+| `climate_per_hex.png`, `losses_per_hex.png` | One number for each hex: its climate, and the losses of armies that stop there. `map.json` names them |
+| `battles` | The pictures of the battlefields and of the sieges, in the colours of the game |
 | `roads_exact.png` | The same roads, as the window draws them, 4 points for each hex. If you edit the file above, your edit is the one that counts |
-| `objects.layer` | Mountains, houses, bridges and rocks, as a layer for Terry |
+| `objects.layer` | Mountains, houses, bridges, rocks and marks on the ground, as a layer for Terry |
 | `trees_2px_per_hex.png` | The forests, in the colours of Terry. Only with the Assembly Kit |
+| `light.json` | The light of the map and of each region, with their settings. Only if you have chosen a light |
+| `painted.json` | What you laid by hand, squeezed: The Cartographer reads it when it opens the map again |
 | `map.json` | The rest: size, towns, regions, rivers, lakes, armies, trees, names |
 
 Row 0 of every picture is the north edge. The export holds no file of the game, so you can share it.
@@ -421,7 +445,7 @@ Row 0 of every picture is the north edge. The export holds no file of the game, 
 
 ### Your map with the game's own models
 
-Out of the box, houses, trees and mountains are simple shapes of our own. With the game and its kit installed, you can see the real ones:
+Out of the box, houses, trees and mountains are simple shapes of our own. With the game and its kit installed, you can see the real ones.
 
 1. Export your map, and copy the folder that the window shows. It ends with `export\output`.
 2. Open the Start menu, type `PowerShell` and open it. Paste these four lines, with your own folder between the last quotes. `my-map` is the name of the new
@@ -438,7 +462,7 @@ Out of the box, houses, trees and mountains are simple shapes of our own. With t
 
    If a word of the line is wrong, the answer says which one. The `export` folder works too, not only `export\output` inside it.
 
-3. When it has finished, press `Ctrl+O` in the window, and open `my-map`. It begins as finished land, with its regions. Its list of gestures does not come with it.
+3. When it has finished, press `Ctrl+O` in the window, and open `my-map`. It begins as finished land, with its regions, its lights and all you painted. Its list of gestures, the pictures of its campaign sheet and the sheets of its towns do not come with it.
 
 This only reads the game. **No game file comes with this repository**: they belong to Creative Assembly, so they are read from your own installation. The
 new map holds some of them, so keep that one to yourself.
@@ -474,7 +498,7 @@ it with your mouse, and the AI goes on from your version. Your gestures are mark
 
 An assistant such as Claude can write, but it cannot move your mouse inside a program. **MCP**, the
 [Model Context Protocol](https://modelcontextprotocol.io), is a common language that programs use to say: *here are the things I can do, ask me*. The
-Cartographer speaks it, and offers your assistant <!-- auto:actions -->76<!-- /auto --> actions, such as *raise mountains*, *draw a river*, *look* or *check*.
+Cartographer speaks it, and offers your assistant <!-- auto:actions -->81<!-- /auto --> actions, such as *raise mountains*, *draw a river*, *look* or *check*.
 
 <p align="center"><img src="images/ai-how-it-works.svg" alt="You talk to your assistant. The assistant uses the MCP server. The server and the window share one map on your computer." width="880"></p>
 
@@ -624,7 +648,7 @@ and why you and an AI can draw on one map without writing over each other.
   and the code says so: the length of a turn, for one, has never been timed in the game.
 - **One file installs it.** `setup/` makes `The-Cartographer-Setup.exe` with the compiler that Windows already has: `node setup/build.mjs <new folder>`. It carries Node.js, Python and the three
   modules above, each with its licence, and no file of the game. A GitHub workflow does the same on a new Windows machine: it installs, starts, updates, goes back and removes the program, then clicks through its windows.
-- **It has over seventy test files.** `npm test` runs them in a few minutes, without the game, but with Edge or Chrome. On a busy or slow computer, the
+- **It has over eighty test files.** `npm test` runs them in a few minutes, without the game, but with Edge or Chrome. On a busy or slow computer, the
   tests that measure time can fail.
 
 Where each file is, and the few house rules, are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
@@ -647,8 +671,7 @@ These are directions, not promises. There are no dates, and the order is open to
 1. **Your map in the game, by yourself.** One button that takes your map to a mod you can play. Today our own scripts do it, on our own computer.
 2. **Less to install.** Done for drawing: one file brings everything. Next, the way to the game. The goal: the game, its Assembly Kit, The Cartographer, and nothing else.
 3. **Proof, on many maps.** Islands, long coasts, wide rivers, large sizes. Then several turns, sieges, sailing and landings, played in the game.
-4. **A richer land.** One library for every tree, ground and object of the game, with favourites. Small footpaths up to a castle gate, painted snow, a light for each
-   region.
+4. **A richer land.** One library for every tree, ground and object of the game, with favourites. Small footpaths up to a castle gate.
 5. **Sharing.** Help to publish a map on the Steam Workshop, and to work with the factions of other mods.
 6. **Battle maps.** Once campaign maps are solid, battle maps follow, with the same mouse and the same brushes. Nothing is built yet.
 7. **Other worlds.** The rules of WARHAMMER III move to a file of their own, so that another game, or no game at all, can have its own.

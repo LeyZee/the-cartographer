@@ -41,6 +41,14 @@ try {
   await gesture({ op: "regions" });
   const [first, second] = map.regions;
   await gesture({ op: "province", regions: [first.id], province: "Test March" });
+  // what the land does : a snow, a loss and a battlefield by hand, a siege chosen, a tint
+  const town = map.villes[0];
+  await gesture({ op: "mark", what: "snow", mode: "lay", points: [[20, 20]], radius: 4, strength: 1, edge: 0.3 });
+  await gesture({ op: "mark", what: "losses", value: "swamp", points: [[30, 30]], radius: 3 });
+  await gesture({ op: "mark", what: "battles", value: "mountain_pass", points: [[30, 30]], radius: 3 });
+  await gesture({ op: "siege", town: town.nom, map: "emp_fort" });
+  await gesture({ op: "tint", mode: "dark", points: [[40, 20]], radius: 4, strength: 1 });
+  await gesture({ op: "light", all: true, light: { mood: "golden" } });
 
   const r = await post("exporter", {});
   ok("the export answers", !r.error && r.folder, r.error || r.log);
@@ -53,8 +61,19 @@ try {
     "terrain_4px_per_hex.png",
     "roads_2px_per_hex.png",
     "objects.layer",
+    "snow_2px_per_hex.png",
+    "corruption_2px_per_hex.png",
+    "climate_per_hex.png",
+    "losses_per_hex.png",
+    "color_overlay_8px_per_hex.png",
   ])
-    ok("written: " + f, files.includes(f) && (await stat(join(out, f))).size > 200);
+    ok("written: " + f, files.includes(f) && (await stat(join(out, f))).size > 100);
+  // the same places, read in the pictures by another program than the one that painted them
+  const at = [map.W, map.H, map.LX, map.LZ, town.x, town.z].join();
+  const seen = spawnSync(programme("python"), [join(ICI, "tests", "read_rules.py"), out, at], { env, encoding: "utf8" });
+  const lines = seen.stdout.trim().split(/\r?\n/).filter(Boolean);
+  ok("the pictures were read", !seen.status && lines.length > 6, seen.stderr.slice(-300));
+  for (const line of lines) ok(line.slice(3), line.startsWith("ok"));
 
   const said = JSON.parse(await readFile(join(out, "map.json"), "utf8"));
   ok("as many towns as in the window", said.towns.length === map.villes.length, said.towns.length);
@@ -91,6 +110,10 @@ try {
       const kept = copy.regions.find((q) => q.id === first.id);
       ok("with their names and provinces", kept?.name === first.name && kept?.province === "Test March", kept?.province);
       ok("and every hex in its own", copy.C.P.a.every((v, i) => v === mine[i]));
+
+      const paint = (m) => ["K", "N", "V", "D", "U", "G"].map((k) => Buffer.from(m.C[k]?.a.buffer || []).toString("base64")).join();
+      ok("and the paint: tint, snow, losses, battlefields", paint(copy) === paint(map));
+      ok("and the lights, the siege", copy.campagne.light?.mood === "golden" && copy.villes.find((v) => v.nom === town.nom)?.siege === "emp_fort");
 
       const open = (name, folder) => {
         const run = spawnSync(programme("python"), [join(ICI, "engine", "extract.py"), name, folder], { env, cwd: ICI, encoding: "utf8" });

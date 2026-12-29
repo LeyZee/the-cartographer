@@ -32,7 +32,11 @@ try {
   await debout(U);
   const l = await (await fetch(U + "/api/objets")).json();
   ok("the library of the game", l.length > 2000, l.length + " objects");
-  ok("no decal", !l.some(([m]) => /\/decals\//.test(m)));
+  ok(
+    "the marks on the ground are there",
+    l.filter(([m]) => /\/decals\//.test(m)).length > 100,
+    l.filter(([m]) => /\/decals\//.test(m)).length,
+  );
   {
     const P = new Set(l.map(([m]) => m.replace(/\.(wsmodel|rigid_model_v2)$/, "")));
     ok(

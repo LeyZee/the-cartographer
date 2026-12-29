@@ -3,7 +3,10 @@
 import { borne, lisse, nappe, filDeRoute, solDuJeu } from "./noyau.js";
 import { enRuine, regionEn, teintes } from "./regions.js";
 import { feuxDe } from "./objets.js";
+import { DU_JEU, lumiereEn } from "./ciels.js";
 import { cerne, perle, semblant, vie } from "./vie.js";
+import { estMarque } from "./marques.js";
+import { ligneDeNeige, voile } from "./rules.js";
 export const FOV = 1.2,
   SOLEIL = [-0.7203, 0.682, 0.127];
 // a light : what the sun and the sky make of a colour (three rows each : red, green, blue seen) ; the mist (colour, strength), where it starts, how long it takes, then the brightness of shallow water ;
@@ -46,27 +49,11 @@ export const LUMIERES = {
     fond: [0.725, 0.798, 0.845],
   },
   // measured on five photos of the game, 22.12.2026 : three to fit, two to check. A cold sun, a blue sky, mist from 15 u ; grey stone takes less of the blue
-  game: {
-    soleil: [
-      [1.306, 0, 0],
-      [0, 1.438, 0],
-      [0, 0, 2.606],
-    ],
-    ciel: [
-      [0.43, 0, 0],
-      [0, 0.712, 0],
-      [0, 0, 1.866],
-    ],
-    brume: [0.337, 0.467, 0.61, 0.776],
-    loin: [15.1, 64.3, 0.72, 1],
-    leve: [0, 0, 0.013, 0.74],
-    ton: [0.056, 0.064, 0.054, 0.86],
-    fond: [0.616, 0.713, 0.804],
-  },
+  game: DU_JEU,
 };
 const COMMUN = `
 const vec3 SOLEIL=vec3(-.7203,.682,.127);
-layout(std140) uniform Lumiere{vec4 uJ0,uJ1,uJ2,uC0,uC1,uC2,uBru,uLoin,uLeve,uTon;};
+layout(std140) uniform Lumiere{vec4 uJ0,uJ1,uJ2,uC0,uC1,uC2,uBru,uLoin,uLeve,uTon,uFin,uEclat;};
 vec3 soleil(vec3 a){return vec3(dot(a,uJ0.rgb),dot(a,uJ1.rgb),dot(a,uJ2.rgb));}
 vec3 ciel(vec3 a){return vec3(dot(a,uC0.rgb),dot(a,uC1.rgb),dot(a,uC2.rgb));}
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
@@ -75,8 +62,8 @@ uniform highp sampler2DShadow uOmbre; uniform mat4 uSol; uniform vec3 uOeil; uni
 float ombre(vec3 p,float ndl){vec4 q=uSol*vec4(p,1.);vec3 s=q.xyz*.5+.5;s.z-=.0009+.0016*(1.-ndl);if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;float t=0.;vec2 e=vec2(1./4096.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)t+=texture(uOmbre,vec3(s.xy+vec2(i,j)*e*1.1,s.z));return t/9.;}
 // seen on pictures of the game : the game's ground is lighter and less saturated than its textures
 vec3 jour(vec3 a,float g){return max(mix(vec3(dot(a,vec3(.2126,.7152,.0722))),a,uTon.a),0.)*g;}
-vec3 eclaire(vec3 a,vec3 n,vec3 p){a.b*=mix(uLeve.a,1.,smoothstep(1.7,2.2,a.g/max(a.b,1e-4)));float l=max(dot(n,SOLEIL),0.);return max(soleil(a)*l*(l>0.?ombre(p,l):0.)+ciel(a)+uLeve.rgb,0.);}
-vec3 voile(vec3 c,vec3 p){float t=clamp((distance(p,uOeil)-uLoin.x)/uLoin.y,0.,1.);c=mix(c,uBru.rgb,t*t*(3.-2.*t)*uBrume*uBru.a);return mix(c,vec3(.337,.467,.610),smoothstep(62.,118.,distance(p,uOeil))*uLoin.w*uBrume);}
+vec3 eclaire(vec3 a,vec3 n,vec3 p){a=mix(a,vec3(.70,.73,.78),uFin.y*smoothstep(.45,.9,n.y)*.9);a.b*=mix(uLeve.a,1.,smoothstep(1.7,2.2,a.g/max(a.b,1e-4)));float l=max(dot(n,SOLEIL),0.);return max(soleil(a)*l*(l>0.?ombre(p,l):0.)+ciel(a)+uLeve.rgb,0.);}
+vec3 voile(vec3 c,vec3 p){float t=clamp((distance(p,uOeil)-uLoin.x)/uLoin.y,0.,1.);c=mix(c,uBru.rgb,t*t*(3.-2.*t)*uBrume*uBru.a);c=mix(c,uBru.rgb,uFin.z*(1.-smoothstep(uFin.w-1.5,uFin.w,p.y))*uBrume);c=max((c*uEclat.rgb-.18)*uFin.x+.18,0.);return mix(c,uBru.rgb,smoothstep(62.,118.,distance(p,uOeil))*uLoin.w*uBrume);}
 `;
 const TETE = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2DArray;precision highp usampler2D;precision highp sampler2DShadow;
@@ -97,9 +84,9 @@ const SOL_FS =
   TETE +
   HAUT +
   COMMUN +
-  `in vec3 vP;out vec4 o;uniform usampler2D uP;uniform sampler2D uPT;uniform float uReg;uniform uvec2 uRegS;uniform sampler2D uMega,uRuban,uTeinte;uniform float uRub;uniform usampler2D uT,uR;uniform float uJeu,uTemps;uniform vec4 uPinceau,uPinceau2,uRase;uniform vec3 uPinceauC;uniform uvec4 uClos,uClos2,uBois;uniform uint uGue,uFleuve;uniform float uRelief,uPente,uPas,uRoy;uniform uint uEther;
+  `in vec3 vP;out vec4 o;uniform usampler2D uP;uniform sampler2D uPT;uniform float uReg;uniform uvec2 uRegS;uniform sampler2D uMega,uRuban,uTeinte,uBlanc,uVoile;uniform float uNg,uVq;uniform float uRub;uniform usampler2D uT,uR;uniform float uJeu,uTemps;uniform vec4 uPinceau,uPinceau2,uRase;uniform vec3 uPinceauC;uniform uvec4 uClos,uClos2,uBois;uniform uint uGue,uFleuve;uniform float uRelief,uPente,uPas,uRoy;uniform uint uEther;
 /* the region under a place : the nearest hex among the columns around, the grid square on the whole kingdom */
-uint pays(vec2 p){ivec2 z=textureSize(uP,0);vec2 u=uL/vec2(z);int q=int(floor(p.x/u.x));float h=(uL.y-p.y)/u.y;if(uRoy>0.){return texelFetch(uP,clamp(ivec2(q,int(floor(h))),ivec2(0),z-1),0).r;}float m=1e9;ivec2 b=ivec2(0);for(int i=-1;i<=1;i++){int a=q+i;float d=(a&1)==1?0.:.5;int l=int(round(h-d));vec2 e=vec2(p.x-(float(a)+.5)*u.x,(h-d-float(l))*u.y);float w=dot(e,e);if(w<m){m=w;b=ivec2(a,l);}}return texelFetch(uP,clamp(b,ivec2(0),z-1),0).r;}
+ivec2 hexa(vec2 p){ivec2 z=textureSize(uP,0);vec2 u=uL/vec2(z);int q=int(floor(p.x/u.x));float h=(uL.y-p.y)/u.y;if(uRoy>0.){return clamp(ivec2(q,int(floor(h))),ivec2(0),z-1);}float m=1e9;ivec2 b=ivec2(0);for(int i=-1;i<=1;i++){int a=q+i;float d=(a&1)==1?0.:.5;int l=int(round(h-d));vec2 e=vec2(p.x-(float(a)+.5)*u.x,(h-d-float(l))*u.y);float w=dot(e,e);if(w<m){m=w;b=ivec2(a,l);}}return clamp(b,ivec2(0),z-1);}uint pays(vec2 p){return texelFetch(uP,hexa(p),0).r;}
 float gr(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float br(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gr(i),gr(i+vec2(1,0)),f.x),mix(gr(i+vec2(0,1)),gr(i+vec2(1,1)),f.x),f.y);}
 ${EAU}${PAPIER}
 vec3 couvert(vec2 uv){vec2 z=vec2(textureSize(uT,0)),q=uv*z-.5;ivec2 b=ivec2(floor(q));vec2 f=fract(q);vec3 o=vec3(0.);f=f*f*(3.-2.*f);for(int j=0;j<2;j++)for(int i=0;i<2;i++){uint c=texelFetch(uT,clamp(b+ivec2(i,j),ivec2(0),ivec2(z)-1),0).r;float w=(i==0?1.-f.x:f.x)*(j==0?1.-f.y:f.y);o+=w*vec3(c==uClos2.y||c==uClos2.z,c==uBois.x||c==uBois.y||c==uBois.z||c==uBois.w,c==uEther);}return o;}
@@ -121,6 +108,8 @@ void main(){vec2 e=vec2(uPas,0.);vec3 n=normalize(vec3(hauteur(vP.xz-e.xy)-haute
   float bo=smoothstep(.38,.62,q.y+.24*(br(vP.xz*1.4)-.5));if(bo>0.){vec2 p=vP.xz*2.1,h=vec2(.16,0.);float c0=cime(p);vec2 g=vec2(cime(p-h.xy)-cime(p+h.xy),cime(p-h.yx)-cime(p+h.yx));vec3 nb=normalize(n+vec3(g.x,0.,g.y)*1.35*(1.-loin));float v=br(vP.xz*.22)*.6+br(vP.xz*.9)*.4;vec3 f=mix(vec3(.034,.058,.018),vec3(.085,.105,.030),v);{vec3 m0=lin(texture(uMega,uv).rgb);f=mix(f,m0,.38);f=mix(f,m0*vec3(.62,.50,.66)*(.75+.5*v),smoothstep(1.,1.25,min(m0.r,m0.b)/max(m0.g,.001)));}      /* the mirror wood keeps the colour of its ground */f*=mix(mix(.34,1.25,c0),.92,loin);a=mix(a,f,bo);n=normalize(mix(n,nb,bo));}
   float s=piste(uv);if(s>0.&&mer<.5){float lo=mix(.74,.42,loin);a=mix(a,vec3(.335,.205,.098),smoothstep(lo,lo+.2,s)*.9);}}      // seen from afar, a road is a thin warm thread
  a*=texture(uTeinte,uv).rgb+.498;      /* the tint : the compiler keeps half of it over the grey, and the ground is taken at twice the result (a supposition, not seen in game yet) */
+ /* the snow : what the height lays by itself, more or less what the hand painted. It leaves the steep faces, and its edge is ragged */
+ {float t=(texture(uBlanc,uv).r*255.-128.)/127.,q=clamp((uNg<90.?clamp((vP.y-uNg+.8)/2.2,0.,1.):0.)+(abs(t)<.006?0.:t),0.,1.);if(q>0.){float g=br(vP.xz*2.3)*.6+br(vP.xz*9.)*.4,k=smoothstep(.10,.62,q*1.12-.34*(g-.3)-.55*smoothstep(.22,.62,1.-n.y));a=mix(a,vec3(.36,.39,.435)*(.86+.24*g),k*.95);}}
  if(uJeu>0.){ivec2 t=ivec2(uv*vec2(textureSize(uT,0)));uint c=texelFetch(uT,t,0).r,r=texelFetch(uR,t,0).r;vec3 k=a;float m=0.;
   if(r>0u){k=vec3(1.,.62,.04);m=.9;}else if(c==uClos.x||c==uClos.y){k=vec3(.45,.02,.01);m=.62;}else if(c==uClos.z||c==uClos.w){k=vec3(.62,.17,.01);m=.62;}else if(c==uClos2.x||c==uClos2.y||c==uClos2.z){k=vec3(.03,.10,.35);m=.6;}else if(c==uGue){k=vec3(.10,.55,.42);m=.6;}else if(c==uClos2.w){k=vec3(.55,.42,.08);m=.4;}
   a=mix(a,k,m*uJeu);}
@@ -129,7 +118,8 @@ void main(){vec2 e=vec2(uPas,0.);vec3 n=normalize(vec3(hauteur(vP.xz-e.xy)-haute
  c=papier(c,vP);
  if(uPente>0.){float s=uL.x/float(textureSize(uT,0).x)*2.;vec2 g=vec2(0.);for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 p=vP.xz+vec2(i,j)*s;float w=exp(-.5*float(i*i+j*j))/6.1689;g+=w*vec2(hauteur(p+vec2(s,0.))-hauteur(p-vec2(s,0.)),hauteur(p+vec2(0.,s))-hauteur(p-vec2(0.,s)));}float d=degrees(atan(length(g)/(2.*s))),f=max(fwidth(d),.6);vec3 k=mix(mix(vec3(.96,.80,.22),vec3(.93,.47,.10),smoothstep(27.-f,27.+f,d)),vec3(.74,.10,.07),smoothstep(40.-f,40.+f,d));c=mix(c,k,.62*smoothstep(17.-f,17.+f,d)*uPente);}
  if(uReg>0.){uint r=pays(vP.xz);float px=max(length(dFdx(vP.xz)),length(dFdy(vP.xz)));vec3 k=texelFetch(uPT,ivec2(int(r&255u),int(r>>8)),0).rgb;float w=max(px*mix(1.6,.7,smoothstep(.5,1.6,px)),.07),b=0.,pr=0.;vec2 D[8]=vec2[8](vec2(1,0),vec2(-1,0),vec2(0,1),vec2(0,-1),vec2(.7,.7),vec2(-.7,.7),vec2(.7,-.7),vec2(-.7,-.7));vec4 t0=texelFetch(uPT,ivec2(int(r&255u),int(r>>8)),0);for(int i=0;i<8;i++){uint s=pays(vP.xz+D[i]*w);if(s!=r&&s>0u&&r>0u)b=1.;uint s2=pays(vP.xz+D[i]*w*1.9);if(s2!=r&&s2>0u&&r>0u&&abs(texelFetch(uPT,ivec2(int(s2&255u),int(s2>>8)),0).a-t0.a)>.001)pr=1.;}
-  if(r>0u)c=mix(c,k*(.55+.75*dot(c,vec3(.33))/.4),.40*uReg);if(r==uRegS.x&&r>0u)c=mix(c,vec3(1.,.93,.72),.22);if(b>0.)c=mix(c,vec3(.20,.10,.05),.62*uReg);if(pr>0.)c=mix(c,vec3(.36,.05,.04),.9*uReg);}
+  bool trait=uReg<.5,tenu=r==uRegS.x&&r>0u;if(r>0u&&!trait)c=mix(c,k*(.55+.75*dot(c,vec3(.33))/.4),.40*uReg);if(tenu&&!trait)c=mix(c,vec3(1.,.93,.72),.22);if(b>0.)c=trait&&tenu?mix(c,vec3(1.,.78,.30),.85):mix(c,vec3(.20,.10,.05),trait?.3:.62*uReg);if(pr>0.&&!trait)c=mix(c,vec3(.36,.05,.04),.9*uReg);}
+ if(uVq>0.){vec4 k;float b=0.;if(uVq>1.5){ivec2 h=hexa(vP.xz);k=texelFetch(uVoile,h,0);float px=max(length(dFdx(vP.xz)),length(dFdy(vP.xz))),w=max(px*.9,.05);for(int i=0;i<6;i++){float t=float(i)*1.0472+.5236;ivec2 q=hexa(vP.xz+w*vec2(cos(t),sin(t)));if(q!=h){vec4 e=texelFetch(uVoile,q,0);if(distance(e.rgb,k.rgb)>.01)b=max(b,.8);else if(k.a>.6||e.a>.6)b=max(b,.22);}}}else k=texture(uVoile,uv);c=mix(c,k.rgb*(.55+.75*dot(c,vec3(.33))/.4),k.a*.78);if(b>0.&&k.a+b>.3)c=mix(c,vec3(.12,.07,.03),b*.7);}
  if(uRelief>0.){float h=vP.y*2.;float f=abs(fract(h-.5)-.5)/fwidth(h);c=mix(c,vec3(.10,.05,.02),(1.-min(f,1.))*.55*uRelief);}
  if(uRase.z>0.&&distance(vP.xz,uRase.xy)<uRase.z){int k=int(uRase.w+.5);vec2 g=uv*vec2(textureSize(uT,0))-.5;ivec2 b=ivec2(floor(g));vec2 f=fract(g);float s=0.;for(int j=0;j<2;j++)for(int i=0;i<2;i++){ivec2 t=clamp(b+ivec2(i,j),ivec2(0),textureSize(uT,0)-1);uint q=texelFetch(uT,t,0).r;bool rt=(k&2)!=0&&texelFetch(uR,t,0).r>0u,ea=(k&4)!=0&&(q==uClos2.x||q==uClos2.y||q==uClos2.z||q==uGue||q==uFleuve),bo=(k&1)!=0&&uRoy>0.&&(q==uBois.x||q==uBois.y||q==uBois.z||q==uBois.w);if(rt||ea||bo)s+=(i==0?1.-f.x:f.x)*(j==0?1.-f.y:f.y);}c=mix(c,vec3(.80,.045,.025)*(.4+1.2*dot(c,vec3(.33))),smoothstep(.25,.75,s)*.72);}
  if(uPinceau.z>0.){float R=uPinceau.z,d=distance(vP.xz,uPinceau.xy),w=max(fwidth(d)*1.4,.012),pl=min(uPinceau2.x,.97)*R,F=1.-smoothstep(pl,R,d);
@@ -152,13 +142,13 @@ const MOD_FS =
   TETE +
   COMMUN +
   MAT +
-  `uniform sampler2DArray uRoc;uniform sampler2D uMega;uniform float uTemps,uNeige,uA2C;uniform vec4 uPinceau,uFantome;uniform vec3 uPinceauC;flat in int vF;out vec4 o;` +
+  `uniform sampler2DArray uRoc;uniform float uPlante;uniform sampler2D uMega,uBlanc;uniform float uTemps,uNeige,uA2C;uniform vec4 uPinceau,uFantome;uniform vec3 uPinceauC;flat in int vF;out vec4 o;` +
   EAU +
   `
 void main(){vec4 m0=texelFetch(uMat,ivec2(vM,0),0),m1=texelFetch(uMat,ivec2(vM,1),0),m2=texelFetch(uMat,ivec2(vM,2),0);vec3 n=normalize(vN);vec3 v=normalize(uOeil-vP);if(dot(n,v)<-.15&&m0.y>0.)n=-n;int fl=int(m0.w+.5);
  if((fl&4)!=0){o=vec4(ecran(voile(eau(vP,vec3(0.,1.,0.),1.),vP)),1.);return;}
  vec4 t=m0.x<0.?vec4(.545,.518,.49,1.):texture(uTex,vec3(vU,m0.x));float al=1.;
- if(m0.y>0.){vec2 z=vU*512.;float l=.5*log2(max(dot(dFdx(z),dFdx(z)),dot(dFdy(z),dFdy(z)))+1e-6);al=t.a*(1.+max(l,0.)*.28);al=uA2C>0.?(al-.4)/max(fwidth(al),1e-3)+.5:al;if(al<(uA2C>0.?.06:.4))discard;}
+ if(m0.y>0.){vec2 z=vU*512.;float l=.5*log2(max(dot(dFdx(z),dFdx(z)),dot(dFdy(z),dFdy(z)))+1e-6);if((fl&16)!=0){al=t.a;if(al<.02)discard;}else{al=t.a*(1.+max(l,0.)*.28);al=uA2C>0.?(al-.4)/max(fwidth(al),1e-3)+.5:al;if(al<(uA2C>0.?.06:.4))discard;}}
   /* the rock of a mountain (the gain further down : 166 patches of rock laid over six photos of the game, 22.12.2026) : its colour in full, and the relief carved in it. The frame comes from the slope of the picture on the screen */
  if((fl&2)!=0){float k=texelFetch(uMat,ivec2(vM,3),0).x;if(k<-.5){vec3 g=pow(abs(n),vec3(5.)),p=vP/3.4;g/=g.x+g.y+g.z;t.rgb=texture(uTex,vec3(p.zy*vec2(1.,-1.),m0.x)).rgb*g.x+texture(uTex,vec3(p.xz,m0.x)).rgb*g.y+texture(uTex,vec3(p.xy*vec2(1.,-1.),m0.x)).rgb*g.z;}else if(k>.5){t.rgb=texture(uRoc,vec3(vU,k*2.-2.)).rgb;vec2 q=texture(uRoc,vec3(vU,k*2.-1.)).rg*2.-1.;vec3 dx=dFdx(vP),dy=dFdy(vP);vec2 ux=dFdx(vU),uy=dFdy(vU);vec3 px=cross(dy,n),py=cross(n,dx),T=px*ux.x+py*uy.x,B=px*ux.y+py*uy.y;float s=max(dot(T,T),dot(B,B)),g=dot(cross(dx,dy),n)<0.?-1.:1.;if(s>0.){float e=g/sqrt(s);n=normalize(n*sqrt(max(1.-dot(q,q),.05))+(T*q.x+B*q.y*uRocS)*e);}}}
  vec3 a=lin(t.rgb);if((fl&2)!=0)a*=mix(vec3(1.),vec3(1.50,1.48,1.33),uLoin.w);float mx=max(a.r,max(a.g,a.b));
@@ -168,6 +158,7 @@ void main(){vec4 m0=texelFetch(uMat,ivec2(vM,0),0),m1=texelFetch(uMat,ivec2(vM,1
  if((fl&1)!=0){float k=m0.y>0.?mix(1.05,2.1,vT.a):1.25;a=mix(a,lin(texture(uMega,vec2(vP.x/uL.x,1.-vP.z/uL.y)).rgb)*k,.8);}
  if((fl&8)!=0){vec3 g=vec3(.33),l=lin(textureLod(uTex,vec3(vU,m0.x),8.).rgb);a=lin(textureLod(uMega,vec2(vP.x/uL.x,1.-vP.z/uL.y),1.).rgb)*clamp(dot(lin(t.rgb),g)/max(dot(l,g),.01),.45,1.7);}
  if((fl&2)!=0&&uNeige<90.)a=mix(a,vec3(.72,.77,.84),smoothstep(uNeige,uNeige+2.6,vP.y)*smoothstep(.30,.62,n.y));
+ {float t=(texture(uBlanc,vec2(vP.x/uL.x,1.-vP.z/uL.y)).r*255.-128.)/127.;if(t>.02&&uPlante<.5)a=mix(a,vec3(.58,.62,.68),smoothstep(.1,.8,t)*.92*(m0.z>0.?.62*smoothstep(-.1,.6,n.y):smoothstep(.25,.75,n.y)));}
  if(m0.z>0.)n=normalize(n*.45+vec3(0.,.8,0.));
  vec3 c=eclaire(m0.y>0.?jour(a,1.12):a,n,vP);if(vS>1.5)c=mix(c,vec3(.85,.05,.03)*(.45+1.3*dot(c,vec3(.33))),.74);else if(vS>0.)c=mix(c,vec3(1.,.72,.22),.25+.12*sin(uTemps*4.));if(vF==1&&uPinceau.z>0.){float d=distance(vP.xz,uPinceau.xy),w=max(fwidth(d)*1.4,.012);c=mix(c,uPinceauC,(1.-smoothstep(0.,w,abs(d-uPinceau.z)-w*.5))*.8);}
  if(uFantome.a>0.){c=mix(c,uFantome.rgb*(.35+1.1*dot(c,vec3(.33))),uFantome.a);al*=.72;}o=vec4(ecran(voile(c,vP)),clamp(al,0.,1.));}`;
@@ -580,7 +571,12 @@ export class Rendu {
     const m = new Float32Array(MA.length * 20),
       N = MA.length;
     MA.forEach((q, i) => {
-      m.set(q.eau ? [-1, 0, 0, 4] : [q.tex, q.alpha, q.feuille, q.sous + 2 * q.mont + (q.butte ? 8 : 0)], i * 4);
+      m.set(
+        q.eau
+          ? [-1, 0, 0, 4]
+          : [q.tex, q.alpha, q.feuille, q.sous + 2 * q.mont + (q.butte ? 8 : 0) + (q.plat ? 16 : 0)],
+        i * 4,
+      );
       m.set(q.eau ? [1, 1, 1, 1] : q.trois ? q.trois[0] : [...q.teinte, q.sat], (N + i) * 4);
       m.set(q.eau ? [1, 1, 1, 1] : [...q.gain, q.trois ? 0 : 1], (2 * N + i) * 4);
       if (this.tRoc && q.roche != null) m[(3 * N + i) * 4] = q.roche + 1;
@@ -767,7 +763,7 @@ export class Rendu {
   }
   lache(v) {
     const gl = this.gl;
-    for (const k of ["H", "S", "T", "R", "P", "PT", "K", "mega", "O"]) if (v[k]) gl.deleteTexture(v[k]);
+    for (const k of ["H", "S", "T", "R", "P", "PT", "K", "N", "voile", "mega", "O"]) if (v[k]) gl.deleteTexture(v[k]);
     gl.deleteFramebuffer(v.fMega);
     gl.deleteFramebuffer(v.fO);
     for (const q of Object.values(v.lots)) {
@@ -829,7 +825,17 @@ export class Rendu {
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bI);
           return va;
         };
-      L.l.push({ v: fait(L.b), w: fait(L.b2), d: M.d * 4, n: M.n, i: a.length, o: o0, vus: 0, eau: M.sorte === "eau" });
+      L.l.push({
+        v: fait(L.b),
+        w: fait(L.b2),
+        d: M.d * 4,
+        n: M.n,
+        i: a.length,
+        o: o0,
+        vus: 0,
+        eau: M.sorte === "eau",
+        plat: estMarque(m),
+      });
       if (!Array.isArray(a)) {
         o += a.length;
         continue;
@@ -1052,7 +1058,9 @@ export class Rendu {
     const gl = this.gl,
       c = v.carte,
       s = v.sale;
-    for (const k of ["H", "S", "T", "R", "P", "K"])
+    if (sale.V || sale.D || sale.U || sale.G || sale.N || sale.T || sale.P || sale.R || sale.noms || sale.inst)
+      v.nV = (v.nV || 0) + 1;
+    for (const k of ["H", "S", "T", "R", "P", "K", "N"])
       if (sale[k]) {
         const [a, b, d, e] = sale[k],
           q = s[k];
@@ -1180,6 +1188,26 @@ export class Rendu {
         );
       gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
     }
+    if (s.N && c.C.N) {
+      const { a, w, h } = c.C.N;
+      if (!v.N) {
+        v.N = this.tex(gl.TEXTURE_2D, (g) => {
+          g.texStorage2D(g.TEXTURE_2D, 1, g.R8, w, h);
+          this.net(g.TEXTURE_2D, g.LINEAR);
+        });
+        s.N = [0, 0, w, h];
+      }
+      const x = Math.max(0, s.N[0]),
+        y = Math.max(0, s.N[1]),
+        X = Math.min(w, s.N[2]),
+        Y = Math.min(h, s.N[3]);
+      gl.bindTexture(gl.TEXTURE_2D, v.N);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, w);
+      if (X > x && Y > y)
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, X - x, Y - y, gl.RED, gl.UNSIGNED_BYTE, a, y * w + x);
+      gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+    }
     if (s.H && !s.inst) {
       const kx = c.LX / c.C.H.w,
         kz = c.LZ / c.C.H.h,
@@ -1203,12 +1231,12 @@ export class Rendu {
         if (vie(i.m)) continue;
         const haut = i.t && i.t.hold !== "ground",
           f =
-            (i.fixe || haut ? 3 : i.s === "mont" ? 1 : 0) +
+            (i.fixe || haut ? 3 : i.s === "mont" || estMarque(i.m) ? 1 : 0) +
             (this.condamnes.has(i.id) ? 16 : this.choisi.has(i.id) ? 8 : 0),
           RU = "ville:human_settlement_ruin",
           m = i.ville && v.enRuine?.has(i.ville) && this.sc.modeles[RU] ? RU : i.m;
         if (!par.has(m)) par.set(m, []);
-        par.get(m).push([...c.mDe(i), i.p[0], haut ? c.yDe(i) : i.p[1], i.p[2], f]);
+        par.get(m).push([...c.mDe(i), i.p[0], haut ? c.yDe(i) : estMarque(i.m) ? 0.035 : i.p[1], i.p[2], f]);
       }
       this.lot(v, "inst", par);
       if (this.sc.royaume) {
@@ -1407,6 +1435,7 @@ export class Rendu {
       gl.uniform4f(u.uRase, ...(o.rase || [0, 0, 0, 0]));
       this.lie(4, gl.TEXTURE_2D, v.O, u.uOmbre);
       this.lie(5, gl.TEXTURE_2D, v.mega, u.uMega);
+      this.lie(10, gl.TEXTURE_2D, this.blanc(v), u.uBlanc);
       gl.uniformMatrix4fv(u.uSol, false, this.vpSoleil());
       gl.uniform3f(u.uOeil, ...cam.oeil);
       gl.uniform1f(u.uBrume, o.brume ?? 1);
@@ -1414,14 +1443,32 @@ export class Rendu {
       gl.uniform1f(u.uA2C, 1);
       gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     }
+    const plats = cam ? v.lots.inst.l.filter((l) => l.plat && l.vus) : [];
     for (const q of ["inst", "arb"])
-      if (q === "inst" || !o.sansArbres)
+      if (q === "inst" || !o.sansArbres) {
+        if (cam) gl.uniform1f(u.uPlante, q === "arb" ? 1 : 0);
         for (const l of v.lots[q].l) {
-          if ((cam && o.loin > 0.5 && l.ville) || (!cam && (l.eau || !l.i)) || (cam && !l.vus)) continue;
+          if (l.plat || (cam && o.loin > 0.5 && l.ville) || (!cam && (l.eau || !l.i)) || (cam && !l.vus)) continue;
           gl.bindVertexArray(cam ? l.w : l.v);
           gl.drawElementsInstanced(gl.TRIANGLES, l.n, gl.UNSIGNED_INT, l.d, cam ? l.vus : l.i);
         }
+      }
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    if (plats.length) {
+      gl.uniform1f(u.uPlante, 0);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE);
+      gl.depthMask(false);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-2, -4);
+      for (const l of plats) {
+        gl.bindVertexArray(l.w);
+        gl.drawElementsInstanced(gl.TRIANGLES, l.n, gl.UNSIGNED_INT, l.d, l.vus);
+      }
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    } // the marks lie on the ground like paint
   }
   terrain(v, pr, VP) {
     const gl = this.gl,
@@ -1460,9 +1507,16 @@ export class Rendu {
     gl.bufferData(
       gl.UNIFORM_BUFFER,
       new Float32Array(
-        [...q.soleil, ...q.ciel, q.brume, q.loin, q.leve, q.ton || [0.018, 0.04, 0.05, 0.8]].flatMap((l) =>
-          [...l, 0, 0].slice(0, 4),
-        ),
+        [
+          ...q.soleil,
+          ...q.ciel,
+          q.brume,
+          q.loin,
+          q.leve,
+          q.ton || [0.018, 0.04, 0.05, 0.8],
+          q.fin || [1, 0, 0, 1.4],
+          q.eclat || [1, 1, 1],
+        ].flatMap((l) => [...l, 0, 0].slice(0, 4)),
       ),
       gl.DYNAMIC_DRAW,
     );
@@ -1485,7 +1539,11 @@ export class Rendu {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.disable(gl.BLEND);
-    this.eclaire(this.sc.royaume ? "chart" : o.lumiere || "game");
+    {
+      let l = o.lumiere || "game";
+      if (l === "game") l = lumiereEn(v.carte, cam.x, cam.z);
+      this.eclaire(this.sc.royaume && typeof l === "string" ? "chart" : l);
+    }
     gl.clearColor(...(o.fond || this.lum.fond), 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const u = this.terrain(v, this.p.sol, c.VP),
@@ -1506,6 +1564,9 @@ export class Rendu {
         })),
       u.uTeinte,
     );
+    this.lie(10, gl.TEXTURE_2D, this.blanc(v), u.uBlanc);
+    gl.uniform1f(u.uNg, ligneDeNeige(v.carte));
+    this.voile(v, o.voile, u);
     gl.uniform1f(u.uRub, this.tRub ? 1 : 0);
     gl.uniformMatrix4fv(u.uSol, false, this.vpSoleil());
     gl.uniform3f(u.uOeil, ...c.oeil);
@@ -1532,7 +1593,8 @@ export class Rendu {
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 256, gl.RGBA, gl.UNSIGNED_BYTE, t);
     }
-    this.lie(7, gl.TEXTURE_2D, v.PT, u.uPT);
+    this.lie(0, gl.TEXTURE_2D, v.H, u.uH);
+    /* making a texture above takes the place of the heights */ this.lie(7, gl.TEXTURE_2D, v.PT, u.uPT);
     gl.uniform4ui(u.uClos, e.infranchissable, e.montagne, e.foret_infranchissable, e.bois_infranchissable);
     gl.uniform4ui(u.uClos2, e.riviere_infranchissable, e.lac, e.mer, e.vallee_ou_passe);
     gl.uniform1ui(u.uGue, e.riviere);
@@ -1594,6 +1656,51 @@ export class Rendu {
     for (const l of o.lignes || []) this.ligne(v.carte, c, l);
     gl.disable(gl.SCISSOR_TEST);
     gl.bindVertexArray(null);
+  }
+  /** the painted snow, or a single point that says "as the height" */
+  blanc(v) {
+    return (
+      v?.N ||
+      (this.tSans ||= this.tex(this.gl.TEXTURE_2D, (g) => {
+        g.texStorage2D(g.TEXTURE_2D, 1, g.R8, 1, 1);
+        g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
+        g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, 1, 1, g.RED, g.UNSIGNED_BYTE, new Uint8Array([128]));
+        this.net(g.TEXTURE_2D, g.LINEAR);
+      }))
+    );
+  }
+  /** the colours of a rule of the land over the ground. Worked out again when the map has changed ; on a very large map, four times a second at most */
+  voile(v, what, u) {
+    const gl = this.gl;
+    if (
+      what &&
+      (v.quel !== what || v.vuV !== (v.nV || 0)) &&
+      !(
+        v.quel === what &&
+        v.carte.W * v.carte.H > 2e5 &&
+        performance.now() - v.leV < 250 &&
+        (this.pousse = performance.now() + 260)
+      )
+    ) {
+      const q = voile(v.carte, what);
+      if (!v.voile || v.tV !== q.w * 8 + q.hex) {
+        if (v.voile) gl.deleteTexture(v.voile);
+        v.voile = this.tex(gl.TEXTURE_2D, (g) => {
+          g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA8, q.w, q.h);
+          this.net(g.TEXTURE_2D, q.hex ? g.NEAREST : g.LINEAR);
+        });
+        v.tV = q.w * 8 + q.hex;
+      }
+      gl.bindTexture(gl.TEXTURE_2D, v.voile);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, q.w, q.h, gl.RGBA, gl.UNSIGNED_BYTE, q.a);
+      v.quel = what;
+      v.vuV = v.nV || 0;
+      v.leV = performance.now();
+      v.hexV = q.hex;
+    }
+    this.lie(11, gl.TEXTURE_2D, what ? v.voile : this.blanc(v), u.uVoile);
+    gl.uniform1f(u.uVq, what ? 1 + v.hexV : 0);
   }
   /** the small castles of a kingdom seen from afar */
   reperes(v, c, k) {
