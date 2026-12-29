@@ -15,8 +15,6 @@ https://github.com/user-attachments/assets/95314e1b-cdd5-4dee-8190-e7c027ef25a6
 > [!IMPORTANT]
 > **Early version, December 2026.** You can draw a whole map today, but you cannot play it yet with this repository alone: we are
 > still building that part. [What works, what does not](#what-works-what-does-not) tells you exactly where we are.
->
-> **The setup still installs 0.2.0.** The setup of 0.3.0 is ready and comes next. In 0.2.0, *Export* fails once installed: until then, export [from the source](#from-the-source).
 
 <!-- reread: 0.3.0 -->
 
