@@ -869,9 +869,9 @@ const G = {
   ],
   set_siege_map: [
     "Which map of the game a town is besieged on. By itself, that of its people.",
-    { town: S("Its name"), map: S("Empty: that of its people", ["", ...Object.keys(SIEGES)]) },
+    { town: S("Its name"), siege_map: S("Empty: that of its people", ["", ...Object.keys(SIEGES)]) },
     ["town"],
-    (k, a) => ({ op: "siege", town: a.town, map: a.map || "" }),
+    (k, a) => ({ op: "siege", town: a.town, map: a.siege_map || "" }),
   ],
   dress: [
     "Fields (wheat, crops, vines, in parcels along the nearest road), rocks (boulders in heaps), marks (mud, stones and roots laid flat on the ground, by where they fall; they come from the game) or flowers and bushes, along a line or at a point. They keep off roads, water and towns. Clear removes them and leaves the trees. A whole kingdom is too large for them: open a region of it first.",

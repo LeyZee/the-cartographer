@@ -27,9 +27,10 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 
 **Corrected**
 
+- **The export of the installed version.** With the setup of 0.2.0, *Export* stopped, and so did the models of your own game: its Python could not find our own files. The setup now tries an export before it is published.
 - In a window under about 1,150 pixels high, the bottom of a long sheet was out of reach (*Light*, *Forest*, *Borders*). It scrolls now, and *Light* takes the whole height.
 - When a piece of land moved, about half of its hexes could take the region of the hex above or below. Each border keeps its shape now.
-- In a low window, the last tools of the bar and the end of the *View* menu were cut.
+- On a small screen, the tools were tiny, and the last ones were cut. They stand two by two there now, and all of them are in sight. The end of the *View* menu was cut too.
 - In French, the names of the grounds and some lines were still in English.
 - With a light on the map, the *History* page stayed shut and the window reported an error.
 - The first picture an AI asked for could come out without its sea and its relief. It is now the same as the next ones.

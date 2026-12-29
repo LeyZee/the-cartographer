@@ -170,6 +170,10 @@ try {
   await va("set_province", { name: "Test Reach", regions: ["Testburg"], ...S });
   await va("list_regions", {}, (t) => t.includes("Test Reach"));
   await va("set_light", { regions: ["Testburg"], light: "steel", ...S });
+  await va("paint_snow", { points: [[40, 78]], radius: 3, ...S });
+  await va("set_land_rule", { rule: "losses", value: "swamp", points: [[50, 75]], radius: 2, ...S });
+  await va("set_land_rule", { rule: "climate", value: "marsh", points: [[69, 70]], whole_region: true, ...S });
+  await va("set_siege_map", { town: "Testburg", siege_map: "emp_fort", ...S });
   await va("set_holding", { town: "Testburg", holds_a_region: true, ...S });
   await va("name_landmark", { name: "Test Stone", at: [50, 60], ...S });
   if (TOUS.includes("campaign_sheet")) {
@@ -236,6 +240,20 @@ try {
   await va("place_town", { name: "Islehold", at: [30, 33], ...S });
   await va("shape_coast", S);
   await va("set_harbour", { town: "Islehold", ...S });
+  await va("move_land", {
+    outline: [
+      [30, 4],
+      [48, 12],
+      [50, 25],
+      [48, 38],
+      [30, 45],
+      [12, 38],
+      [10, 25],
+      [12, 12],
+    ],
+    by: [2, -2],
+    ...S,
+  });
   const non = TOUS.filter((t) => !faits.has(t) && !AILLEURS[t]);
   ok("every tool has been called, or says why not", !non.length, non.join(" "));
   const faux = Object.keys(AILLEURS).filter((t) => !TOUS.includes(t));

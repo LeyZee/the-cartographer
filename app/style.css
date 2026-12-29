@@ -897,9 +897,9 @@ kbd {
   align-items: center;
   padding: 6px 0;
   gap: var(--g);
-  overflow: auto;
+  overflow: hidden auto;
   scrollbar-width: none;
-  --t: clamp(24px, calc((100vh - 432px) / 24), 52px);
+  --t: clamp(24px, calc((100vh - 470px) / 24), 52px);
   --g: clamp(3px, 0.6vh, 7px);
 }
 .o {
@@ -3677,13 +3677,28 @@ dialog .ligne:hover img {
   }
 }
 
-@media (max-height: 790px) {
+/* lower still, the tools stand two by two : they stay large enough for the hand */
+@media (max-height: 860px) {
   #outils {
-    --t: clamp(16px, calc((100vh - 212px) / 24), 52px);
+    display: grid;
+    grid-template-columns: auto auto;
+    place-content: start center;
+    --t: clamp(20px, calc((100vh - 290px) / 13), 34px);
+    --g: 4px;
   }
   .famille {
-    margin: 5px 0 3px;
-    width: 22px;
+    grid-column: 1/-1;
+    justify-self: center;
+    margin: 4px 0 0;
+  }
+}
+@media (max-height: 740px) {
+  #outils {
+    --t: clamp(16px, calc((100vh - 212px) / 13), 34px);
+  }
+  .famille {
+    margin: 2px 0;
+    width: 44px;
     height: 0;
     overflow: hidden;
     border-top: 1px solid var(--trait);

@@ -128,6 +128,13 @@ await wait(1500);
 ok(await alive(), "it stays there once the starter has left");
 const maps = JSON.stringify(await (await fetch(base() + "/api/cartes")).json());
 ok(maps.includes("example"), "the example map is drawn", maps.slice(0, 200));
+// the Python of the setup looks nowhere but in its own folder: 0.2.0 left with an export that could not find its own files
+const out = await (await fetch(base() + "/api/carte/example/exporter", { method: "POST", headers: { "x-cartographe": "1" }, body: "{}" })).json();
+ok(out.folder && existsSync(join(out.folder, "painted.json")), "the installed copy exports a map with its own Python", JSON.stringify(out).slice(0, 300));
+for (const n of ["extract", "library", "prepare_render"]) {
+  r = await go(join(DIR, "runtime", "python", "python.exe"), ["-B", join(DIR, "app", "engine", n + ".py")]);
+  ok(!/ModuleNotFoundError|ImportError/.test(r.out + r.err), `${n}.py finds its own files`, (r.out + r.err).slice(-300));
+}
 r = await go(join(DIR, "runtime", "node", "node.exe"), [join(DIR, "app", "mcp.mjs"), "list_maps", "{}"]);
 ok(r.code === 0 && /example/.test(r.out), "an AI reaches the same maps through the installed copy", r.out + r.err);
 r = await start();
