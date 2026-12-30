@@ -6,6 +6,7 @@ Thank you for coming to the table. English is the common language here, and simp
 
 - **Report a bug** with the bug form. The three things that help most: what you did, what you expected, what happened.
 - **Ask for a feature** with the request form. Describe the moment when you missed it, not only the button you imagine.
+- **Play your map, and tell us.** The red button has only run on our own computer. *It worked* is news too. If it stopped, press **Read the report** and copy what it says.
 - **Test in the game.** Times of march, sizes of towns, widths of passes: a number measured in WARHAMMER III beats our guess.
 
 ## With code
@@ -26,6 +27,10 @@ Thank you for coming to the table. English is the common language here, and simp
 | `app/interface.js`, `app/style.css`, `app/icones.js` | The window, its look, its icons |
 | `engine/export.py`, `engine/map_folder.py` | From a map to an export folder, and the format of that folder |
 | `engine/extract.py`, `engine/models.py`, `engine/game.py` | From an export folder and your own game to a map with real models |
+| `voyage.mjs`, `trip.mjs`, `play.mjs`, `needs.mjs` | **Play my map**: the trip as the page follows it, its steps with CAIME, AtlasWH3 and RPFM, what the page shows, what is missing |
+| `start.mjs`, `partie.lua` | The game: it computes the first turn, then opens on the map. The list of mods comes back as it was |
+| `pack-make.mjs`, `rpfm.mjs`, `app/pack.js` | One clean pack: its shelves, its names, what must never be in it |
+| `engine/play.py`, `hexes.py`, `campaign.py`, `terry.py`, `finish.py` | The hexes, the tables, the land and the last files of that pack |
 | `engine/prepare_render.py`, `engine/render.py` | The *Fine render*, made by Blender |
 | `reglages.mjs` | Where the other programs are |
 | `exemple.mjs`, `shields.mjs` | Draw the example map and the shields |
@@ -40,7 +45,7 @@ names are in English.
   inside a gesture.
 - **A new gesture comes to both sides**: a tool in the window, and a tool for the AI.
 - **Everything can be undone**, and the test proves it.
-- **Few dependencies.** The window and the server use no library; `engine` uses the five of `requirements.txt`. If you need one, talk about it first.
+- **Few dependencies.** The window and the server use no library; `engine` uses the three of `requirements.txt`. If you need one, talk about it first.
 - **The style is a Bretonnian manuscript.** Read the rules at the top of `app/icones.js` before drawing an icon. No neon and no flat grey panels.
 - **Be honest about limits.** If something is a guess, write that it is a guess.
 

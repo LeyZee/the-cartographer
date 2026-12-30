@@ -117,6 +117,8 @@ with tempfile.TemporaryDirectory() as f:
     ok("every hex of water has its sea, no hex of land has one", (s.of[s.water] > 0).all() and not s.of[~s.water].any())
     ok("a harbour has 16 dry hexes", [int(((h.town == n) & ~s.water).sum()) for n in (2, 3)] == [17, 17])
     ok("armies walk on the land only", not (h.open & s.water).any())
+    inland = shore(f, lambda d: town(d, "Ash").update(zip("xz", middle(12, 25), strict=True)))
+    ok("a town two hexes from the shore: its outskirts go down to it", (inland.sprawl == 1).sum() == 20, (inland.sprawl == 1).sum())
     ok("an island with a harbour is reached by ship", h.open[44, 44])
     for n, quay in s.quays.items():
         run = h.spread([quay[2]], lambda x: s.beach[x[1], x[0]])

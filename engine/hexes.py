@@ -418,30 +418,67 @@ class Hexes:
         ]
 
     # ---- around the towns
+    def _barriers(self):
+        """What stops armies on land, one number for each stretch in one piece: rock, river, and all that touches the sea."""
+        water = self.sea.water
+        stops = (~self.open | self.river) & ~water
+        for c, r in cells(~water & ~stops):
+            stops[r, c] = any(water[y, x] for x, y in self.around((c, r)))
+        pieces, number = np.zeros((self.h, self.w), int), 0
+        for c, r in cells(stops):
+            if not pieces[r, c]:
+                number += 1
+                for x, y in self.spread([(c, r)], lambda n: stops[n[1], n[0]]):
+                    pieces[y, x] = number
+        return pieces
+
     def _outskirts(self):
+        """The game wants one stretch of barriers at most within two hexes of a town, and that one against its outskirts."""
         self.sprawl = self.town.copy()
-        for number, town in enumerate(self.towns, 1):
-            stops = ~self.open | self.river
-            disc = set(cells(self.town == number))
-            first = {n for h in disc for n in self.around(h)} - disc
-            second = {n for h in first for n in self.around(h)} - disc - first
-            left = {(c, r) for c, r in first | second if stops[r, c]}
-            obstacles = []
-            while left:
-                body = set(self.spread([next(iter(left))], lambda n, s=stops: s[n[1], n[0]]))
-                obstacles.append(body)
-                left -= body
-            obstacles.sort(key=lambda b: (not b & first, not any(self.river[r, c] for c, r in b), min(b)))
-            if obstacles and not obstacles[0] & first:  # it stands one hex away: the outskirts go out to it
-                near = min(obstacles[0] & second)
-                c, r = next(n for n in self.around(near) if n in first)
-                self.sprawl[r, c] = number
-            for body in obstacles[1:]:
-                for c, r in body & (first | second):
-                    if self.river[r, c]:
-                        self.said.append(f"A river and a rock both touch {self.name(town)}")
-                    elif not self.sea.water[r, c]:
-                        self.open[r, c] = True
+        for _ in range(4):  # moving a rock may part a stretch in two: look again, until nothing moves
+            pieces, moved = self._barriers(), False
+            for number, town in enumerate(self.towns, 1):
+                moved |= self._outskirts_of(number, town, pieces)
+            if not moved:
+                break
+
+    def _outskirts_of(self, number, town, pieces):
+        def fixed(n):
+            """a river or a shore stays ; a rock can go"""
+            return self.river[n[1], n[0]] or any(self.sea.water[y, x] for x, y in self.around(n))
+
+        moved = False
+        for _ in range(12):
+            blob = set(cells(self.sprawl == number))
+            first = {n for h in blob for n in self.around(h)} - blob
+            second = {n for h in first for n in self.around(h)} - blob - first
+            near = {}
+            for n in sorted(first | second):
+                if pieces[n[1], n[0]]:
+                    near.setdefault(int(pieces[n[1], n[0]]), []).append(n)
+            if not near:
+                break
+            order = sorted(near, key=lambda k: (not any(map(fixed, near[k])), not first & set(near[k]), k))
+            kept, others = order[0], order[1:]
+            for piece in others:
+                rocks = [n for n in near[piece] if not fixed(n)]
+                for c, r in rocks:
+                    self.open[r, c], pieces[r, c], moved = True, 0, True
+                if len(rocks) < len(near[piece]):
+                    raise Stop(
+                        f"{self.place(town)} is squeezed between two barriers, such as a river and a coast. "
+                        "Move it, or leave it more room on one side."
+                    )
+            if first & set(near[kept]):
+                break
+            free = [n for n in first if not pieces[n[1], n[0]] and not self.sea.water[n[1], n[0]] and not self.town[n[1], n[0]]]
+            step = [n for n in free if set(self.around(n)) & set(near[kept])]  # it stands one hex away: the outskirts go out to it
+            if not step:
+                break
+            c, r = min(step, key=lambda n: (self.region[n[1], n[0]] != number, n))
+            self.sprawl[r, c] = self.region[r, c] = number
+            moved = True
+        return moved
 
     def _bridges(self):
         """A crossing is one hex of water: an army goes around a bridge of two."""

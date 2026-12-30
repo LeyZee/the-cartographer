@@ -1,5 +1,6 @@
 -- Opens a new game on the map that comes from The Cartographer, then leaves everything to the player.
 -- With one lord to play, the game goes straight to the first turn. With several, it stops at their list : the choice belongs to the player.
+-- With several peoples, the first one is opened : before that, the game writes "dy_race_name" where the name of a people should be.
 -- The Cartographer fills in the campaign, its area and the name of the journal, and takes this pack away when the game closes.
 _G.suppress_intro_movie = true;
 local CAMPAIGN, AREA, JOURNAL = "--[[CAMPAIGN]]", "--[[AREA]]", "--[[JOURNAL]]";
@@ -9,7 +10,7 @@ local ROAD = {
 	{"campaign_select_new", "CcoCampaignMapPlayableAreaRecord" .. AREA, "button_campaign_entry"}
 };
 local DONE = "sbool_the_cartographer_opened";
-local step, tries, chosen, tick = 0, 0, false, nil;
+local step, tries, chosen, opened, tick = 0, 0, false, false, nil;
 
 local function note(text)
 	pcall(function()
@@ -49,6 +50,14 @@ local function races(root)
 	return seen;
 end;
 
+local function press(people)
+	for i = 0, people:ChildCount() - 1 do
+		local child = UIComponent(people:Find(i));
+		if string.find(string.lower(child:Id()), "button") then people = child; break; end;
+	end;
+	people:SimulateLClick();
+end;
+
 local function look()
 	tries = tries + 1;
 	if tries > 60 then note("the menu did not show the map"); return; end;
@@ -62,18 +71,15 @@ local function look()
 		end;
 	elseif not chosen then
 		local peoples = races(root);
-		if #found == 1 then
+		if #peoples > 1 and #found == 0 and not opened then
+			press(peoples[1]); opened = true;
+		elseif #found == 1 and #peoples < 2 and not opened then
 			found[1]:SimulateLClick(); chosen = true;
-		elseif #found > 1 or #peoples > 1 then
+		elseif #found > 0 or #peoples > 1 then
 			note("campaign opened");		-- several lords : the player chooses
 			return;
 		elseif #peoples == 1 then		-- one people only : its lords come at once
-			local people = peoples[1];
-			for i = 0, people:ChildCount() - 1 do
-				local child = UIComponent(people:Find(i));
-				if string.find(string.lower(child:Id()), "button") then people = child; break; end;
-			end;
-			people:SimulateLClick();
+			press(peoples[1]);
 		end;
 	else
 		local start = find_uicomponent(root, "campaign_select_new", "button_start_parent", "button_start_campaign");

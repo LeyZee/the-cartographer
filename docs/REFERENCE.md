@@ -44,6 +44,7 @@ Version 0.4.0. This page is written from the program, so it always says what thi
 | Back to where you were | Backspace |
 | Parchment map | M |
 | Full view | F |
+| Travel, in full view | Push an edge |
 | Tools | 1 to = |
 | Brush size | Shift + wheel, [, ] |
 | Brush strength | Ctrl + wheel |
@@ -68,7 +69,7 @@ Version 0.4.0. This page is written from the program, so it always says what thi
 | Open a map | Ctrl + O |
 | Save a picture | P |
 | This page | H |
-| Leave, cancel | Esc |
+| Leave, cancel | Esc, right click |
 
 ## The 82 actions an AI or a script can call
 

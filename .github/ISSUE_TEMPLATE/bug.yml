@@ -19,7 +19,7 @@ body:
     id: where
     attributes:
       label: Where?
-      options: [Installing or updating, The window, The AI tools (MCP), Preparing a map, Exporting a map, Something else]
+      options: [Installing or updating, The window, Play my map, Make a mod, The AI tools (MCP), Preparing a map, Exporting a map, Something else]
     validations:
       required: true
   - type: textarea
@@ -31,4 +31,4 @@ body:
     id: computer
     attributes:
       label: Your computer
-      placeholder: Windows 11, Node 22, Edge, graphics card
+      placeholder: The Cartographer 0.4.0, Windows 11, Edge, graphics card

@@ -20,11 +20,14 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 **Good to know**
 
 - A harbour on a river cannot go to the game yet: the tool says so before it begins.
-- Seen in the game, on two small maps made with the button alone: the menu and its lords, the first message, three turns, harbours, a fleet that sails and lands, a battle in the open and one in a town. *Not seen in the
+- Seen in the game, on two small maps made with the button alone: the menu and its lords, the first message, six turns, harbours, a fleet that sails and lands, a battle in the open and one in a town. *Not seen in the
   game yet*: long campaigns, great sieges with walls, very large maps.
 
 **Better**
 
+- **The mouse works as in the game**, as a player asked us. A right click takes back the last point of a line, then puts the tool down. In full view (`F`), which now fills the screen, push the mouse against an edge to travel. The *View* menu turns this off.
+- A town that stands close to a shore, a river or a rock now finds its place in the game by itself. When it cannot, the trip says which town to move, and takes you there.
+- When our own program trips, it says so in plain words, and **Copy the report** gives you what to send us.
 - **Fix it** and **Fix all** sleep while the list of warnings is read again, so that a second press cannot do the same repair twice.
 - **Identical peaks side by side**: *Fix it* now always clears one warning and never makes another, and *Fix all* turns them in one gesture.
 - Take an object from the map (`O`), then choose another tool: the dropper lets go. Before, nothing could be drawn until `Escape`.

@@ -1,7 +1,20 @@
 // pack.js - the pack of a map : its name, the place of each thing in it, and the look over it before anybody plays it. The same rules for every map, so that a pack made here reads like a well kept shelf.
 /** "The Vale of Ash" -> "vale_of_ash" : small letters, no accent, no space. The first article goes, as in a library */
-export const slug = (t) =>
+const LETTRES = {
+  "\u0142": "l",
+  "\u00f8": "o",
+  "\u00e6": "ae",
+  "\u0153": "oe",
+  "\u00df": "ss",
+  "\u0111": "d",
+  "\u00f0": "d",
+  "\u00fe": "th",
+  "\u0131": "i",
+}; // the letters that carry no accent to take off
+const brut = (t) =>
   String(t || "")
+    .toLowerCase()
+    .replace(/[\u0142\u00f8\u00e6\u0153\u00df\u0111\u00f0\u00fe\u0131]/g, (q) => LETTRES[q])
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
@@ -12,6 +25,11 @@ export const slug = (t) =>
     .replace(/^(the|a|an|la|le|les|l)_(?=.)/, "")
     .slice(0, 32)
     .replace(/_+$/, "") || "my_map";
+/** the name of a map, as its pack and its keys bear it. A name that Windows keeps for itself, or that begins like those of the game, takes a word in front */
+export const slug = (t) => {
+  const n = brut(t);
+  return JEU.test(n) || /^(con|prn|aux|nul|com\d|lpt\d)$/.test(n) ? "my_" + n : n;
+};
 const TRAVAIL = /(^|_)(test|tmp|temp|old|new|final|copy|backup|wip|draft|v\d+)(_|$)/,
   JEU = /^(wh\d?_|data|boot|audio|local_|movies|models|terrain|variants|warmachines|shaders|campaign_)/;
 /** the same name without its working words : vale_of_ash_final -> vale_of_ash */

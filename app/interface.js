@@ -1487,7 +1487,7 @@ toile.addEventListener("pointerdown", (e) => {
   vise();
   const p = sol0;
   if (e.button === 2) {
-    geste = { t: "tourne", x: e.clientX, y: e.clientY };
+    geste = { t: "tourne", x: e.clientX, y: e.clientY, net: true };
     pointeur();
     return;
   }
@@ -1592,8 +1592,13 @@ toile.addEventListener("pointerdown", (e) => {
         })()
       : null;
     geste = { t: "trait", op, der: 0, p: null, av: op.op === "terrain" || op.op === "water" ? liens(K()) : null };
-    K().ouvre(op);
-    touche1();
+    try {
+      K().ouvre(op);
+      touche1();
+    } catch (x) {
+      lache(true);
+      dit(x.message, true);
+    }
     return;
   }
   if (outil.type === "ligne") {
@@ -1657,6 +1662,7 @@ toile.addEventListener("pointermove", (e) => {
   altT = e.altKey;
   besoin = true;
   if (!geste || LUM.verse) return;
+  if (e.button === 2 && e.buttons & 2 && !["pan", "tourne"].includes(geste.t)) return lache(true); // the right button, pressed in the middle of a stroke, takes it back
   const dx = e.clientX - geste.x,
     dy = e.clientY - geste.y;
   if (geste.t === "pan") {
@@ -1694,6 +1700,8 @@ toile.addEventListener("pointermove", (e) => {
     K().ouvre(op);
     touche1();
   } else if (geste.t === "tourne") {
+    if (geste.net && Math.hypot(dx, dy) < 5) return;
+    geste.net = false;
     geste.x = e.clientX;
     geste.y = e.clientY;
     but.cap += dx * 0.28;
@@ -2143,6 +2151,7 @@ const lache = (annule) => {
   geste = null;
   pointeur();
   if (!g || g.t === "pays") return;
+  if (g.t === "tourne") return void (g.net && !annule && recule(true));
   if (g.t === "land") {
     TERRE.lache(annule);
     reglages();
@@ -2808,6 +2817,37 @@ const sauve = () => dit(T.attente.length ? "Saving\u2026" : "Already saved: ever
         .then((r) => r.redone.length || dit("Nothing to redo"))
         .catch((e) => dit(e.message, true)),
   };
+/** one step back : Escape, or a simple press of the right button (main), as in the game. The hand takes back one point of a line at a time, then puts the tool down ; it never leaves the full view nor the comparison */
+function recule(main = false) {
+  if (tamponne) {
+    tamponne = null;
+    reglages();
+    return;
+  }
+  if (POI.tenu()) return POI.lache();
+  if (pipette) return pipe(false);
+  if (!$("#parchemin").hidden) return parchemin(false);
+  if (geste) return lache(true);
+  if (outil.type === "land" && TERRE.pris) {
+    TERRE.oublie();
+    reglages();
+    return change();
+  }
+  if (main && pts.length) {
+    pts.pop();
+    reglages();
+  } else if (pts.length) {
+    pts = [];
+    reglages();
+  } else if (compare && !main) comparer(false);
+  else if (mesure || trace) {
+    mesure = trace = null;
+    reglages();
+  } else if (document.body.classList.contains("plein") && !main) plein();
+  else if (outil.id !== "look") choisitOutil(OUTILS[0]);
+  else choisit(null);
+  return change();
+}
 const VOYAGE = new Set([
   "KeyW",
   "KeyA",
@@ -2911,33 +2951,7 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
-  if (k === "escape") {
-    if (tamponne) {
-      tamponne = null;
-      reglages();
-      return;
-    }
-    if (POI.tenu()) return POI.lache();
-    if (pipette) return pipe(false);
-    if (!$("#parchemin").hidden) return parchemin(false);
-    if (geste) return lache(true);
-    if (outil.type === "land" && TERRE.pris) {
-      TERRE.oublie();
-      reglages();
-      return change();
-    }
-    if (pts.length) {
-      pts = [];
-      reglages();
-    } else if (compare) comparer(false);
-    else if (mesure || trace) {
-      mesure = trace = null;
-      reglages();
-    } else if (document.body.classList.contains("plein")) plein();
-    else if (outil.id !== "look") choisitOutil(OUTILS[0]);
-    else choisit(null);
-    return change();
-  }
+  if (k === "escape") return recule();
   if (e.repeat) return;
   if (k === "o") {
     const o = souris && R.objet(V, ...souris);
@@ -2977,13 +2991,37 @@ addEventListener("blur", () => {
   touches.clear();
   espace = maj = false;
 });
+/** the mouse pushed against an edge travels, as in the game : in full view only, where nothing else stands on the sides */
+let bords = garde("edges") !== "0",
+  bordX = 0,
+  bordY = 0;
+addEventListener(
+  "pointermove",
+  (e) => {
+    const m = 3,
+      on = e.pointerType === "mouse" && document.body.classList.contains("plein");
+    bordX = on ? (e.clientX >= innerWidth - 1 - m) - (e.clientX <= m) : 0;
+    bordY = on ? (e.clientY <= m) - (e.clientY >= innerHeight - 1 - m) : 0;
+  },
+  true,
+);
+const loin = () => {
+  bordX = bordY = 0;
+};
+document.documentElement.addEventListener("pointerleave", loin);
+addEventListener("blur", loin);
+addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement && document.body.classList.contains("plein")) plein(false);
+});
 function clavier(dt) {
-  if (!touches.size) return;
+  const bx = bords && !geste && !$("#boite").open ? bordX : 0,
+    by = bords && !geste && !$("#boite").open ? bordY : 0;
+  if (!touches.size && !bx && !by) return;
   const h = (c) => touches.has(c),
     v = cam.l * dt * 0.95,
     a = (but.cap * Math.PI) / 180,
-    u = (h("KeyD") || h("ArrowRight")) - (h("KeyA") || h("ArrowLeft")),
-    w = (h("KeyW") || h("ArrowUp")) - (h("KeyS") || h("ArrowDown"));
+    u = (h("KeyD") || h("ArrowRight")) - (h("KeyA") || h("ArrowLeft")) || bx,
+    w = (h("KeyW") || h("ArrowUp")) - (h("KeyS") || h("ArrowDown")) || by;
   but.x += v * (u * Math.cos(a) + w * Math.sin(a));
   but.z += v * (-u * Math.sin(a) + w * Math.cos(a));
   but.cap += 75 * dt * (h("KeyE") - h("KeyQ"));
@@ -7305,9 +7343,16 @@ const bascule = (k, v = !calque[k]) => {
     if (k === "armees" || k === "regions") etiq(true);
     change();
   },
-  plein = () => {
-    document.body.classList.toggle("plein");
+  plein = (v = !document.body.classList.contains("plein")) => {
+    document.body.classList.toggle("plein", v);
     setTimeout(taille, 480);
+    if (v) {
+      if (bords) dit("Push the mouse against an edge to travel. F comes back", false, 5000);
+      document.documentElement
+        .requestFullscreen?.()
+        .then(() => navigator.keyboard?.lock?.(["Escape"]))
+        .catch(() => {});
+    } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); // Escape stays ours : it puts the tool down before it leaves
   };
 /** the whole map ; of a kingdom, the lands that hold towns : the rest is still parchment */
 function vueTout() {
@@ -7386,7 +7431,16 @@ async function exporteCarte() {
 /** the last trip, step by step, for whoever wants to know : how long each took, and what was said on the way */
 function rapportJeu(e) {
   const L = e.report || [],
-    t = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`);
+    t = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`),
+    texte = () =>
+      [
+        `The Cartographer ${e.version || "?"}, a map of ${b.sc.hex.join(" x ")} hexes`,
+        ...L.flatMap((s) => [
+          `${s.ok ? "ok" : s.ok === false ? "STOPPED" : "..."}  ${s.step}, ${t(s.seconds || 0)}`,
+          ...(s.notes || []).map((n) => "    " + n),
+        ]),
+        ...(e.wrong ? [e.wrong] : []),
+      ].join("\n");
   ouvreBoite(
     false,
     html("h2", {}, "The last trip, step by step"),
@@ -7406,7 +7460,24 @@ function rapportJeu(e) {
         )
       : html("p", {}, "No trip yet: press Play my map first."),
     e.wrong ? html("p", { class: "non" }, e.wrong) : null,
-    barre(html("button", { class: "fin", onclick: essaiJeu }, sceau("annule"), html("span", {}, "Back to the page"))),
+    barre(
+      L.length
+        ? html(
+            "button",
+            {
+              class: "fin",
+              onclick: () =>
+                navigator.clipboard.writeText(texte()).then(
+                  () => dit("Copied: paste it in your message", false, 5000),
+                  () => dit("The browser did not let us copy", true),
+                ),
+            },
+            sceau("plume"),
+            html("span", {}, "Copy the report"),
+          )
+        : null,
+      html("button", { class: "fin", onclick: essaiJeu }, sceau("annule"), html("span", {}, "Back to the page")),
+    ),
   );
   boite.className = "pageJeu rapportJeu";
 }
@@ -7654,7 +7725,16 @@ const MENUS = {
     ...calquesM(),
     null,
     ["Parchment map", "M", () => parchemin(true)],
-    ["Full view", "F", plein],
+    ["Full view", "F", () => plein()],
+    [
+      "Travel by the edges, in full view",
+      null,
+      () => {
+        bords = !bords;
+        garde("edges", bords ? 1 : 0);
+      },
+      { on: bords, reste: 1 },
+    ],
     [
       "Still pictures",
       null,
@@ -7811,7 +7891,7 @@ $("#actions").append(
 );
 $("#actions").append(
   ic("image", "Save a picture", "P", photo, undefined, "This view, 2560 \u00d7 1440."),
-  ic("plein", "Full view", "F", plein, undefined, "Only the land. Esc comes back."),
+  ic("plein", "Full view", "F", () => plein(), undefined, "Only the land. The edges travel, F comes back."),
   ic("aide", "Help", "H", aide, undefined, "Every gesture and every key."),
 );
 $("#actions").append(
@@ -8115,6 +8195,7 @@ function aide() {
           ["Back to where you were", ["Backspace"], ["Backspace"]],
           ["Parchment map", ["M"], ["KeyM"]],
           ["Full view", ["F"], ["KeyF"]],
+          ["Travel, in full view", ["~Push an edge"]],
         ],
       ],
       [
@@ -8178,7 +8259,7 @@ function aide() {
           ["Open a map", ["Ctrl", "O"]],
           ["Save a picture", ["P"], ["KeyP"]],
           ["This page", ["H"], ["KeyH"]],
-          ["Leave, cancel", ["Esc"], ["Escape"]],
+          ["Leave, cancel", ["Esc", "~right click"], ["Escape"]],
         ],
       ],
     ];
@@ -8822,6 +8903,12 @@ window.CARTOGRAPHE = {
   },
   get ech() {
     return ech;
+  },
+  get pts() {
+    return pts.length;
+  },
+  get outil() {
+    return outil.id;
   },
   trame: image1,
 }; // for the tests

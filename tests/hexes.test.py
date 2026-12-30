@@ -126,5 +126,25 @@ with tempfile.TemporaryDirectory() as f:
     h = land(f, {"Ash": (10, 20)}, wall=30)
     ok("land that no army reaches is closed, and said", not h.open[:, 32:].any() and "closed" in h.said[0], h.said)
 
+    def around_town(h, number=1):
+        """the stretches of barriers against the outskirts, and those that stand one hex away"""
+        pieces, blob = h._barriers(), set(X.cells(h.sprawl == number))
+        first = {n for q in blob for n in h.around(q)} - blob
+        second = {n for q in first for n in h.around(q)} - blob - first
+        return [{int(pieces[r, c]) for c, r in ring} - {0} for ring in (first, second)]
+
+    for name, rocks in {
+        "a river two hexes away": [],
+        "a river, and a rock on the other side": [(12, 20), (12, 21)],
+        "a river, and three rocks": [(13, 20), (15, 16), (15, 24)],
+    }.items():
+        taken = np.zeros((H, W), bool)
+        for c, r in rocks:
+            taken[r, c] = True
+        h = land(f, {"Ash": (16, 20)}, river=True, taken=taken)
+        near, far = around_town(h)
+        ok(f"{name}: one barrier at most, against the outskirts", len(near) == 1 and far <= near, (near, far))
+        ok("and the outskirts stay in one region", len(set(h.region[h.sprawl == 1])) == 1)
+
 print("all good" if not bad else f"{bad} FAILED")
 sys.exit(bad > 0)

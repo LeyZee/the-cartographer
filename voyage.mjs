@@ -24,6 +24,7 @@ const lis = (f) => {
   },
   faute = (m, code = 400) => Object.assign(Error(m), { code }),
   COUPE = "You stopped it";
+const VERSION = lis(join(import.meta.dirname, "package.json"))?.version || ""; // the report says which version it comes from
 /**
  * H : what the map table lends { maps the folder of all maps, helpers the folder of the two helpers, game() where the game is, python() the program, engine the folder of the Python, export(k, step) writes export/ whole, then the minimap, sheet(k) the campaign sheet with its picture,
  *     print(k) what the drawing holds now, tell(k) the page asks again, title(k), show(folder) opens a folder }. M : the trip, the game and its list of mods, given by a test
@@ -90,6 +91,7 @@ export function voyages(H, M = { trip, openGame, back }) {
         percent: aides.percent,
         error: aides.error,
       };
+    s.version = VERSION;
     return s;
   }
   /** what still lacks before a trip, in one sentence, or null */

@@ -6,6 +6,8 @@ Small, useful things to begin with. Open an issue to say that you take one.
 
 | Task | Done when |
 |---|---|
+| **Press Play my map on your own computer**, with a small map | An issue says whether the game opened on it, how long it took, and what the report said if it stopped |
+| Play ten turns or more on a map of yours | An issue says what went well, and a picture shows what looked wrong |
 | Time a march in the game along a road, through a forest, over hills and across mountains | The four numbers are in an issue, with the army and the distance |
 | Follow the *First steps* of the README with fresh eyes | Every place where you hesitated is in an issue |
 | Try the window on another screen size, or with another graphics card | A picture and a word about the speed are in an issue |

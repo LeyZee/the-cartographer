@@ -80,6 +80,52 @@ try {
   ok("wheel moves closer", (await ev(C + ".but.l")) < l0);
   await ev(`Object.assign(${C}.but,{x:58,z:20,cap:0,l:29.6,t:.647})`);
   await attend(700);
+  // the right button, pressed without a move, steps back as in the game ; and in full view the edges travel
+  {
+    const droit = { button: "right", buttons: 2 },
+      n0 = (await journal()).length,
+      cap = await ev(C + ".but.cap");
+    await outil("3");
+    await clic(700, 500);
+    await attend(400);
+    await clic(820, 520);
+    await attend(400);
+    ok("two points of a crest", (await ev(C + ".pts")) === 2, await ev(C + ".pts"));
+    await clic(900, 480, droit);
+    ok("a right click takes back one point", (await ev(C + ".pts")) === 1 && (await ev(C + ".outil")) === "ridge");
+    await clic(900, 480, droit);
+    await clic(900, 480, droit);
+    ok("then puts the tool down", (await ev(C + ".outil")) === "look");
+    ok(
+      "and neither turned the view nor drew anything",
+      (await ev(C + ".but.cap")) === cap && (await journal()).length === n0,
+    );
+    await ev(`document.querySelector("#toile").focus()`);
+    await survole(800, 450);
+    await touche("f", "KeyF");
+    ok("full view", await jusque(() => ev(`document.body.classList.contains("plein")`)));
+    await attend(700);
+    const [w, x0] = await ev(`[innerWidth, ${C}.but.x]`);
+    await survole(w - 1, 450);
+    await attend(600);
+    const x1 = await ev(C + ".but.x");
+    ok("an edge travels", x1 > x0 + 1, `${x0} ${x1}`);
+    await survole(800, 450);
+    await attend(150);
+    const x2 = await ev(C + ".but.x");
+    await attend(400);
+    ok("and stops when the mouse comes back", Math.abs((await ev(C + ".but.x")) - x2) < 0.01);
+    await touche("f", "KeyF");
+    await jusque(() => ev(`!document.body.classList.contains("plein")`));
+    await attend(700);
+    const x3 = await ev(C + ".but.x");
+    await survole(w - 1, 450);
+    await attend(400);
+    ok("nothing moves by the edges in the usual window", Math.abs((await ev(C + ".but.x")) - x3) < 0.01);
+    await survole(800, 450);
+    await ev(`Object.assign(${C}.but,{x:58,z:20,cap:0,l:29.6,t:.647})`);
+    await attend(700);
+  }
   // two lights : the game's is cold, the neutral one white ; the choice is kept
   const froid = () =>
     ev(

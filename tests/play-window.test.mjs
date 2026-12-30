@@ -127,6 +127,7 @@ try {
     "the report lists each step, and the one that stopped",
     `document.querySelectorAll("#boite .rapport li").length>=3&&!!${box(".rapport .mal")}`,
   );
+  await see("the report can be copied, to send it", `!!${button("Copy the report")}`);
   await picture("report");
   await press(button("Back to the page"));
 

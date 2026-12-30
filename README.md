@@ -270,7 +270,7 @@ coast and two harbours. The other lines come from maps taken there by the older 
 
 | | Seen in the game | Done, not seen in the game yet | Planned |
 |---|---|---|---|
-| **The whole map** | **From the button to the first turn**: the map is in the menu with its lords, its first message shows, and every town has its owner, its buildings and its climate. We played three turns, never a full campaign | More than three turns. A map as large as Immortal Empires made with the tool | The same trip on many computers |
+| **The whole map** | **From the button to the first turn**: the map is in the menu with its lords, its first message shows, and every town has its owner, its buildings and its climate. We played six turns, never a full campaign | More than six turns. A map as large as Immortal Empires made with the tool | The same trip on many computers |
 | **Land** | Hills, mountains, trees and grounds stand where they were drawn, with a tint painted by brush. Each land has its own light. Snow lies where it was painted, and mud, stones and roots lie flat on the ground | Trees of the jungle, the desert and Chaos, with the woods of Nurgle and Tzeentch. The weather and the workshop of the lights. Real heights from a GeoTIFF, tried with files we made. | |
 | **Rivers** | They flow where they were drawn. An army stops at a closed river, and wades an open one. A lake, and a river that reaches the sea | The banks of a lake, corrected since. Lakes and rivers that adjust when you change the land around them | Ships that sail on rivers |
 | **Waterfalls** | In the right place, **but too pale** | | A better look |
@@ -446,13 +446,15 @@ keyboard, the window shows the right one. The same list on one page, with every 
 | Turn a town or an object before you place it | `R`, or `Shift` + wheel |
 | Do the opposite | `Shift` while painting |
 | Finish a line | Double-click or `Enter` |
-| Take back a point | `Backspace` |
+| Take back a point | `Backspace`, or a right click |
+| Put the tool down | Right click, or `Esc` |
 | Undo, redo | `Ctrl+Z`, `Ctrl+Y` |
 | Select several, copy, group | `Shift` + click, `Ctrl+D`, `Ctrl+G` |
 | Delete the selected object | `Del` |
 | Place the same object as the one under the mouse | `O` |
 | Open a map, save now, save a picture | `Ctrl+O`, `Ctrl+S`, `P` |
 | Compare, parchment map, full view | `C`, `M`, `F` |
+| Travel in full view | Push the mouse against an edge of the screen, as in the game |
 | Names, lords and armies, army view | `N`, `Y`, `J` |
 | Contours, trees, light | `K`, `L`, `I` |
 | Help | `H` |
@@ -542,7 +544,7 @@ new map holds some of them, so keep that one to yourself.
 | Map | Hexes | What we know |
 |---|---|---|
 | Your first map, above | 120 × 90 | About 6 turns to cross |
-| The size proposed for a new map | 320 × 240 | About 16 turns to cross, 22 to 33 regions |
+| The size proposed for a new map | 320 × 240 | About 16 turns to cross, 22 to 33 regions. One of 24 towns reached the menu of the game with **Play my map**, in under five minutes on our computer. We have not walked on it yet |
 | Immortal Empires | 1,440 × 970 | The largest map of the game. Its project opened whole in the tool, in 66 seconds on our computer |
 | The largest we have opened and worked on here | 1,599 × 1,959 | In the tool, not in the game |
 | The largest terrain we have loaded in the game | 1,600 × 2,040 | Two turns, on nearly bare land with few factions, prepared by other scripts than this tool |

@@ -6,6 +6,14 @@ const ok = (n, v, d = "") => {
   console.log(v ? "  ok  " : "FAILED", n, v ? "" : JSON.stringify(d));
 };
 ok(
+  "a letter without an accent to take off, a name that Windows keeps, a name like those of the game",
+  slug("\u0141\u00f3d\u017a") === "lodz" &&
+    slug("Con") === "my_con" &&
+    slug("wh3 main") === "my_wh3_main" &&
+    slug("Wharf") === "wharf",
+  [slug("\u0141\u00f3d\u017a"), slug("Con"), slug("wh3 main"), slug("Wharf")].join(),
+);
+ok(
   "a title becomes a clean file name",
   slug("The Vale of Ash") === "vale_of_ash" &&
     slug("L'\u00cele d'\u00c9tain") === "ile_d_etain" &&
