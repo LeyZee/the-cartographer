@@ -190,6 +190,8 @@ export function phrase(F, land = {}, ruins = 0) {
         : `${qui} fight over ${pays}.`;
 }
 
+/** the peoples of the game that hold no town as it begins : theirs start in ruins, and their army stands beside them */
+const SANS_VILLE = new Set(["Beastmen", "Daemons of Chaos"]);
 /** the whole sheet, ready to read. written : what the author changed ; the rest as for ouverture() ; title : the name of the map */
 export function campagne({ written = {}, title = "", regions, towns, armies, factions = [], land, stale = {} }) {
   const terres = regions.filter((r) => !r.sea && !r.void),
@@ -243,9 +245,12 @@ export function campagne({ written = {}, title = "", regions, towns, armies, fac
     const p = w.pages?.[l.key] || {},
       rivaux = tous.filter((f) => f.name !== l.faction).map((f) => f.name),
       a = {
-        text: l.holds
-          ? `${l.name || l.faction} begins in ${l.home} and holds ${n_(l.holds, "region")}.${rivaux.length ? ` Rivals on this land: ${rivaux.length > 3 ? `${liste(rivaux.slice(0, 2))}, and ${rivaux.length - 2} more` : liste(rivaux)}.` : ""}`
-          : "",
+        text:
+          l.holds && SANS_VILLE.has(l.people)
+            ? `${l.name || l.faction} roams the land around ${l.home}.`
+            : l.holds
+              ? `${l.name || l.faction} begins in ${l.home} and holds ${n_(l.holds, "region")}.${rivaux.length ? ` Rivals on this land: ${rivaux.length > 3 ? `${liste(rivaux.slice(0, 2))}, and ${rivaux.length - 2} more` : liste(rivaux)}.` : ""}`
+              : "",
         level: l.holds >= 1.4 * moyen ? "easy" : l.holds <= 0.6 * moyen ? "hard" : "normal",
       };
     l.page = {
@@ -324,6 +329,13 @@ export function campagne({ written = {}, title = "", regions, towns, armies, fac
       `${O.ruins.length > 3 ? n_(O.ruins.length, "region") : liste(O.ruins)} ${O.ruins.length > 1 ? "belong" : "belongs"} to nobody`,
       "A faction of the same people takes it, a free one if there is one. Write Ruins as its owner to leave it empty.",
       { region: O.ruins[0] },
+    );
+  for (const l of lords.filter((l) => l.holds && SANS_VILLE.has(l.people)))
+    dis(
+      "know",
+      `${l.faction} holds no town as the game begins`,
+      "None of its people does. Its towns start in ruins, and its army stands beside them.",
+      { tool: "claim" },
     );
   for (const l of lords.filter((l) => !l.holds))
     dis(

@@ -33,7 +33,7 @@ export function voyages(H, M = { trip, openGame, back }) {
   let aides = null;
   const la = (k) => join(H.maps, k.nom),
     F = (k) => join(la(k), "play", "made.json"),
-    empreinte = (k) => H.print(k) + "|" + (choices(la(k)).lord || ""),
+    empreinte = (k) => H.print(k) + "|" + (choices(la(k)).lord || "") + "|" + VERSION,
     tous = new Set(),
     fait = (k) => {
       const v = lis(F(k));

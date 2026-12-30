@@ -8822,3 +8822,14 @@ body.seuil.part {
 .besoin .ailleurs .fin {
   margin: 0 auto;
 }
+
+/* pressed, and heard : the buttons wait for the answer */
+#boite.occupe,
+#boite.occupe * {
+  cursor: progress;
+}
+#boite.occupe button:not(.ferme) {
+  pointer-events: none;
+  opacity: 0.62;
+  transition: opacity 0.15s;
+}

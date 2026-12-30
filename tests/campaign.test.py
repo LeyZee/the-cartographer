@@ -19,7 +19,7 @@ import map_folder as F
 
 bad, W, H = 0, 60, 48
 THEIRS = C.THEIRS
-PEOPLES = {"brt": ["bretonnia"], "emp": ["empire"]}
+PEOPLES = {"brt": ["bretonnia"], "emp": ["empire"], "bst": ["beastmen"]}
 
 
 def ok(name, value, note=""):
@@ -43,7 +43,12 @@ def general(number, holder, **more):
     return {**row, "ministerial_position": "faction_leader", **more}
 
 
-FACTIONS = (("1", "wh_main_brt_bretonnia", "1"), ("2", "wh_main_brt_artois", "0"), ("3", "wh_main_emp_empire", "1"))
+FACTIONS = (
+    ("1", "wh_main_brt_bretonnia", "1"),
+    ("2", "wh_main_brt_artois", "0"),
+    ("3", "wh_main_emp_empire", "1"),
+    ("4", "wh_dlc03_bst_beastmen", "1"),
+)
 KIT = {
     "factions": [
         {"key": k, "screen_name": k.split("_")[-1].title(), "subculture": f"wh_main_sc_{k.split('_')[2]}", "is_rebel": "0"}
@@ -83,6 +88,7 @@ KIT = {
         general("11", "1"),
         general("12", "2", startx="0", starty="0"),
         general("13", "3"),
+        general("15", "4", startx="0", starty="0"),
         {**general("14", "1"), "Type": "champion"},
     ],
     "start_pos_land_units": [
@@ -279,6 +285,19 @@ with tempfile.TemporaryDirectory() as f:
     quiet = make(f, sheet=plain)
     ok("a lord nobody wrote about keeps his own card", "frontend_faction_leaders" not in quiet.tables)
     ok("and nobody gets a message", not any(k.endswith("letters.lua") for k in quiet.files))
+    BST = "wh_dlc03_bst_beastmen"
+    wild = make(f, {**TOWNS, "Birchwood": ((44, 14), "Beastmen", BST)}, armies=[])
+    seats = {r["region"]: r["owning_faction"] for r in wild.start["start_pos_regions"]}
+    herd = next(r for r in wild.start["start_pos_factions"] if r["faction"] == BST)
+    chief = next(r for r in wild.start["start_pos_characters"] if r["faction"] == herd["ID"])
+    begins = {r["settlement_id"].split("_")[-1]: r["primary_building"] for r in wild.start["start_pos_settlements"]}
+    inside = [r["character"] for r in wild.start["start_pos_character_to_settlements"]]
+    ok("a people without towns holds none", seats["vale_region_birchwood"] == "", seats)
+    ok("what was drawn for it is a ruin, made of a town of the game", begins["birchwood"].endswith("_ruin"), begins)
+    ok("its army stands on the ground, not in a town", chief["startx"] != "0" and chief["ID"] not in inside, chief)
+    ok("it can still be played", herd["playable"] == "1" and BST in wild.playable)
+    ok("and it is said", any("In ruins at first: Birchwood" in q for q in wild.said), wild.said)
+    ok("nobody but them: refused", "give one of them" in stopped(make, f, {n: (at, "", BST) for n, (at, _, _) in TOWNS.items()}))
     ruins = {n: (at, "Ruins", "") for n, (at, _, _) in TOWNS.items()}
     ok("a land of ruins is refused, with what to do", "give one of them" in stopped(make, f, towns=ruins))
     two = {**TOWNS, "Birchwood": ((44, 14), "Empire", EMP)}

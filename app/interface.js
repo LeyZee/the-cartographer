@@ -7528,7 +7528,11 @@ function partageMod(e) {
   );
   boite.className = "pageJeu rapportJeu";
 }
-let essaiN = 0;
+let essaiN = 0; /** what was pressed has been heard : the page holds its buttons until it is written again */
+const occupee = () => {
+  boite.classList.add("occupe");
+  setTimeout(() => boite.classList.remove("occupe"), 12e3);
+};
 async function essaiJeu() {
   chargeFactions();
   const n = ++essaiN,
@@ -7546,7 +7550,10 @@ async function essaiJeu() {
       return c && "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
     },
     dela = s.happens.filter((h) => h.level === "stops"),
-    rate = (x) => dit(x.message, true),
+    rate = (x) => {
+      boite.classList.remove("occupe");
+      dit(x.message, true);
+    },
     moi = (q) =>
       poste(nom, "play", q)
         .then(() => essaiJeu())
@@ -7671,7 +7678,11 @@ async function essaiJeu() {
         ...e,
         run,
       },
-      (q, v) => (va[q] ? va[q](v) : dit("Not ready yet", true)),
+      (q, v) => {
+        if (!va[q]) return dit("Not ready yet", true);
+        if (["play", "again", "mod", "remove", "helpers"].includes(q)) occupee();
+        va[q](v);
+      },
     ),
     html("button", { class: "ferme", "aria-label": "Close", onclick: () => boite.close() }, sceau("menace", "rouge")),
   ];

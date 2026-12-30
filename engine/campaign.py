@@ -220,13 +220,59 @@ class Campaign:
             self.said.append(
                 f"Nobody was named for {who}: factions of the same people hold {'it' if len(nobody) == 1 else 'them'}."
             )
-        if not self.holds:
-            raise Stop("Every town of this map is a ruin: give one of them to somebody.")
         for towns in self.holds.values():  # the seat first: the province's capital, the great town
             towns.sort(key=lambda t: (not t["great"], not t["capital"], t["number"]))
+        self._homeless()
+        if not self.holds:
+            raise Stop("Every town of this map is a ruin: give one of them to somebody.")
         for town in self.towns:
             town["people"] = self._people(town.get("holder", ""), town["prefab"])
         self._lords(lord)
+
+    @functools.cached_property
+    def census(self):
+        """The towns of the game as it begins, by the people that holds them, harbours apart. A town that borrows the pieces of
+        another people stops the game when it loads."""
+        family = {r["key"]: r.get("subculture", "") for r in self.rows("factions")}
+        holders = {r["ID"]: family.get(r["faction"], "") for r in self.rows("start_pos_factions", campaign=THEIRS)}
+        slots, found = {}, {}
+        for row in self.rows("start_pos_region_slot_templates", campaign=THEIRS):
+            slots.setdefault(row["region"], []).append(row)
+        places = {r["region"]: r for r in self.rows("start_pos_settlements")}
+        for region in self.rows("start_pos_regions", campaign=THEIRS):
+            place, holder = places.get(region["id"]), region.get("owning_faction")
+            kinds = {r["slot_type"]: r["slot_template"] for r in slots.get(region["region"], [])}
+            if not (place and holder and kinds.get("primary")):
+                continue
+            quay = place["port_building"]
+            if bool(quay) == ("port" in kinds) and "_ruin" not in quay:
+                model = region, place, slots[region["region"]], kinds["primary"]
+                found.setdefault((holders.get(holder, ""), bool(quay)), []).append(model)
+        return found
+
+    def _family(self, faction):
+        return next((r.get("subculture", "") for r in self.rows("factions", key=faction)), "")
+
+    def _homeless(self):
+        """Some peoples hold no town as the game begins, like the Beastmen, and some no harbour: theirs is a ruin, and they stand by."""
+        self.roams = {}
+        for faction, towns in list(self.holds.items()):
+            family = self._family(faction)
+            lost = [t for t in towns if (family, bool(t["port"])) not in self.census]
+            if not lost:
+                continue
+            for town in lost:
+                del town["holder"]
+                self.ruins.append(town)
+            self.holds[faction] = [t for t in towns if t not in lost]
+            if not self.holds[faction]:
+                self.roams[faction] = towns[0]
+                del self.holds[faction]
+            what = "harbour" if (family, False) in self.census else "town"
+            names = ", ".join(t["name"] for t in lost)
+            self.said.append(
+                f"{self.shown[faction]} holds no {what} as the game begins, like all its people. In ruins at first: {names}."
+            )
 
     def _free(self, people, busy):
         """A faction of this people that holds nothing here: one that the menu can show, until somebody here can be chosen."""
@@ -247,12 +293,12 @@ class Campaign:
 
     def _lords(self, lord):
         cards = {q["key"]: q for q in self.sheet.get("lords", [])}
-        can = [k for k in self.holds if self.theirs[k].get("playable") == "1"]
+        can = [k for k in (*self.holds, *self.roams) if self.theirs[k].get("playable") == "1"]
         if not can:
             raise Stop("The menu of the game can show no faction of this map: give a town to one it knows, like Bretonnia.")
         self.playable = [k for k in can if cards.get(k, {}).get("shown", True)] or can
         first = [k for k in self.playable if cards.get(k, {}).get("first")]
-        largest = max(self.playable, key=lambda k: len(self.holds[k]))
+        largest = max(self.playable, key=lambda k: len(self.holds.get(k, ())))
         self.lord = lord if lord in self.playable else (first or [largest])[0]
         self.pages = {k: cards[k].get("page") or {} for k in self.playable if k in cards}
 
@@ -382,23 +428,14 @@ class Campaign:
     # ---- the first turn
     def _models(self):
         """For each town, the town of the game it starts like: its people, its rank, a harbour for a harbour."""
-        slots, inland, harbours = {}, [], []
-        for row in self.rows("start_pos_region_slot_templates", campaign=THEIRS):
-            slots.setdefault(row["region"], []).append(row)
-        places = {r["region"]: r for r in self.rows("start_pos_settlements")}
-        for region in self.rows("start_pos_regions", campaign=THEIRS):
-            place = places.get(region["id"])
-            kinds = {r["slot_type"]: r["slot_template"] for r in slots.get(region["region"], [])}
-            if place and region.get("owning_faction") and kinds.get("primary"):
-                model = region, place, slots[region["region"]], kinds["primary"]
-                if place["port_building"] and "_ruin" not in place["port_building"] and "port" in kinds:
-                    harbours.append(model)
-                elif not place["port_building"] and "port" not in kinds:
-                    inland.append(model)
         for town in self.towns:
-            own, among = f"_{town['people']}_", harbours if town["port"] else inland
-            same = [m for m in among if own + "settlement_" in m[1]["primary_building"]]
-            same = same or [m for m in among if "_brt_settlement_" in m[1]["primary_building"]] or among
+            port, own = bool(town["port"]), f"_{town['people']}_settlement_"
+            alike = [m for (_, quay), models in self.census.items() if quay == port for m in models]
+            if town.get("holder"):
+                same = self.census[self._family(town["holder"]), port]
+            else:
+                same = [m for m in alike if own in m[1]["primary_building"]]
+                same = same or [m for m in alike if "_brt_settlement_" in m[1]["primary_building"]] or alike
             if not same:
                 raise Stop(NO_START)
             rank = "major" if town["great"] else "minor"
@@ -416,7 +453,7 @@ class Campaign:
         calendar = self.rows("start_pos_calendars", campaign=THEIRS)[0]
         self.begin("start_pos_calendars", {**calendar, "campaign": self.key})
         models = {town["key"]: model for town, model in self._models()}
-        for faction, towns in self.holds.items():
+        for faction, towns in (*self.holds.items(), *((k, [t]) for k, t in self.roams.items())):
             page, number, row = self.pages.get(faction, {}), self.number(), self.theirs[faction]
             gold = page.get("gold")
             fresh = {**row, "ID": number, "campaign": self.key, "playable": "1" if faction in self.playable else "0"}
@@ -427,7 +464,9 @@ class Campaign:
             if faction in self.playable:
                 self.say(f"start_pos_factions_description_{number}", fresh.get("description"))
                 self.say(f"start_pos_factions_long_description_{number}", fresh.get("long_description"))
-            seats = {town["key"]: self._town(town, models[town["key"]], number, town is towns[0]) for town in towns}
+            seats = {
+                town["key"]: self._town(town, models[town["key"]], number, town is towns[0]) for town in towns if town.get("holder")
+            }
             self._leader(faction, row["ID"], number, towns[0], seats)
         for town in self.ruins:
             self._town(town, models[town["key"]], "", False)
@@ -468,7 +507,7 @@ class Campaign:
         leader = min(generals, key=lambda c: c["ministerial_position"] != "faction_leader")
         placed = [a for a in self.land.map["armies"] if a.get("kind", "start") == "start" and self._is(a.get("faction"), faction)]
         own, place = self.number(), {"startx": "0", "starty": "0"}
-        if not placed and int(leader["startx"] or 0) == 0:  # he starts inside his town, there too
+        if not placed and int(leader["startx"] or 0) == 0 and seat["key"] in seats:  # he starts inside his town, there too
             self.begin("start_pos_character_to_settlements", {"character": own, "settlement": seats[seat["key"]], "unique": "0"})
         else:
             column, row = self._ground(seat, placed[0]["hex"] if placed else None)
