@@ -193,6 +193,7 @@ export function voyages(H, M = { trip, openGame, back }) {
           start: !!r.campaign,
           campaign: r.campaign || null,
           area: r.area || null,
+          lords: r.lords || 0,
           inside: r.inside,
           installed: v?.installed || null,
         };
@@ -218,6 +219,7 @@ export function voyages(H, M = { trip, openGame, back }) {
         pack: join(la(k), "play", m.file),
         campaign: m.campaign,
         area: m.area,
+        lords: m.lords,
         opened: () => {
           clos();
           V.playing = true;

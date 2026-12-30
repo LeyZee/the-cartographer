@@ -12,18 +12,16 @@ start is only there for the game to compute the start of the campaign, once."""
 
 import functools
 import html
-import json
 import os
 import re
 import zlib
-
-import numpy as np
-from PIL import Image
 
 import battles
 import game
 import hexes
 import map_folder as F
+import numpy as np
+from PIL import Image
 
 THEIRS = "wh3_main_combi"
 NEVER = re.compile("rebel|separatist|_qb|invasion|intervention")  # never the holder of a town
@@ -38,6 +36,7 @@ AS_THEIRS = {
     "character_experience_skill_tiers": "optional_campaign_key",
     "cai_variables_overides": "campaign_key",
 }
+NOBODY = "{} is a ruin that nobody on your map could raise again: give it, or another one, to one more people."
 NO_START = "The game has no start of its own for any faction: was the Assembly Kit updated?"
 
 
@@ -116,11 +115,15 @@ class Campaign:
     def _places(self):
         of = {r["town"]: r for r in self.land.map["regions"] if r.get("town")}
         self.towns, provinces, taken = [], {}, set()
+        shown = {
+            r["key"]: r.get("screen_name") for r in self.rows("factions")
+        }  # the window writes the key of a faction of the game
         for number, town in enumerate(self.land.towns, 1):
             region = of.get(town["name"]) or of.get(town.get("english")) or {}
             name = town.get("english") or town["name"]
             owner = region.get("owner") if region else town.get("land")
-            province = region.get("province") or f"Lands of {name if ruin(owner) or not owner else owner}"
+            lands = name if ruin(owner) or not owner else shown.get(owner) or owner
+            province = region.get("province") or f"Lands of {lands}"
             if province not in provinces:
                 provinces[province] = slug(province, provinces.values())
             key = slug(name, taken)
@@ -250,15 +253,21 @@ class Campaign:
                 found.setdefault((holders.get(holder, ""), bool(quay)), []).append(model)
         return found
 
+    @functools.cached_property
+    def landed(self):
+        """The factions that hold at least one town as the game begins. The others are hordes, and a town given to one stops the game."""
+        name = {r["ID"]: r["faction"] for r in self.rows("start_pos_factions", campaign=THEIRS)}
+        return {name.get(r.get("owning_faction")) for r in self.rows("start_pos_regions", campaign=THEIRS)} - {None}
+
     def _family(self, faction):
         return next((r.get("subculture", "") for r in self.rows("factions", key=faction)), "")
 
     def _homeless(self):
-        """Some peoples hold no town as the game begins, like the Beastmen, and some no harbour: theirs is a ruin, and they stand by."""
+        """Some hold no town as the game begins, like the Beastmen or Archaon, and some no harbour: theirs is a ruin, and they stand by."""
         self.roams = {}
         for faction, towns in list(self.holds.items()):
-            family = self._family(faction)
-            lost = [t for t in towns if (family, bool(t["port"])) not in self.census]
+            horde = faction not in self.landed
+            lost = [t for t in towns if horde or not self._akin(faction, bool(t["port"]))]
             if not lost:
                 continue
             for town in lost:
@@ -268,18 +277,16 @@ class Campaign:
             if not self.holds[faction]:
                 self.roams[faction] = towns[0]
                 del self.holds[faction]
-            what = "harbour" if (family, False) in self.census else "town"
+            what = "town" if horde or not self._akin(faction, False) else "harbour"
             names = ", ".join(t["name"] for t in lost)
-            self.said.append(
-                f"{self.shown[faction]} holds no {what} as the game begins, like all its people. In ruins at first: {names}."
-            )
+            self.said.append(f"{self.shown[faction]} holds no {what} as the game begins. In ruins at first: {names}.")
 
     def _free(self, people, busy):
         """A faction of this people that holds nothing here: one that the menu can show, until somebody here can be chosen."""
         free = [k for k in self.theirs if f"_{people}_" in k and not NEVER.search(k) and k not in busy]
         shown = any(self.theirs[k].get("playable") == "1" for k in self.holds)
         known = [] if shown else [k for k in free if self.theirs[k].get("playable") == "1"]
-        return min(known or free, key=lambda k: (not k.startswith("wh_main_"), len(k), k), default=None)
+        return min(known or free, key=lambda k: (k not in self.landed, not k.startswith("wh_main_"), len(k), k), default=None)
 
     def _near(self, town, people):
         """A neighbour of the same people, when nobody is free: the nearest, or the next one when the nearest already holds a lot."""
@@ -426,14 +433,40 @@ class Campaign:
         self.add("campaign_group_member_criteria_campaigns", {"member": member, "campaign": self.key})
 
     # ---- the first turn
+    @functools.cached_property
+    def fallen(self):
+        """A town of the game, and what it looks like in ruins: the ruin is a level of the same building."""
+        levels = self.rows("building_levels")
+        ruins = {r["chain"]: r["level_name"] for r in levels if r["level_name"].endswith("_ruin")}
+        return {r["level_name"]: ruins[r["chain"]] for r in levels if r["chain"] in ruins}
+
+    def _akin(self, faction, port):
+        """The towns of the game that this faction may copy: those of its people. A faction with kinds of towns of its own, like
+        Dechala, copies only its own, and nobody else copies them."""
+        models = self.census.get((self._family(faction), port), [])
+        name = {r["ID"]: r["faction"] for r in self.rows("start_pos_factions", campaign=THEIRS)}
+        kinds = {}
+        for region, place, *_ in models:
+            kinds.setdefault(name[region["owning_faction"]], set()).add(place.get("settlement_type", ""))
+        common = max((k for ks in kinds.values() for k in ks), key=lambda k: sum(k in ks for ks in kinds.values()), default="")
+        apart = {f for f, ks in kinds.items() if common not in ks}
+        if faction in apart:
+            return [m for m in models if name[m[0]["owning_faction"]] == faction]
+        return [m for m in models if name[m[0]["owning_faction"]] not in apart]
+
     def _models(self):
-        """For each town, the town of the game it starts like: its people, its rank, a harbour for a harbour."""
+        """For each town, the town of the game it starts like: its people, its rank, a harbour for a harbour. A ruin too comes from
+        a people of this campaign: when nobody there can raise it again, the game stops as it loads."""
+        here = (*self.holds, *self.roams)
         for town in self.towns:
             port, own = bool(town["port"]), f"_{town['people']}_settlement_"
-            alike = [m for (_, quay), models in self.census.items() if quay == port for m in models]
             if town.get("holder"):
-                same = self.census[self._family(town["holder"]), port]
+                same = self._akin(town["holder"], port)
             else:
+                alike = [m for f in here for m in self._akin(f, port) if m[1]["primary_building"] in self.fallen]
+                alike = [m for m in alike if not port or m[1]["port_building"] in self.fallen]
+                if not alike:
+                    raise Stop(NOBODY.format(town["name"]))
                 same = [m for m in alike if own in m[1]["primary_building"]]
                 same = same or [m for m in alike if "_brt_settlement_" in m[1]["primary_building"]] or alike
             if not same:
@@ -480,15 +513,9 @@ class Campaign:
             "start_pos_regions",
             {**region, **clean, "id": number, "region": town["key"], "campaign": self.key, "owning_faction": holder},
         )
-        building = place["primary_building"]
+        building, quay = place["primary_building"], place["port_building"]
         if not holder:
-            building = re.sub(r"_settlement_(major|minor).*", r"_settlement_\1_ruin", building)
-            if not self.rows("building_levels", level_name=building):
-                building = f"wh_main_brt_settlement_{'major' if town['great'] else 'minor'}_ruin"
-        quay = place["port_building"]
-        if quay and not holder:
-            quay = re.sub(r"_port_\w+$", "_port_ruin", quay)
-            quay = quay if self.rows("building_levels", level_name=quay) else "wh_main_human_port_ruin"
+            building, quay = self.fallen[building], self.fallen.get(quay, "")
         empty = {f"building{n}": "" for n in range(1, 6)}
         names = {"settlement_id": f"settlement:{town['key']}", "region": number, "id": own, "onscreen_name": town["name"]}
         self.begin(

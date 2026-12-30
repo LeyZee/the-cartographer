@@ -20,14 +20,14 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 **Good to know**
 
 - A harbour on a river cannot go to the game yet: the tool says so before it begins.
-- Seen in the game, on two small maps made with the button alone: the menu and its lords, the first message, six turns, harbours, a fleet that sails and lands, a battle in the open and one in a town. *Not seen in the
+- Seen in the game, on maps made with the button alone: the menu and its lords, the first message, twelve turns on a map of 24 towns with a different people in each, harbours, a fleet that sails and lands, a battle in the open and one in a town. *Not seen in the
   game yet*: long campaigns, great sieges with walls, very large maps.
 
 **Better**
 
 - **The mouse works as in the game**, as a player asked us. A right click takes back the last point of a line, then puts the tool down. In full view (`F`), which now fills the screen, push the mouse against an edge to travel. The *View* menu turns this off.
 - A town that stands close to a shore, a river or a rock now finds its place in the game by itself. When it cannot, the trip says which town to move, and takes you there.
-- Every people of the game can stand on your map. The Beastmen and the Daemons of Chaos never hold a town as a campaign begins: theirs start in ruins, and their army stands beside them.
+- Every people of the game can stand on your map. Some factions never hold a town as a campaign begins, such as the Beastmen or Archaon: theirs start in ruins, and their army stands beside them. A ruin is always one that somebody on your map could raise again.
 - When our own program trips, it says so in plain words, and **Copy the report** gives you what to send us.
 - **Fix it** and **Fix all** sleep while the list of warnings is read again, so that a second press cannot do the same repair twice.
 - **Identical peaks side by side**: *Fix it* now always clears one warning and never makes another, and *Fix all* turns them in one gesture.

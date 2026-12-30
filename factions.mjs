@@ -30,13 +30,19 @@ const teinteDe = (f) => {
     ? [0, 2, 4].map((i) => parseInt(h[1].slice(i, i + 2), 16))
     : ["r", "g", "b"].map((c) => Math.min(255, +f["primary_colour_" + c] || 0));
 };
-/** [{ key, name, people, colour, start, playable }] : start says that the Immortal Empires give it a lord, which a new campaign can copy */
-export function factionsDe(F, D, P) {
-  const camp = new Map(D.filter((r) => r.campaign === EMPIRES).map((r) => [r.ID, r])),
+/** [{ key, name, people, colour, start, playable, roams }] : roams says that it begins without a town, as a horde ; start says that the Immortal Empires give it a lord, which a new campaign can copy */
+export function factionsDe(F, D, P, L = null) {
+  const tenues = new Set((L || []).filter((r) => r.campaign === EMPIRES).map((r) => r.owning_faction)),
+    camp = new Map(D.filter((r) => r.campaign === EMPIRES).map((r) => [r.ID, r])),
     chefs = new Set(P.filter((r) => r.Type === "general").map((r) => r.faction)),
     vus = new Map(),
     o = [];
-  for (const [id, r] of camp) vus.set(r.faction, { start: chefs.has(id), playable: r.playable === "1" });
+  for (const [id, r] of camp)
+    vus.set(r.faction, {
+      start: chefs.has(id),
+      playable: r.playable === "1",
+      ...(L && chefs.has(id) && !tenues.has(id) ? { roams: true } : {}),
+    });
   for (const f of F)
     if (
       f.key &&
@@ -66,7 +72,7 @@ let garde = null;
 export function factions(base = jeuDuKit()) {
   if (!base) return null;
   const f = (n) => join(base, "raw_data", "db", n + ".xml"),
-    N = ["factions", "start_pos_factions", "start_pos_characters"];
+    N = ["factions", "start_pos_factions", "start_pos_characters", "start_pos_regions"];
   if (!N.every((n) => existsSync(f(n)))) return null;
   const t = base + N.map((n) => statSync(f(n)).mtimeMs).join();
   if (garde?.t === t) return garde.l;
@@ -85,6 +91,7 @@ export function factions(base = jeuDuKit()) {
     ]),
     lit(N[1], ["ID", "campaign", "faction", "playable"]),
     lit(N[2], ["faction", "Type"]),
+    lit(N[3], ["campaign", "owning_faction"]),
   );
   garde = { t, l };
   return l;

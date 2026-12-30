@@ -339,6 +339,7 @@ export async function trip(q, M = { lance, connect, computeStart, makePack }) {
       pack: final,
       inside: fait.inside,
       lord: C.lord,
+      lords: C.playable.length,
       campaign: C.campaign,
       area: C.tables.campaign_map_playable_areas[0].index,
     };

@@ -81,7 +81,13 @@ KIT = {
     ],
     "fame_levels": [{"campaign": THEIRS, "key": "50", "level": "1"}, {"campaign": "other", "key": "51", "level": "1"}],
     "fame_level_agent_record_junctions": [{"fame_level": "50", "agent": "champion"}, {"fame_level": "51", "agent": "spy"}],
-    "building_levels": [{"level_name": f"wh_main_{p}_settlement_{r}_ruin"} for p in ("brt", "emp") for r in ("major", "minor")],
+    "building_levels": [
+        {"level_name": f"wh_main_{p}_settlement_{r}_{level}", "chain": f"{p}_{r}"}
+        for p in ("brt", "emp")
+        for r in ("major", "minor")
+        for level in ("3", "ruin")
+    ]
+    + [{"level_name": n, "chain": "wh_main_EMPIRE_port"} for n in ("wh_main_emp_port_1", "wh_main_human_port_ruin")],
     "start_pos_calendars": [{"campaign": THEIRS, "start_year": "1"}],
     "start_pos_factions": [faction(*f) for f in FACTIONS],
     "start_pos_characters": [
@@ -103,7 +109,7 @@ KIT = {
 }
 REGIONS = [
     ("a", "1", "brt", "major", ""),
-    ("b", "1", "brt", "minor", ""),
+    ("b", "2", "brt", "minor", ""),
     ("c", "3", "emp", "major", ""),
     ("d", "3", "emp", "major", "wh_main_emp_port_1"),
 ]
@@ -291,13 +297,24 @@ with tempfile.TemporaryDirectory() as f:
     herd = next(r for r in wild.start["start_pos_factions"] if r["faction"] == BST)
     chief = next(r for r in wild.start["start_pos_characters"] if r["faction"] == herd["ID"])
     begins = {r["settlement_id"].split("_")[-1]: r["primary_building"] for r in wild.start["start_pos_settlements"]}
-    inside = [r["character"] for r in wild.start["start_pos_character_to_settlements"]]
+    inside = [r["character"] for r in wild.start.get("start_pos_character_to_settlements", [])]
     ok("a people without towns holds none", seats["vale_region_birchwood"] == "", seats)
     ok("what was drawn for it is a ruin, made of a town of the game", begins["birchwood"].endswith("_ruin"), begins)
     ok("its army stands on the ground, not in a town", chief["startx"] != "0" and chief["ID"] not in inside, chief)
     ok("it can still be played", herd["playable"] == "1" and BST in wild.playable)
     ok("and it is said", any("In ruins at first: Birchwood" in q for q in wild.said), wild.said)
     ok("nobody but them: refused", "give one of them" in stopped(make, f, {n: (at, "", BST) for n, (at, _, _) in TOWNS.items()}))
+    KIT["start_pos_factions"].append(faction("5", "wh_main_emp_golden_order", "1"))
+    KIT["start_pos_characters"].append(general("16", "5"))
+    KIT["factions"].append(
+        {"key": "wh_main_emp_golden_order", "screen_name": "Gelt", "subculture": "wh_main_sc_emp", "is_rebel": "0"}
+    )
+    gelt = make(f, {**TOWNS, "Birchwood": ((44, 14), "Gelt", "wh_main_emp_golden_order")})
+    ok("one faction can be a horde among a people that holds towns", list(gelt.roams) == ["wh_main_emp_golden_order"], gelt.roams)
+    free = make(f, {**TOWNS, "Birchwood": ((44, 14), "The Reik lords", "wh_main_emp_nobody")})
+    ok("nobody named: a faction that holds towns comes first", {t["holder"] for t in free.out()["towns"]} >= {EMP}, free.said)
+    for rows in ("start_pos_factions", "start_pos_characters", "factions"):
+        KIT[rows].pop()
     ruins = {n: (at, "Ruins", "") for n, (at, _, _) in TOWNS.items()}
     ok("a land of ruins is refused, with what to do", "give one of them" in stopped(make, f, towns=ruins))
     two = {**TOWNS, "Birchwood": ((44, 14), "Empire", EMP)}
@@ -319,6 +336,23 @@ with tempfile.TemporaryDirectory() as f:
     places = C.Campaign(lost, SHEET, "vale", None, PEOPLES, table).start["start_pos_settlements"]
     quay = next(r["port_building"] for r in places if r["settlement_id"].endswith("birchwood"))
     ok("a harbour in ruins has its quay in ruins", quay == "wh_main_human_port_ruin", quay)
+    ours = {**two, "Birchwood": ((44, 14), "Bretonnia", BRT), "Dunmoor": ((14, 34), "Ruins", "")}
+    lost = land(f, ours, [])
+    lost.sea.quays = {4: []}
+    alone = stopped(C.Campaign, lost, SHEET, "vale", None, PEOPLES, table)
+    ok("nobody of this campaign could raise that harbour again: it is said", "could raise again" in alone, alone)
+    empire = {n: (at, *(("Ruins", "") if n == "Dunmoor" else ("Empire", EMP))) for n, (at, _, _) in two.items()}
+    fell = {r["primary_building"] for r in make(f, towns=empire).start["start_pos_settlements"]}
+    ok("a ruin comes from a people of this campaign", not any("_brt_" in b for b in fell) and any("_ruin" in b for b in fell), fell)
+    bare = land(f, {n: (at, EMP, "") for n, (at, _, _) in TOWNS.items()}, [])
+    for region in bare.map["regions"]:
+        region["province"] = ""
+    named = C.Campaign(bare, SHEET, "vale", None, PEOPLES, table).tables["provinces"]
+    ok(
+        "a province without a name takes the one players read, not a key",
+        [r["onscreen"] for r in named] == ["Lands of Empire"],
+        named,
+    )
     ok("the lord one chose opens the game", make(f, towns=two, lord=EMP).lord == EMP)
 
 # ---- the last files

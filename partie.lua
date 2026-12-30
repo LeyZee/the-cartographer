@@ -4,6 +4,7 @@
 -- The Cartographer fills in the campaign, its area and the name of the journal, and takes this pack away when the game closes.
 _G.suppress_intro_movie = true;
 local CAMPAIGN, AREA, JOURNAL = "--[[CAMPAIGN]]", "--[[AREA]]", "--[[JOURNAL]]";
+local ALONE = "--[[LORDS]]" == "1";		-- one lord in the whole menu, whatever the page shows at first
 local ROAD = {
 	{"main", "button_campaign"},
 	{"main", "button_start_campaign_new"},
@@ -73,7 +74,7 @@ local function look()
 		local peoples = races(root);
 		if #peoples > 1 and #found == 0 and not opened then
 			press(peoples[1]); opened = true;
-		elseif #found == 1 and #peoples < 2 and not opened then
+		elseif #found == 1 and ALONE then
 			found[1]:SimulateLClick(); chosen = true;
 		elseif #found > 0 or #peoples > 1 then
 			note("campaign opened");		-- several lords : the player chooses

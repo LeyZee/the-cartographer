@@ -154,7 +154,7 @@ const OUVRE = "the_cartographer_opens.pack",
  * opens the game on a pack that stays where it is, goes to its campaign, and waits until the person closes it. q : { game, pack its path, campaign, area, opened() once the map is there, say(text) }
  * Gives { seconds }. The list of mods comes back at the end ; saved games are never read nor touched
  */
-export async function openGame({ game, pack, campaign, area, opened = () => {}, say = () => {} }, M = VRAI) {
+export async function openGame({ game, pack, campaign, area, lords = 0, opened = () => {}, say = () => {} }, M = VRAI) {
   if (!(await M.open("steam.exe"))) throw Error("Steam is closed. Open it, then press again.");
   if (await M.open(EXE)) throw Error("The game is open. Close it, then press again.");
   if (!existsSync(pack)) throw Error("The pack of this map is gone: press Play again, we make it anew.");
@@ -179,7 +179,8 @@ export async function openGame({ game, pack, campaign, area, opened = () => {}, 
     lua = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "partie.lua"), "utf8")
       .replace("--[[CAMPAIGN]]", campaign)
       .replace("--[[AREA]]", area)
-      .replace("--[[JOURNAL]]", JOURNAL);
+      .replace("--[[JOURNAL]]", JOURNAL)
+      .replace("--[[LORDS]]", lords);
   back(M);
   rmSync(j, { force: true });
   littlePack(join(d, OUVRE), { "script/frontend/mod/the_cartographer_opens.lua": lua });

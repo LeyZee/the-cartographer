@@ -265,12 +265,12 @@ The tab **For modders** keeps everything within reach:
 
 You can draw a map, check it, and make a pack of it with one button.
 
-*Seen in the game* means that we saw it ourselves, on one computer. Two small maps went there by the **Play my map** button alone, one of 25 towns between mountains and lakes, one with a
-coast and two harbours. The other lines come from maps taken there by the older scripts of our workshop, before the button existed.
+*Seen in the game* means that we saw it ourselves, on one computer. Three maps went there by the **Play my map** button alone: one of 25 towns between mountains and lakes, one with a
+coast and two harbours, and one of 320 by 240 hexes with 24 peoples. The other lines come from maps taken there by the older scripts of our workshop, before the button existed.
 
 | | Seen in the game | Done, not seen in the game yet | Planned |
 |---|---|---|---|
-| **The whole map** | **From the button to the first turn**: the map is in the menu with its lords, its first message shows, and every town has its owner, its buildings and its climate. We played six turns, never a full campaign | More than six turns. A map as large as Immortal Empires made with the tool | The same trip on many computers |
+| **The whole map** | **From the button to the first turn**: the map is in the menu with its lords, its first message shows, and every town has its owner, its buildings and its climate. We played twelve turns on a map of 24 towns with a different people in each, never a full campaign | More than twelve turns. A map as large as Immortal Empires made with the tool | The same trip on many computers |
 | **Land** | Hills, mountains, trees and grounds stand where they were drawn, with a tint painted by brush. Each land has its own light. Snow lies where it was painted, and mud, stones and roots lie flat on the ground | Trees of the jungle, the desert and Chaos, with the woods of Nurgle and Tzeentch. The weather and the workshop of the lights. Real heights from a GeoTIFF, tried with files we made. | |
 | **Rivers** | They flow where they were drawn. An army stops at a closed river, and wades an open one. A lake, and a river that reaches the sea | The banks of a lake, corrected since. Lakes and rivers that adjust when you change the land around them | Ships that sail on rivers |
 | **Waterfalls** | In the right place, **but too pale** | | A better look |
@@ -308,7 +308,7 @@ coast and two harbours. The other lines come from maps taken there by the older 
 | **Can I play my map?** | Yes: press **Play my map**. [Here is how](#play-your-map), and what you need |
 | **Does it replace Terry, CAIME and BOB?** | You never open them. CAIME still works behind the button, and needs to be installed. Terry and BOB do not |
 | **Can I open a map that exists already?** | A CAIME or Terry project, yes, as a copy. The finished maps inside the game, such as Immortal Empires, no |
-| **How large can a map be?** | The tool accepts up to <!-- auto:largest -->2,048 × 2,047<!-- /auto --> hexes. In the game, we have only seen small maps made with it. [The details](#sizes) |
+| **How large can a map be?** | The tool accepts up to <!-- auto:largest -->2,048 × 2,047<!-- /auto --> hexes. In the game, we have not gone past 320 × 240 hexes and 24 towns. [The details](#sizes) |
 | **Can it harm my game or my saves?** | No. It replaces no file of the game and never reads your saves. **Play my map** puts two small packs in the game's folder for a minute, and takes them out. **Make a mod** puts your pack there, because that is where mods live |
 | **Can I undo a mistake?** | Yes, every gesture. You can also go back to an earlier day of the map |
 | **Can I share a map?** | Yes: share its folder. If it holds models of the game, share its [export](#export) instead |
@@ -544,7 +544,7 @@ new map holds some of them, so keep that one to yourself.
 | Map | Hexes | What we know |
 |---|---|---|
 | Your first map, above | 120 × 90 | About 6 turns to cross |
-| The size proposed for a new map | 320 × 240 | About 16 turns to cross, 22 to 33 regions. One of 24 towns reached the menu of the game with **Play my map**, in under five minutes on our computer. We have not walked on it yet |
+| The size proposed for a new map | 320 × 240 | About 16 turns to cross, 22 to 33 regions. With **Play my map**, one of 24 towns was in the game in under five minutes on our computer, and we played twelve turns on it |
 | Immortal Empires | 1,440 × 970 | The largest map of the game. Its project opened whole in the tool, in 66 seconds on our computer |
 | The largest we have opened and worked on here | 1,599 × 1,959 | In the tool, not in the game |
 | The largest terrain we have loaded in the game | 1,600 × 2,040 | Two turns, on nearly bare land with few factions, prepared by other scripts than this tool |
