@@ -347,10 +347,13 @@ with tempfile.TemporaryDirectory() as f:
     bare = land(f, {n: (at, EMP, "") for n, (at, _, _) in TOWNS.items()}, [])
     for region in bare.map["regions"]:
         region["province"] = ""
+    crown = next(r for r in KIT["factions"] if r["key"] == EMP)
+    crown["screen_name"] = "The Empire"
     named = C.Campaign(bare, SHEET, "vale", None, PEOPLES, table).tables["provinces"]
+    crown["screen_name"] = "Empire"
     ok(
         "a province without a name takes the one players read, not a key",
-        [r["onscreen"] for r in named] == ["Lands of Empire"],
+        [r["onscreen"] for r in named] == ["Lands of the Empire"],
         named,
     )
     ok("the lord one chose opens the game", make(f, towns=two, lord=EMP).lord == EMP)

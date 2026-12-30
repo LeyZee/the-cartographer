@@ -123,7 +123,7 @@ class Campaign:
             name = town.get("english") or town["name"]
             owner = region.get("owner") if region else town.get("land")
             lands = name if ruin(owner) or not owner else shown.get(owner) or owner
-            province = region.get("province") or f"Lands of {lands}"
+            province = region.get("province") or "Lands of " + re.sub("^The ", "the ", lands)
             if province not in provinces:
                 provinces[province] = slug(province, provinces.values())
             key = slug(name, taken)
