@@ -7,6 +7,10 @@
     "percent": " %"
   },
   "phrases": {
+    "Shift + click places it anyway.": "Maj + clic le pose quand même.",
+    "The files are in this folder:": "Les fichiers sont dans ce dossier :",
+    "Nothing was written into the game. To walk on this land, press Play my map: it does the rest.": "Rien n'a été écrit dans le jeu. Pour marcher sur cette terre, appuie sur Jouer ma carte : il fait le reste.",
+    "{} objects, {} trees, {} towns, {} regions, {} rivers, {} armies, {} s": "{} objets, {} arbres, {} villes, {} régions, {} rivières, {} armées, {} s",
     "The menu of the game opens on them, with a laurel beside their name. One lord at a time.": "Le menu du jeu s'ouvre sur lui, avec un laurier à côté de son nom. Un seul seigneur à la fois.",
     "This campaign will be short": "Cette campagne sera courte",
     "{}, {}: all can be won in a few turns, and the others play theirs in a blink. More towns and more rivals make it last.": "{}, {} : tout peut se gagner en quelques tours, et les autres jouent le leur en un clin d'œil. Plus de villes et plus de rivaux la feront durer.",
