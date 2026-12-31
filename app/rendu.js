@@ -130,13 +130,13 @@ void main(){vec2 e=vec2(uPas,0.);vec3 n=normalize(vec3(hauteur(vP.xz-e.xy)-haute
 const MOD_VS =
   TETE +
   HAUT +
-  `layout(location=0)in vec3 aP;layout(location=1)in vec2 aU;layout(location=2)in vec4 aN;layout(location=3)in vec3 i0;layout(location=4)in vec3 i1;layout(location=5)in vec3 i2;layout(location=6)in vec3 iP;layout(location=7)in float iF;layout(location=8)in uint aM;layout(location=9)in vec4 aT;out vec4 vT;
+  `uniform int uM0;layout(location=0)in vec3 aP;layout(location=1)in vec2 aU;layout(location=2)in vec4 aN;layout(location=3)in vec3 i0;layout(location=4)in vec3 i1;layout(location=5)in vec3 i2;layout(location=6)in vec3 iP;layout(location=7)in float iF;layout(location=8)in uint aM;layout(location=9)in vec4 aT;out vec4 vT;
 uniform mat4 uVP;uniform float uTemps;uniform vec4 uRase;out vec3 vP,vN;out vec2 vU;flat out int vM,vF;flat out float vS;
 void main(){vec3 w=aP.x*i0+aP.y*i1+aP.z*i2+iP;int f=int(iF+.5);int m=f&7;vF=m;
  if(m==2){vec3 pi=vec3(iP.x,0.,iP.z);w.y-=iP.y;float k=1.,a=uTemps-iP.y;if(iP.y>0.&&a>-.5&&a<.55){float q=clamp(a/.55,0.,1.)-1.;k=1.+2.4*q*q*q+1.4*q*q;}w=pi+(w-pi)*k;}      // a young tree springs out of the ground : iP.y is the moment it was planted
  if(m==0)w.y+=hauteur(iP.xz)-hauteur0(iP.xz);else if(m==1)w.y+=hauteur(w.xz);else if(m==2)w.y+=hauteur(iP.xz);
  vP=w;vN=aN.x*i0/dot(i0,i0)+aN.y*i1/dot(i1,i1)+aN.z*i2/dot(i2,i2);if(m==1){vec2 e=vec2(.25,0.);vN=normalize(vN);vN+=vN.y*vec3(hauteur(w.xz-e.xy)-hauteur(w.xz+e.xy),0.,hauteur(w.xz-e.yx)-hauteur(w.xz+e.yx))*2.*.8;}
- vU=aU;vT=aT;vM=int(aM);vS=float(f>>3);if(m==2&&uRase.z>0.&&(int(uRase.w+.5)&1)!=0&&distance(iP.xz,uRase.xy)<uRase.z)vS=2.;gl_Position=uVP*vec4(w,1.);}`;
+ vU=aU;vT=aT;vM=int(aM)+uM0;vS=float(f>>3);if(m==2&&uRase.z>0.&&(int(uRase.w+.5)&1)!=0&&distance(iP.xz,uRase.xy)<uRase.z)vS=2.;gl_Position=uVP*vec4(w,1.);}`;
 const MAT = `const float uRocS=1.;uniform sampler2D uMat;uniform sampler2DArray uTex;in vec3 vP,vN;in vec4 vT;in vec2 vU;flat in int vM;flat in float vS;`;
 const MOD_FS =
   TETE +
@@ -153,7 +153,7 @@ void main(){vec4 m0=texelFetch(uMat,ivec2(vM,0),0),m1=texelFetch(uMat,ivec2(vM,1
  if((fl&2)!=0){float k=texelFetch(uMat,ivec2(vM,3),0).x;if(k<-.5){vec3 g=pow(abs(n),vec3(5.)),p=vP/3.4;g/=g.x+g.y+g.z;t.rgb=texture(uTex,vec3(p.zy*vec2(1.,-1.),m0.x)).rgb*g.x+texture(uTex,vec3(p.xz,m0.x)).rgb*g.y+texture(uTex,vec3(p.xy*vec2(1.,-1.),m0.x)).rgb*g.z;}else if(k>.5){t.rgb=texture(uRoc,vec3(vU,k*2.-2.)).rgb;vec2 q=texture(uRoc,vec3(vU,k*2.-1.)).rg*2.-1.;vec3 dx=dFdx(vP),dy=dFdy(vP);vec2 ux=dFdx(vU),uy=dFdy(vU);vec3 px=cross(dy,n),py=cross(n,dx),T=px*ux.x+py*uy.x,B=px*ux.y+py*uy.y;float s=max(dot(T,T),dot(B,B)),g=dot(cross(dx,dy),n)<0.?-1.:1.;if(s>0.){float e=g/sqrt(s);n=normalize(n*sqrt(max(1.-dot(q,q),.05))+(T*q.x+B*q.y*uRocS)*e);}}}
  vec3 a=lin(t.rgb);if((fl&2)!=0)a*=mix(vec3(1.),vec3(1.50,1.48,1.33),uLoin.w);float mx=max(a.r,max(a.g,a.b));
  /* the game tints a plant three times over, vertex by vertex : the gold of the crown, the dark hollow, the green below */
- if(m2.w<.5){vec4 q2=texelFetch(uMat,ivec2(vM,3),0),q3=texelFetch(uMat,ivec2(vM,4),0);a=(max(mx-(mx-a)*m1.w,0.)*m1.rgb*vT.r+max(mx-(mx-a)*q2.w,0.)*q2.rgb*vT.g+max(mx-(mx-a)*q3.w,0.)*q3.rgb*vT.b+a*clamp(1.-vT.r-vT.g-vT.b,0.,1.))*m2.rgb;if(m0.y>0.)a*=m2.r>2.&&m1.r>m1.g?mix(vec3(.12,.15,.20),vec3(3.05,2.38,.58),smoothstep(.30,1.,vT.a)*smoothstep(.22,1.,vT.a)):m2.r>1.5?mix(vec3(.22,.29,.36),vec3(1.22,1.42,1.62),vT.a):vec3(mix(.75,1.45,vT.a));}
+ if(m2.w<.5){vec4 q2=texelFetch(uMat,ivec2(vM,3),0),q3=texelFetch(uMat,ivec2(vM,4),0);a=(max(mx-(mx-a)*m1.w,0.)*m1.rgb*vT.r+max(mx-(mx-a)*q2.w,0.)*q2.rgb*vT.g+max(mx-(mx-a)*q3.w,0.)*q3.rgb*vT.b+a*clamp(1.-vT.r-vT.g-vT.b,0.,1.))*m2.rgb;if(m0.y>0.&&m2.r>1.5){float cl=max(a.r,max(a.g,a.b));a=mix(a,vec3(cl),.36);}if(m0.y>0.)a*=m2.r>2.&&m1.r>m1.g?mix(vec3(.20,.22,.26),vec3(1.70,1.55,1.15),smoothstep(.12,1.,vT.a)):m2.r>1.5?mix(vec3(.22,.27,.30),vec3(1.20,1.20,1.22),vT.a):vec3(mix(.75,1.45,vT.a));}
  else{a=mx-(mx-a)*m1.w;a=max(a,0.)*m1.rgb*m2.rgb;}
  if((fl&1)!=0){float k=m0.y>0.?mix(1.05,2.1,vT.a):1.25;a=mix(a,lin(texture(uMega,vec2(vP.x/uL.x,1.-vP.z/uL.y)).rgb)*k,.8);}
  if((fl&8)!=0){vec3 g=vec3(.33),l=lin(textureLod(uTex,vec3(vU,m0.x),8.).rgb);a=lin(textureLod(uMega,vec2(vP.x/uL.x,1.-vP.z/uL.y),1.).rgb)*clamp(dot(lin(t.rgb),g)/max(dot(l,g),.01),.45,1.7);}
@@ -527,19 +527,25 @@ export class Rendu {
     this.semis = [];
     if (this.tMat) gl.deleteTexture(this.tMat);
     const MA = [...sc.matieres],
-      fait = new Map();
+      fait = new Map(),
+      la = MA.length;
+    this.base = new Map();
     for (const [k, q] of Object.entries(sc.modeles))
       if (/farm_/.test(k)) {
+        this.base.set(k, la);
+        const vues = new Set(),
+          m0 = q.m0 || 0;
         const w = /wheat/.test(k),
           g = w ? [2.4, 1.95, 1] : [1.5, 1.7, 1.3];
         for (let i = q.d; i < q.d + q.n; i++) {
-          const v = b.indices[i] * 20 + 19,
-            m = b.sommets[v],
+          const v = b.indices[i] * 20 + 19;
+          if (vues.has(v)) continue;
+          vues.add(v);
+          const m = b.sommets[v] + m0,
             c = m + (w ? "w" : "c");
-          if (m >= sc.matieres.length) continue;
           if (!fait.has(c)) fait.set(c, MA.push({ ...MA[m], gain: MA[m].gain.map((x, j) => x * g[j]) }) - 1);
-          this.semis.push([v, m]);
-          b.sommets[v] = fait.get(c);
+          this.semis.push([v, m - m0]);
+          b.sommets[v] = fait.get(c) - la;
         }
       } // the crops share one picture in the game, which lights them more than its trees : ripe wheat is golden
     /* the invented mountains (exemple.mjs) hold their rock by one slanting projection, which draws it out into hairs on every wall that faces another way. They are known by that very projection : their rock is laid along the three axes in the shader. A mountain of the game keeps the coordinates CA gave it */
@@ -565,7 +571,7 @@ export class Rendu {
                 Math.abs(demiF(dv.getUint16(v + 12, true)) - (x + y * 0.5) / 3.4) < 0.01 &&
                 Math.abs(demiF(dv.getUint16(v + 14, true)) - (z * 0.75 - y * 0.85) / 3.4) < 0.01;
             }
-            if (bon) for (let k = 0; k < q.n; k++) biais.add(S[I[q.d + k] * 20 + 19]);
+            if (bon) for (let k = 0; k < q.n; k++) biais.add(S[I[q.d + k] * 20 + 19] + (q.m0 || 0));
           }
     }
     const m = new Float32Array(MA.length * 20),
@@ -833,6 +839,7 @@ export class Rendu {
         i: a.length,
         o: o0,
         vus: 0,
+        m0: this.base.get(m) ?? M.m0 ?? 0,
         eau: M.sorte === "eau",
         plat: estMarque(m),
       });
@@ -998,7 +1005,7 @@ export class Rendu {
   }
   /** the ghost of what is about to be placed : {m, M, p, f, c} */
   fantome(v, cam, g) {
-    if (vie(g.m)) {
+    if (g.m && vie(g.m)) {
       const q = (this.vfV ||= {}),
         a = [g.m, g.M, ...g.p];
       this.poseFeux(q, [semblant(...a), cerne(...a, g.c)]);
@@ -1006,14 +1013,17 @@ export class Rendu {
     }
     const gl = this.gl,
       q = (this.vf ||= { lots: { inst: { b: gl.createBuffer(), b2: gl.createBuffer(), l: [] }, arb: { l: [] } } }),
-      cle = JSON.stringify([g.m, g.M, g.p]);
+      L = g.L || [g],
+      cle = JSON.stringify(L.map((i) => [i.m, i.M, i.p]));
     q.H = v.H;
     q.O = v.O;
     q.mega = v.mega;
     q.carte = v.carte;
     if (cle !== q.cle) {
       q.cle = cle;
-      this.lot(q, "inst", new Map([[g.m, [[...g.M, ...g.p, g.f]]]]));
+      const m = new Map();
+      for (const i of L) m.set(i.m, [...(m.get(i.m) || []), [...i.M, ...i.p, i.f]]);
+      this.lot(q, "inst", m);
     }
     this.modeles(q, this.p.mod, cam.VP, cam, { sansArbres: true, brume: 0, fantome: [...g.c, 0.55] });
   }
@@ -1449,6 +1459,7 @@ export class Rendu {
         if (cam) gl.uniform1f(u.uPlante, q === "arb" ? 1 : 0);
         for (const l of v.lots[q].l) {
           if (l.plat || (cam && o.loin > 0.5 && l.ville) || (!cam && (l.eau || !l.i)) || (cam && !l.vus)) continue;
+          gl.uniform1i(u.uM0, l.m0);
           gl.bindVertexArray(cam ? l.w : l.v);
           gl.drawElementsInstanced(gl.TRIANGLES, l.n, gl.UNSIGNED_INT, l.d, cam ? l.vus : l.i);
         }
@@ -1462,6 +1473,7 @@ export class Rendu {
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(-2, -4);
       for (const l of plats) {
+        gl.uniform1i(u.uM0, l.m0);
         gl.bindVertexArray(l.w);
         gl.drawElementsInstanced(gl.TRIANGLES, l.n, gl.UNSIGNED_INT, l.d, l.vus);
       }

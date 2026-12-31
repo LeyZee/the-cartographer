@@ -157,13 +157,39 @@ export class Table {
       },
     };
   }
-  async rejoint() {
+  async rejoint(early = null) {
     const lit = (n = 3) =>
         fetch(`/api/carte/${this.nom}/journal`)
           .then((r) => r.json())
           .catch((e) => (n > 0 ? new Promise((r) => setTimeout(r, 300)).then(() => lit(n - 1)) : Promise.reject(e))),
-      j = await lit();
-    for (const op of j.ops) this.carte.applique(op);
+      tot = await early,
+      sur = lit();
+    sur.catch(() => {});
+    const nu = (o) => {
+        const { was, now, alert, ...q } = o;
+        return JSON.stringify(q);
+      },
+      pre = tot?.ops?.length && tot.base === this.b.sc.cree ? tot.ops.map(nu) : [];
+    let suit = pre.length > 0;
+    for (const op of suit ? tot.ops : [])
+      try {
+        this.carte.applique(op);
+      } catch {
+        suit = false;
+        break;
+      }
+    const j = await sur;
+    suit &&= j.ops.length >= pre.length && pre.every((t, i) => t === nu(j.ops[i]));
+    if (pre.length && !suit) this.carte = new Carte(this.b.sc, this.b);
+    if (suit)
+      for (const [i] of pre.entries()) {
+        const o = this.carte.passe[i].op,
+          v = j.ops[i];
+        for (const k of ["was", "now", "alert"])
+          if (k in v) o[k] = v[k];
+          else delete o[k];
+      }
+    for (const op of suit ? j.ops.slice(pre.length) : j.ops) this.carte.applique(op);
     this.seq = j.seq;
     this.run = j.run;
     this.zones = j.zones || [];

@@ -59,6 +59,7 @@ export function needs(n) {
           "caime",
           "Open its page",
         );
+  const deux = n.helpers.lacks?.length === 1 ? n.helpers.lacks[0] : null;
   n.helpers.state === "ready"
     ? ok("helpers", "Two helpers", "AtlasWH3 and RPFM")
     : n.helpers.error
@@ -68,9 +69,11 @@ export function needs(n) {
         : non(
             "helpers",
             "Two helpers",
-            "AtlasWH3 builds the land, RPFM packs the files. Free, and you never open them.",
+            deux
+              ? `One is here. ${deux} is still missing. Free, and you never open it.`
+              : "AtlasWH3 builds the land, RPFM packs the files. Free, and you never open them.",
             "helpers",
-            `Fetch them (${giga(n.helpers.size)})`,
+            `${deux ? "Fetch it" : "Fetch them"} (${giga(n.helpers.size)})`,
           );
   const m = n.memory;
   m.free >= m.wanted
@@ -85,6 +88,26 @@ export function needs(n) {
         { part: m.free / m.wanted },
       );
   return L;
+}
+
+/** how full the ring of a stop is, from the time it took so far and the time it took before. It never closes by itself : only the end of the work does that */
+export const part = (p, k) => {
+  const t = p ? (p.spent[k] || 0) / (p.expect[k] || 1) : 0;
+  return +(t < 0.85 ? t : 0.85 + 0.13 * (1 - Math.exp(-(t - 0.85) * 1.6))).toFixed(3);
+};
+/** the time that is left, in words */
+export function left(p, k) {
+  if (!p) return "";
+  const i = p.stops.indexOf(k),
+    ici = p.expect[k] - (p.spent[k] || 0),
+    s = Math.max(ici, 3) + p.stops.slice(i + 1).reduce((s, q) => s + p.expect[q], 0);
+  return ici < -0.6 * p.expect[k] - 15
+    ? "A little longer than usual. It is still working."
+    : s < 10
+      ? "A few seconds left."
+      : s < 55
+        ? `About ${Math.ceil(s / 10) * 10} s left.`
+        : `About ${temps(s)} left.`;
 }
 
 let ici = "play",
@@ -141,6 +164,21 @@ export function playPage(o, go) {
     html("span", {}, c.facts),
   );
 
+  /** the time that is left, told again each second while the page is there, and the ring that fills round the stop in hand */
+  const reste = () => {
+    const dit = html("span", { class: "reste" }),
+      t0 = Date.now(),
+      va = () => {
+        const p = R.pace;
+        if (!p) return;
+        const q = { ...p, spent: { ...p.spent, [R.now]: (p.spent[R.now] || 0) + (Date.now() - t0) / 1000 } };
+        dit.textContent = left(q, R.now);
+        feuille.querySelector(".haltes .court")?.style.setProperty("--part", part(q, R.now));
+      };
+    va();
+    const t = setInterval(() => (dit.isConnected ? va() : Date.now() - t0 > 3000 && clearInterval(t)), 1000);
+    return dit;
+  };
   // ---- the road, drawn over the land : six stops, and a banner that walks from one to the next
   const chemin = () => {
     const K = Object.keys(STEPS),
@@ -178,7 +216,7 @@ export function playPage(o, go) {
             {
               class: e,
               "data-step": k,
-              style: `left:${HALTES[i][0]}%;top:${HALTES[i][1]}%`,
+              style: `left:${HALTES[i][0]}%;top:${HALTES[i][1]}%;--part:${e === "fini" ? 1 : e === "court" ? part(R.pace, k) : 0}`,
               ...(i === la ? { "aria-current": "step" } : {}),
             },
             html(
@@ -198,26 +236,6 @@ export function playPage(o, go) {
   };
 
   // ---- to play
-  /** CAIME kept in a folder of one's own */
-  const ailleurs = () => {
-    const i = html("input", {
-      type: "text",
-      placeholder: "The folder that holds CAIME.exe",
-      "aria-label": "The folder that holds CAIME.exe",
-      spellcheck: "false",
-      onkeydown: (e) => {
-        e.stopPropagation();
-        if (e.key === "Enter") go("caime-at", i.value);
-      },
-    });
-    return html(
-      "details",
-      { class: "ailleurs" },
-      html("summary", {}, "I have it elsewhere"),
-      i,
-      html("button", { class: "fin", onclick: () => go("caime-at", i.value) }, html("span", {}, "Take this folder")),
-    );
-  };
   function PLAY() {
     if (R && !R.done) {
       const [h, m, [t, d], trait] = chemin(),
@@ -253,12 +271,7 @@ export function playPage(o, go) {
                 { "aria-live": "polite" },
                 html("h3", {}, t),
                 html("p", {}, d),
-                html(
-                  "p",
-                  { class: "calme" },
-                  R.left ? `About ${temps(R.left)} left. ` : "",
-                  "You can go on drawing meanwhile.",
-                ),
+                html("p", { class: "calme" }, reste(), " ", "You can go on drawing meanwhile."),
               ),
               html("div", { class: "actes" }, bouton("fin", "annule", "miel", "Stop", "stop")),
             ),
@@ -281,7 +294,7 @@ export function playPage(o, go) {
             : q.faire
               ? html("button", { class: "fin", onclick: () => go(q.faire) }, html("span", {}, q.mot))
               : null,
-          q.k === "caime" && q.etat !== "fini" ? ailleurs() : null,
+          ["caime", "helpers"].includes(q.k) && q.etat === "attend" ? lien("I have it already", "tools") : null,
         ),
       m = manque.find((q) => q.k === "memory");
     const phrase = o.playing
@@ -394,7 +407,8 @@ export function playPage(o, go) {
             p && !o.mod.made
               ? ["Happy with it? ", lien("Make it a mod", "tab:mod"), ": your friends can play it too. "]
               : null,
-            "Your saved games, your settings and your other mods are not touched.",
+            "Your saved games, your settings and your other mods are not touched. ",
+            lien("Tools and folders", "tools"),
           )
         : null,
     ];
@@ -699,7 +713,7 @@ export function playPage(o, go) {
           "How far to go",
           x.until,
           ["game", "All the way to the game"],
-          ["pack", "To the pack, without a start"],
+          ["pack", "To the pack, without its first turn: the game cannot start it yet"],
           ["files", "To the files: hexes, Terry project, tables"],
         ),
       ),

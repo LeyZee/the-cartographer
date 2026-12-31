@@ -62,7 +62,7 @@ def needed():
     if not path:
         raise Missing(
             "WARHAMMER III was not found. It is needed to open a map with the game's own models. "
-            'Write its folder in settings.json, on the line "game", with / and not \\.'
+            "Show where it is: Help, then Tools and folders."
         )
     return path
 
@@ -151,7 +151,7 @@ class Packs:
     def _own(data):
         manifest = os.path.join(data, "manifest.txt")
         if not os.path.exists(manifest):
-            raise Missing(f"{manifest} was not found: check the folder of the game in settings.json")
+            raise Missing(f"{manifest} was not found: check the folder of the game in Help, then Tools and folders")
         with open(manifest, encoding="utf-8", errors="replace") as file:
             names = {line.split("\t")[0].strip() for line in file}
         return sorted(n for n in names if n.endswith(".pack") and os.path.exists(os.path.join(data, n)))

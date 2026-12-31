@@ -2,7 +2,19 @@
 //   The Iron Vale\   The Iron Vale.cartographer (what one opens) ; Map\ (the map and its return points) ; My files\ ; Mod\ (ready to publish)
 // The table of the tool (cartes/) only holds a link to Map\ : every program goes on reading cartes/<name>. No absolute path is written in the folder : it moves and is shared whole.
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statfsSync, statSync } from "node:fs";
-import { copyFile, mkdir, readFile, readdir, rename, rmdir, stat, symlink, unlink, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  symlink,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, join, normalize, parse, sep } from "node:path";
 import { homedir, tmpdir } from "node:os";
 const E = process.env,
@@ -179,6 +191,98 @@ export async function adopte(cartes, chemin) {
   else for (let i = 2; existsSync(join(cartes, n)) || mort.includes(n); i++) n = `${b}-${i}`;
   await symlink(vrai, join(cartes, n), "junction");
   return { name: n, title: o.title };
+}
+/** the title of a map, in the map itself and on the paper that opens it. Its folder keeps its name : the person may have put it anywhere */
+export async function renomme(cartes, nom, titre) {
+  const f = join(cartes, nom, "base", "scene.json"),
+    t = f + ".new",
+    s = JSON.parse(await readFile(f, "utf8"));
+  await writeFile(t, JSON.stringify({ ...s, titre }));
+  await rename(t, f);
+  const p = maison(cartes, nom);
+  if (!p) return;
+  const v = readdirSync(p).find((q) => extname(q) === FICHE);
+  let o = { name: nom };
+  if (v)
+    try {
+      o = JSON.parse(await readFile(join(p, v), "utf8"));
+    } catch {}
+  await ecritFiche(p, { ...o, title: titre });
+  if (v && v.toLowerCase() !== (nomDeDossier(titre) + FICHE).toLowerCase()) await unlink(join(p, v)).catch(() => {});
+}
+/** another map, the same as this one : its land, its gestures and its campaign. What is made from it, the export and the pack, is made again when it is asked */
+export async function copie(cartes, nom, r = racine()) {
+  const s = JSON.parse(await readFile(join(cartes, nom, "base", "scene.json"), "utf8")),
+    t0 = (s.titre || nom[0].toUpperCase() + nom.slice(1).replaceAll("-", " ")).replace(/, copy( \d+)?$/, ""),
+    pris = new Set([...readdirSync(cartes)].map((n) => n.toLowerCase())),
+    id = (t) =>
+      t
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 40)
+        .replace(/-$/, "") || "map";
+  let titre, n;
+  for (let i = 1; ; i++) {
+    titre = `${t0.slice(0, 48)}, copy${i > 1 ? " " + i : ""}`;
+    n = id(titre);
+    if (!pris.has(n)) break;
+  }
+  const p = propose(titre, r),
+    defait = await installe(cartes, n, p, titre),
+    de = join(cartes, nom),
+    a = join(cartes, n),
+    PAS = new Set(["export", "play", "rendus", "points"]),
+    va = async (x, y, haut) => {
+      await mkdir(y, { recursive: true });
+      for (const e of await readdir(x, { withFileTypes: true })) {
+        if (haut && (PAS.has(e.name) || /\.(bak|new|tmp|retour)$/.test(e.name))) continue;
+        e.isDirectory()
+          ? await va(join(x, e.name), join(y, e.name))
+          : e.isFile() && (await copyFile(join(x, e.name), join(y, e.name)));
+      }
+    };
+  try {
+    await va(de, a, true);
+    await renomme(cartes, n, titre);
+    const im = join(a, "images", "card.jpg"),
+      ex = join(import.meta.dirname, "app", "example-card.jpg");
+    if (nom === "example" && !existsSync(im) && existsSync(ex)) {
+      await mkdir(join(a, "images"), { recursive: true });
+      await copyFile(ex, im);
+    }
+    return { name: n, title: titre };
+  } catch (e) {
+    await rm(a + sep, { recursive: true, force: true }).catch(() => {});
+    await defait().catch(() => {});
+    throw e;
+  }
+}
+/** takes a map off the list. In a folder of its own, only its link goes. One that lives in the table itself is moved beside the others, whole : gives where it is */
+export async function retire(cartes, nom, r = racine()) {
+  const p = maison(cartes, nom),
+    l = join(cartes, nom);
+  if (p) {
+    await unlink(l);
+    return p;
+  }
+  const s = JSON.parse(await readFile(join(l, "base", "scene.json"), "utf8")),
+    t = s.titre || nom[0].toUpperCase() + nom.slice(1).replaceAll("-", " "),
+    q = propose(t, r);
+  for (const d of ["My files", "Mod"]) await mkdir(join(q, d), { recursive: true });
+  await ecritFiche(q, { name: nom, title: t });
+  try {
+    await rename(l, join(q, "Map"));
+  } catch (e) {
+    throw Error(
+      e.code === "EXDEV"
+        ? "This map is on another disk than your Documents: move its folder by hand."
+        : "Windows holds a file of this map: close what uses it, then try again.",
+    );
+  }
+  return q;
 }
 // ---- the return points : the list of the gestures, as it was. A map is its land and its gestures, so a point weighs a few kilobytes
 //   2026-12-24 16h10m00, 111 gestures.json : the name says all that a list needs. "kept" at its end : it stood before a return, and is never thinned out

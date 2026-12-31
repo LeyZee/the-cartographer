@@ -5,7 +5,9 @@ import { lie, suivent, tampon } from "./jumeaux.js";
 import { jouable } from "./jouable.js";
 import { eclaireTerres } from "./ciels.js";
 import { alertesDetours } from "./detours.js";
-import { BOIS, semisDuBois } from "./bois.js";
+import { BAS, BOIS, semisDuBois } from "./bois.js";
+import { peintPays, vetMonts } from "./biomes.js";
+import { placeScene } from "./scenes.js";
 import { PEUPLES, VILLES_DU_JEU, peupleDuModele, rangDuModele } from "./peuples.js";
 import { CLIMATS, PRIX, TERRE, climatsDe } from "./climats.js";
 import { alertesRaccords } from "./raccords.js";
@@ -850,13 +852,17 @@ function boisNaturel(c, op, x, z) {
     n = Math.ceil(((3.1416 * r * r) / (base * base)) * 0.55),
     sn = c.sc.neige || 99;
   op.g ??= hasard(op.id);
-  op.v ??= c.arb.filter((a) => !a.mort).map((a) => [a.x, a.z]);
+  if (!op.v) {
+    const bas = op.sown && !B?.low && c.essences.map((n) => BAS.test(n));
+    op.v = c.arb.filter((a) => !a.mort && !(bas && bas[a.e])).map((a) => [a.x, a.z]);
+  }
   op.m ??= {
     k: Object.fromEntries(Object.keys(ETAGES).map((k) => [k, essences(c, k)])),
     b: B && semisDuBois(op.species, c.essences),
     monts: [...c.inst.values()].filter((i) => i.s === "mont").map((i) => [i.p[0], i.p[2], (c.rayon(i) * 0.72) ** 2]),
   };
-  if (B && !op.m.b.tas.length) throw Error("The trees of this land are not on this map yet");
+  if (B && !op.m.b.tas.length)
+    throw Error("The trees of this land come from the game. Show where it is: Help, then Tools and folders");
   const pr = op.v.filter((a) => Math.abs(a[0] - x) < r + 1 && Math.abs(a[1] - z) < r + 1),
     monts = op.m.monts.filter((m) => (m[0] - x) ** 2 + (m[1] - z) ** 2 < (r + 14) ** 2),
     g = op.g,
@@ -878,7 +884,7 @@ function boisNaturel(c, op, x, z) {
       Z = z + q * Math.sin(t),
       u = g(),
       w = g();
-    if (q > bord(X, Z)) continue;
+    if (q > bord(X, Z) || (op.masque && !op.masque(X, Z))) continue;
     const lis = q > r * 0.74,
       clair = Math.max(0, -bruit((X - DU[0]) / 2.8, (Z - DU[1]) / 2.8, 15) - 0.15),
       pas = base * (1 + 1.5 * clair) * (lis ? 1.12 : 1);
@@ -928,11 +934,21 @@ function boisNaturel(c, op, x, z) {
   const T = c.C.T.a,
     S = c.C.S.a;
   c.disque("T", x, z, r, (i, d, X, Z) => {
-    if (d < bord(X, Z) * 0.95 && [e.plaine, e.prairie].includes(T[i]) && !c.val("R", X, Z)) T[i] = e.bois;
+    if (
+      d < bord(X, Z) * 0.95 &&
+      (!op.masque || op.masque(X, Z)) &&
+      [e.plaine, e.prairie].includes(T[i]) &&
+      !c.val("R", X, Z)
+    )
+      T[i] = e.bois;
   });
-  if (!B?.bare)
+  if (!B?.bare && !op.keep)
     c.disque("S", x, z, r, (i, d, X, Z) => {
-      if (d < bord(X, Z) * (0.94 + 0.1 * bruit((X - DU[0]) * 1.7, (Z - DU[1]) * 1.7, 4)) && !c.val("R", X, Z)) {
+      if (
+        d < bord(X, Z) * (0.94 + 0.1 * bruit((X - DU[0]) * 1.7, (Z - DU[1]) * 1.7, 4)) &&
+        (!op.masque || op.masque(X, Z)) &&
+        !c.val("R", X, Z)
+      ) {
         const v = c.sol("underlay_forest", X, Z);
         if (v != null) S[i] = v;
       }
@@ -951,7 +967,8 @@ function changeBois(c, op, x, z) {
     b: B && semisDuBois(op.species, c.essences),
     h: new Set(HERBES(c)),
   };
-  if (B && !op.m.b.tas.length) throw Error("The trees of this land are not on this map yet");
+  if (B && !op.m.b.tas.length)
+    throw Error("The trees of this land come from the game. Show where it is: Help, then Tools and folders");
   for (let i = 0; i < op.m.fin; i++) {
     const a = c.arb[i];
     if (a.mort || op.m.h.has(a.e) || Math.hypot(a.x - x, a.z - z) >= r) continue;
@@ -2463,6 +2480,9 @@ const TOUCHES = {
   mark(c, op, x, z) {
     marqueSol(c, op, x, z);
   },
+  biome(c, op, x, z) {
+    peintPays(c, op, x, z, { boisNaturel });
+  },
   ground(c, op, x, z) {
     (op.mode === "natural" ? naturel : op.mode === "blend" ? adoucit : peint)(c, op, x, z);
   },
@@ -2867,6 +2887,29 @@ function plie(c, op) {
   for (const q of c.chemins) ponts(c, q.P);
   pontsPeints(c, P, demi, y);
 }
+/** how a mountain is turned so that none of its twins nearby looks the same way : two alike side by side are what the eye finds first */
+export const capSeul = (c, m, x, z, cap) => {
+  const lac = (M) => (Math.atan2(-M[2], M[0]) * 180) / Math.PI,
+    V = [];
+  for (const i of c.inst.values())
+    if (i.s === "mont" && i.m === m && Math.hypot(i.p[0] - x, i.p[2] - z) < 14) V.push(lac(i.M));
+  if (!V.length) return cap;
+  const e = (t) => {
+    const a = lac(matrice(t, 1, 1, 1));
+    return Math.min(...V.map((q) => Math.abs(((((a - q) % 360) + 540) % 360) - 180)));
+  };
+  let bon = cap,
+    max = e(cap);
+  for (const t of [0, 180, 30, -30, 210, 150, 60, -60, 240, 120, 90, -90]) {
+    const n = e(cap + t);
+    if (n >= 28) return cap + t;
+    if (n > max) {
+      max = n;
+      bon = cap + t;
+    }
+  }
+  return bon;
+};
 const GESTES = {
   /** the light of some lands, or of the whole map (all) : ciels.js. light null gives them back */
   light(c, op) {
@@ -2886,6 +2929,13 @@ const GESTES = {
   },
   siege(c, op) {
     choisitSiege(c, op);
+  },
+  /** a whole land at once : its ground, its woods, its rocks, its mountains and its snow (biomes.js) */
+  biome(c, op) {
+    const P = pts(op);
+    for (const [x, z] of op.exact || P.length < 2 || op.whole ? P : courbe(P, Math.max(0.8, op.radius * 0.4)))
+      TOUCHES.biome(c, op, x, z);
+    delete op.m;
   },
   /** whose land it is : painted by hand, shared out among the towns, or named */
   claim(c, op) {
@@ -3084,15 +3134,10 @@ const GESTES = {
           !c.val("R", x, z) &&
           c.C.T.a.length &&
           !c.villes.some((v) => Math.hypot(v.x - x, v.z - z) < 3 + m.hi[2] * fx * 0.7)
-        )
-          c.pose(
-            M(k),
-            x,
-            z,
-            (Math.atan2(-tz, tx) * 180) / Math.PI + (g() < 0.5 ? 180 : 0) + 30 * (g() - 0.5),
-            [fx, sy, fx],
-            "mont",
-          );
+        ) {
+          const cap = (Math.atan2(-tz, tx) * 180) / Math.PI + (g() < 0.5 ? 180 : 0) + 30 * (g() - 0.5);
+          c.pose(M(k), x, z, op.alone ? capSeul(c, M(k), x, z, cap) : cap, [fx, sy, fx], "mont");
+        }
         q += m.hi[0] * fx * 1.15;
       }
     };
@@ -3101,6 +3146,7 @@ const GESTES = {
       range(0.62, 0.5, [6, 7, 8, 9]);
       range(-0.62, 0.5, [6, 7, 8, 9]);
     }
+    if (op.land) vetMonts(c, op, op.land);
   },
   /** a ramp : the same climb all the way, from the ground of its first point to the ground of its last. Its sides are as wide as the step they hide ; towns and water keep their ground */
   ramp(c, op) {
@@ -3601,6 +3647,10 @@ const GESTES = {
       c.coupe((x, z) => Math.hypot(x - op.x, z - op.z) < r);
     }
   },
+  /** a small place made of many objects (scenes.js) : it moves as one */
+  scene(c, op) {
+    placeScene(c, op);
+  },
   move(c, op) {
     if (op.inside) {
       const L = (op.targets || [op.target])
@@ -3726,7 +3776,8 @@ const GESTES = {
   model(c, op) {
     const v = c.villes.find((v) => v.nom === op.town) || c.villes.find((v) => v.en === op.town),
       i = v && [...c.inst.values()].find((i) => i.ville === v.nom),
-      m = c.sc.modeles[op.model];
+      sien = op.model.startsWith("ville:") ? allureDe(c, op.model.slice(6)) : op.model,
+      m = c.sc.modeles[sien];
     if (!i) throw Error("There is no town called " + op.town);
     if (!m || m.sorte !== "ville")
       throw Error(
@@ -3734,14 +3785,14 @@ const GESTES = {
           .filter((q) => c.sc.modeles[q].sorte === "ville")
           .join(", ")}`,
       );
-    if (i.m === op.model) throw Error("It has this model already");
+    if (i.m === sien && (sien === op.model || v.prefab === op.model.slice(6))) throw Error("It has this model already");
     const un = op.model.startsWith("unique:"),
       a = Math.atan2(i.M[2], i.M[0]),
       k = un ? 1 : c.sc.echelle || 1,
       C = Math.cos(a) * k,
       s = Math.sin(a) * k;
     c.garde(i.id);
-    c.inst.set(i.id, { ...i, m: op.model, M: [C, 0, s, 0, k, 0, -s, 0, C] });
+    c.inst.set(i.id, { ...i, m: sien, M: [C, 0, s, 0, k, 0, -s, 0, C] });
     c.villes = c.villes.map((q) => {
       if (q !== v) return q;
       const { unique, ...r } = q;
@@ -5584,6 +5635,7 @@ export function bilanRase(c, rec) {
     armies: [...p.camps].filter((id) => c.armees.some((a) => a.id === id)),
   };
 }
+
 export const GESTES_CONNUS = Object.keys(GESTES),
   GESTES_TRAIT = Object.keys(TOUCHES);
 

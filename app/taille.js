@@ -125,6 +125,7 @@ export function jauge(w, h, factions = 0) {
           : "it follows the factions, hardly the size",
       ],
     ],
+    secondes: n < 2e5 ? 6 : n < 8e5 ? 30 : 60,
     creation: n < 2e5 ? "a few seconds" : n < 8e5 ? "about half a minute" : "about a minute",
   };
 }

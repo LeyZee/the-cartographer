@@ -54,11 +54,13 @@ def place(water, centre, quay_first):
     return [a, b, beach]
 
 
-def shore(folder, change=None, coast=None):
+def shore(folder, change=None, coast=None, islet=None):
     """Land in the north, sea in the south with an island. Ash is inland, Haven a harbour, Isle a harbour of the island."""
     water = np.zeros((H, W), bool)
     water[30:] = True
     water[40:52, 34:54] = False
+    if islet:
+        water[islet] = False
     towns = {"Ash": (12, 14), "Haven": (30, 28), "Isle": (44, 41)}
     quays = {"Haven": place(water, towns["Haven"], (30, 30)), "Isle": place(water, towns["Isle"], (44, 39))}
     terrain = np.zeros((H * 4, W * 4), np.uint8)
@@ -98,6 +100,12 @@ def shore(folder, change=None, coast=None):
     return X.Hexes(folder)
 
 
+def pieces(h):
+    """The hexes of each region, land or sea."""
+    whose = h.whose()
+    return {k: X.cells(whose == k) for k in range(1, whose.max() + 1)}
+
+
 def refused(folder, change):
     try:
         shore(folder, change)
@@ -120,6 +128,17 @@ with tempfile.TemporaryDirectory() as f:
     inland = shore(f, lambda d: town(d, "Ash").update(zip("xz", middle(12, 25), strict=True)))
     ok("a town two hexes from the shore: its outskirts go down to it", (inland.sprawl == 1).sum() == 20, (inland.sprawl == 1).sum())
     ok("an island with a harbour is reached by ship", h.open[44, 44])
+    stray = shore(f, lambda d: d["roads"].append({"name": "", "points": [middle(12, 14), middle(9, 34)]}))
+    lost = [q for q in X.cells(stray.road & (stray.sea.shore | stray.sea.water)) if q not in stray.sea.decks]
+    ok(
+        "a road that runs into the sea stops at the shore, and it is said",
+        not lost and any("ran on into the sea" in t for t in stray.said),
+        stray.said,
+    )
+    lone = shore(f, islet=np.s_[36:39, 8:12])
+    apart = [len(h.spread([p[0]], lambda n, k=k: lone.whose()[n[1], n[0]] == k)) for k, p in pieces(lone).items()]
+    ok("an island without a town belongs to no land", apart == [len(p) for p in pieces(lone).values()], apart)
+    ok("neither armies nor ships go there", not lone.open[37, 10] and lone.sea.islet.sum() == 12 and lone.sea.water[37, 10])
     for n, quay in s.quays.items():
         run = h.spread([quay[2]], lambda x: s.beach[x[1], x[0]])
         ok(f"harbour {n} opens on a beach of at least six hexes", len(run) >= 6, len(run))

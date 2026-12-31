@@ -58,7 +58,7 @@ namespace Cartographer
             { "nokit", new[] { "The Assembly Kit is not here yet", "L'Assembly Kit n'est pas encore l\u00e0" } },
             { "nokit2", new[] { "You will need it the day you take your map into the game. It is free, on Steam.", "Il te le faudra le jour o\u00f9 tu mettras ta carte dans le jeu. Il est gratuit, sur Steam." } },
             { "updates", new[] { "Keep it up to date", "Le garder \u00e0 jour" } },
-            { "updates2", new[] { "Once a day it asks github.com for the last version. It sends nothing about you.", "Une fois par jour, il demande \u00e0 github.com la derni\u00e8re version. Il n'envoie rien sur toi." } },
+            { "updates2", new[] { "Every few hours it asks github.com for the last version. It sends nothing about you.", "Toutes les quelques heures, il demande \u00e0 github.com la derni\u00e8re version. Il n'envoie rien sur toi." } },
             { "desktop", new[] { "A shortcut on my desktop too", "Un raccourci sur mon bureau aussi" } },
             { "open", new[] { "Close The Cartographer first, and any AI that works with it. Nothing was removed.", "Ferme d'abord The Cartographer, et l'IA qui travaille avec. Rien n'a \u00e9t\u00e9 retir\u00e9." } },
             { "openit", new[] { "Open The Cartographer", "Ouvrir The Cartographer" } },

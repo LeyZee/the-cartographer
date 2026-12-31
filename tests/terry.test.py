@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as folder:
     heights = [float(y) for y in re.findall(r'position="\S+ (\S+) \S+"', text)]
     ok("what stands on the ground came down too", heights and max(heights) <= 1.0, heights)
     waters = glob.glob(os.path.join(folder, "terry", "models", "**", "*.rigid_model_v2"), recursive=True)
-    ok("a sheet for the sea, the lake and the river", len(waters) == 3 == text.count("/models/river_"), len(waters))
+    ok("a sheet for the sea, the lake and the river", len(waters) == 3 == text.count("/models/"), len(waters))
     for path in waters:
         with open(path, "rb") as file:
             data = file.read()
@@ -122,6 +122,14 @@ ok("nothing changes on land, nor below a cliff", np.array_equal(under[:80], grou
 black = tiles.copy()
 black[-1, ::2] = 0
 ok("the half hexes that no hex fills change nothing", np.array_equal(T.coast(drawn, black)[0], land))
+
+road = np.ones((20, 40), bool)
+earth = np.full((160, 320), F.GROUNDS["grass_wet1"], np.uint8)
+earth[:, 160:] = F.GROUNDS["sand_tropical0"]
+earth[40:48, 40:48] = F.GROUNDS["wasteland_badlands2"]
+pale = T.pale_roads(road, earth)
+ok("a road is pale on the sand, brown on the meadow, and one patch changes nothing", pale[:, 25:].all() and not pale[:, :15].any())
+ok("only a road", not T.pale_roads(np.zeros((20, 40), bool), earth).any())
 
 print("all good" if not bad else f"{bad} FAILED")
 sys.exit(bad > 0)

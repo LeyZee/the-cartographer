@@ -162,6 +162,22 @@ casse = null;
   ok("nothing we run copies with cpSync, which kills the program on such a folder", !pris.length, pris);
 }
 {
+  const { main } = await import("../trip.mjs"),
+    { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs"),
+    { tmpdir } = await import("node:os"),
+    { join } = await import("node:path"),
+    P = mkdtempSync(join(tmpdir(), "cartographe-main-")),
+    d = join(P, "caime");
+  mkdirSync(join(d, "sub"), { recursive: true });
+  writeFileSync(join(d, "map.hex"), "one");
+  const s = main(P);
+  ok("a project from before counts as the person's", s.touche("hexes", d));
+  s.note("hexes", d);
+  ok("the one we have just made is ours, and is made again", !main(P).touche("hexes", d));
+  writeFileSync(join(d, "sub", "note.txt"), "by hand");
+  ok("changed by hand, it is kept", main(P).touche("hexes", d));
+}
+{
   const { NOUS, fauteNous } = await import("../trip.mjs"),
     dit = fauteNous(
       "Traceback (most recent call last):\r\n  File \"C:\\Users\\someone\\engine\\play.py\", line 56, in <module>\r\n    made()\r\n    ^^^^^^\r\nKeyError: 'brt'\r\n",
@@ -226,6 +242,52 @@ await fin();
 ok("somebody who stops at the pack: the game is not opened", demande.choices.until === "pack" && ouvert.length === n);
 ok("and a pack without its first turn is not made a mod", !V.page(k).played);
 await V.act(k, { set: { until: "" } }).catch(() => {});
+{
+  let pret = 0;
+  M.ready = async () => {
+    pret++;
+    throw Error("Steam did not open. Open it yourself, then press again.");
+  };
+  await V.act(k, { set: { until: "game" } });
+  dessin = 50;
+  const n = vus.length;
+  await V.act(k, { go: "play" });
+  p = await fin();
+  ok(
+    "Steam is looked at before the drawing is exported",
+    pret === 1 && vus.length === n && /Steam did not open/.test(p.run?.stopped?.what || ""),
+    p.run,
+  );
+  M.ready = async () => {
+    pret++;
+  };
+  await V.act(k, { go: "play" });
+  p = V.page(k);
+  ok(
+    "on the way: what each stop takes, for the rings",
+    p.run?.pace?.expect.read > 1 && p.run.pace.stops.length === 6 && p.run.pace.spent.read >= 0,
+    p.run,
+  );
+  await fin();
+  ok("the times of this computer are kept for the next trip", existsSync(join(C, ".times.json")));
+  const mis = {};
+  H.tools = () => mis;
+  H.keepTool = (q, d) => {
+    mis[q] = d;
+  };
+  H.keepCaime = (d) => {
+    mis.caime = d;
+  };
+  p = await V.act(k, { tool: { key: "rpfm", path: join(D, "my rpfm") } });
+  ok(
+    "a tool shown by hand is kept, and the page says so",
+    mis.rpfm === join(D, "my rpfm") && p.tools.find((q) => q.key === "rpfm").by === "hand" && p.tools.length === 6,
+    p.tools,
+  );
+  p = await V.act(k, { tool: { key: "rpfm", path: "" } });
+  ok("and given back to the search", mis.rpfm === "" && p.tools.find((q) => q.key === "rpfm").by === null);
+  ok("nonsense about tools is refused", /Which tool/.test(await refus({ tool: { key: "../x", path: "a" } })));
+}
 machine.lit = () => "<version>1.1.0</version>";
 dessin = 6;
 ok("an old CAIME stops before anything is done", /CAIME/.test(await refus({ go: "play" })));

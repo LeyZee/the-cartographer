@@ -44,5 +44,19 @@
       "Une feuille de campagne : le menu, les seigneurs, les victoires, tes mots",
       "Mers, ports, champs de bataille et sièges partent avec ta terre"
     ]
+  },
+  "0.5.0": {
+    "en": [
+      "Biome: one brush paints a whole land, ground, trees and rocks",
+      "Seals: nine small steps, from bare land to the game",
+      "Your own scenes: compose one, keep it, share it",
+      "Version, tools and time left: always in sight"
+    ],
+    "fr": [
+      "Biome : un seul pinceau peint un pays entier, sol, arbres et rochers",
+      "Les sceaux : neuf petites étapes, de la terre nue jusqu'au jeu",
+      "Tes propres scènes : compose-les, garde-les, partage-les",
+      "Version, outils et temps restant : toujours sous les yeux"
+    ]
   }
 }

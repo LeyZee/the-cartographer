@@ -27,9 +27,26 @@ export const VRAI = {
   open: async (n) => (await taches()).includes(`"${n.toLowerCase()}"`),
   run: (game) => spawn(join(game, EXE), [], { cwd: game, detached: true, stdio: "ignore" }).unref(),
   wait: attend,
+  steam: () => spawn("explorer.exe", ["steam://open/main"], { detached: true, stdio: "ignore" }).unref(),
   now: Date.now,
   plain: () => process.env.ProgramData || process.env.PUBLIC || "",
 };
+/** before the first minute of work, not after the last : the game must be closed, and Steam open. We open it ourselves when it is not. say(text) */
+export async function ready(say = () => {}, M = VRAI) {
+  if (await M.open(EXE)) throw Error("The game is open. Close it, then press again.");
+  if (await M.open("steam.exe")) return;
+  if (!M.steam) throw Error("Steam is closed. Open it, then press again.");
+  say("Steam opens by itself");
+  await M.steam();
+  for (let s = 0; s < 120; s += 2) {
+    await M.wait(2000);
+    if ((await M.open("steam.exe")) && ((await M.open("steamwebhelper.exe")) || s > 60)) {
+      await M.wait(4000);
+      return;
+    }
+  }
+  if (!(await M.open("steam.exe"))) throw Error("Steam did not open. Open it yourself, then press again.");
+}
 const lisible = (d) => !/[^\x20-\x7e]/.test(d);
 const dedans = (d) => {
   try {
@@ -60,8 +77,7 @@ export async function computeStart(
   { game, packs, campaign, map, out, stop = () => false, say = () => {}, wait = 900 },
   M = VRAI,
 ) {
-  if (!(await M.open("steam.exe"))) throw Error("Steam is closed. Open it, then press again.");
-  if (await M.open(EXE)) throw Error("The game is open. Close it, then press again.");
+  await ready(say, M);
   for (const p of packs) if (!existsSync(join(game, "data", p))) throw Error(`${p} is not in the game's folder.`);
   const data = join(game, "data"),
     F = {
@@ -155,8 +171,7 @@ const OUVRE = "the_cartographer_opens.pack",
  * Gives { seconds }. The list of mods comes back at the end ; saved games are never read nor touched
  */
 export async function openGame({ game, pack, campaign, area, lords = 0, opened = () => {}, say = () => {} }, M = VRAI) {
-  if (!(await M.open("steam.exe"))) throw Error("Steam is closed. Open it, then press again.");
-  if (await M.open(EXE)) throw Error("The game is open. Close it, then press again.");
+  await ready(say, M);
   if (!existsSync(pack)) throw Error("The pack of this map is gone: press Play again, we make it anew.");
   const chez = dirname(pack),
     nom = basename(pack),

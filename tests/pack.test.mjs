@@ -1,4 +1,8 @@
 // pack.test.mjs - the name of a pack, its shelves, and the look over it. Nothing is written.
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { withoutNotes } from "../pack-make.mjs";
 import { SHELVES, checkName, inspect, slug } from "../app/pack.js";
 let mal = 0;
 const ok = (n, v, d = "") => {
@@ -92,5 +96,41 @@ r = inspect([...bon, f("ui/skins/default/icon.png")], { ...k, extras: [...k.extr
 ok("unless the author wants it: then it is a word of advice", r.ok && r.notes.some((n) => /You chose it/.test(n.then)));
 r = inspect([...bon, f("campaign_maps/ash_map/twin.esf", 100000, "campaign_maps/ash_map/map_data.esf")], k);
 ok("twins are told", r.ok && /The same as/.test(r.notes[0]?.what), r.notes);
+{
+  // the three papers RPFM leaves in a pack go away, and nothing else moves
+  const D = mkdtempSync(join(tmpdir(), "pack-")),
+    file = join(D, "a.pack"),
+    P = [
+      ["notes.rpfm_reserved", "x"],
+      ["db\\regions_tables\\ash_map", "rows"],
+      ["settings.rpfm_reserved", "{}"],
+      ["ui\\a.png", "picture"],
+    ],
+    pose = (L) => {
+      const I = Buffer.concat(
+          L.map(([p, t]) => {
+            const b = Buffer.alloc(p.length + 6);
+            b.writeUInt32LE(t.length, 0);
+            b.write(p, 5, "latin1");
+            return b;
+          }),
+        ),
+        H = Buffer.alloc(28);
+      H.write("PFH5", 0, "latin1");
+      H.writeUInt32LE(3, 4);
+      H.writeUInt32LE(L.length, 16);
+      H.writeUInt32LE(I.length, 20);
+      H.writeUInt32LE(77, 24);
+      return Buffer.concat([H, I, ...L.map((q) => Buffer.from(q[1]))]);
+    };
+  writeFileSync(file, pose(P));
+  ok(
+    "the pack loses the papers of RPFM, and only them",
+    withoutNotes(file) && readFileSync(file).equals(pose(P.filter((q) => !/reserved/.test(q[0])))),
+  );
+  ok("a clean pack is left alone", !withoutNotes(file));
+  writeFileSync(file, "not a pack at all, but long enough");
+  ok("so is what is not a pack", !withoutNotes(file));
+}
 console.log(mal ? mal + " FAILED" : "all good");
 process.exit(mal ? 1 : 0);

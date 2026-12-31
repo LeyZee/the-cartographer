@@ -923,6 +923,13 @@ export function fichierJeu(c, nom) {
   }
   const un = (light, i) => ({
     env: BASE,
+    light: [
+      light?.mood || DEPART,
+      light?.weather,
+      light?.set || light?.warmth || light?.sun || light?.shade || light?.haze ? "tuned" : "",
+    ]
+      .filter((q) => q && q !== "clear")
+      .join("_"),
     nom: `cartographer_${nom.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_${i}`,
     change: ((s) =>
       pourJeu(

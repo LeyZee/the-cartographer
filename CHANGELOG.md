@@ -4,6 +4,56 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 
 *Not seen in the game yet* means that it works in the window, and that we have not looked at it inside WARHAMMER III.
 
+## 0.5.0
+
+**A living world**
+
+- **Biome, a new brush.** Choose a land on the shelf below the map, and paint: its ground, its woods, its rocks, the shape of its mountains, its snow and its climate come together. There are sixteen, from Bretonnia to Lustria, Cathay and the Chaos Wastes. We measured each of them
+  on the game's own map: which grounds, how many trees, how many stones. Leave out what you do not want, or dress a whole region in one click.
+- **Scenes, small places ready to set down.** A farm with its field, a shrine of the Lady, a mine, a ruin in the jungle, an ogre camp: thirty-two of them, composed by us out of the game's own objects. One click sets one down, the trees make room for it, and it moves as one. The Biome
+  brush sows the ones that suit each land.
+- **Make your own scenes, and share them.** Select a few objects with Shift, press *Make a scene of it*, give it a name: it waits in Scenes, on every map. *Share it* writes one small file for a friend. The map that uses it carries it whole, so nothing breaks when the file goes away.
+- **The open ground is no longer bare.** The game sows grass, bushes and small stones almost everywhere: nine for ten hexes in Bretonnia, two for ten in the desert. *Biome* does the same, and *Forest* has seven new kinds of low plants, from the meadow to the scrub of the Chaos Wastes.
+- **Mountains suit their land.** Raise a range where you painted Cathay, and it takes the shapes of Cathay. Two identical peaks no longer stand side by side.
+- **How alive it is here.** While the brush is in your hand, a gauge compares the place you look at with the same land in the game.
+- **New maps show the game's own grounds, trees and mountains**, by themselves, when the game and its Assembly Kit are on your computer. Nothing to press. Until now, only our own drawings were there at first.
+- **Seals: nine small goals for your first map.** At the top, a small land is only a sketch: it takes its colours as you go, and what comes next shows in red. Below, one card says which step you are at, what it is for, and *Show me* takes the right tool out.
+  Each goal is read from the map itself, in any order. Then every region says how alive it is, and what it still misses. If you know your way, one press puts the seals away.
+- **A map where nobody was named gives a real choice of lords.** The first town of each people goes to a lord whom the menu of the game can show.
+- **For an AI or a script**: `paint_land` and `place_scene` do the same.
+
+**Clearer: thanks to AXB2035, who told us where he had to guess**
+
+- **You see which version you have, and when a newer one is ready.** The number stands on the first page and in *Help*. New versions already came by themselves, but nothing said so: now a word appears at the top, with what is new and one button, *Restart now*. *Look now* asks
+  at once.
+- **Your tools, wherever you keep them.** *Help*, then *Tools and folders*, shows where the game, its kit, CAIME, AtlasWH3 and RPFM are. Change any of them. If you already have RPFM 5.3, it is used, and not fetched a second time.
+- **The six stops of *Play my map* fill up as the work goes on**, with the time that is left. It learns from your own computer.
+- **Steam is looked at before the work starts, not after it.** If it is closed, it is opened for you. So are the room left on your disk, and an old RPFM that is still open.
+- **Every long wait says how long it is**: a new map, a copy, a project you open. No more blank sheet.
+- **Browse…** wherever a folder is asked for. You can still paste it.
+- **Your maps have a menu**, the three dots on each card: rename, make a copy, show the folder, take off the list. Nothing in it erases a map.
+- **Something is wrong? Tell us**, in *Help*. It writes down what we need to know, you add a sentence, and you send it yourself.
+
+**Better**
+
+- **One map can hold all sixteen lands and every people.** After eight or so, the window used to refuse new objects. A picture that two lands share is now kept once, so the map is lighter too.
+- **A long map opens sooner**: the window and the server read it at the same time.
+- A road over a deep river two or three hexes wide has its bridge in the game: it used to stop the trip.
+- A road drawn into the sea stops at the shore, instead of stopping the trip.
+- In the desert and on red or black earth, the road has the pale look that the game gives it there.
+- The grounds of a land no longer show straight edges.
+- An island without a town no longer stops the trip: it stays in the game as scenery.
+- No tree stands under the storm of the edge any more: their crowns seemed to float on the clouds.
+- In the window, the trees have the colours that the game gives them.
+- The snow of a region dressed in one click stops at its border. It used to spill over the neighbours.
+- A map with many towns has its paths ready about five times sooner.
+- **The pack is tidier.** Each water and each light bears a plain name (`vale_of_ash_river_02`, `vale_of_ash_golden`), the maps are named as in the game, and the small papers that RPFM leaves behind are gone.
+- **A town without a name gets one.** You click, it stands, and you rename it when you like. The tool used to refuse the first click of a beginner.
+- On a small screen, the tool in your hand keeps its room: the step to do comes first, and the hints about the mouse shrink once you have drawn something.
+- The example stays in *Your maps*, after your own.
+- In French, about a hundred and fifty rare messages were still in English. The top bar and the tabs fit on a small screen.
+- A town given to the Tiger Warriors of Cathay made the game stop as it loaded: they build towns of their own kind. They now begin with theirs.
+
 ## 0.4.0
 
 **From your map to the game, by yourself**

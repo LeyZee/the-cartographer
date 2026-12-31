@@ -431,6 +431,30 @@ export const ICONES = {
         l("M24 5l15 5v13c0 10-7 16-15 20C16 39 9 33 9 23V10z") +
         l("M16.500 23l6 6 10-12", 3.2, "#3f5c25"),
     ),
+  scene:
+    FOND(HERBE) +
+    t("M0 34Q12 29 24 33T48 31V48H0z", HERBE2, 'stroke="none"') +
+    g("m-tombe", t("M5 31V22l8-7 8 7v9z", MUR) + t("M3 23L13 13l10 10-3 1-7-7-7 7z", R)) +
+    t("M27 41V34l6-5 6 5v7z", MUR, 'stroke-width="1.500"') +
+    t("M25 35l8-8 8 8-3 .500-5-5-5 5z", BOIS, 'stroke-width="1.500"') +
+    l("M5 40h15M8 37v6M13 37v6M18 37v6", 1.7, "#5b3a1e") +
+    t("M38 24a6 6 0 01-3-9 7 7 0 0111 0 6 6 0 01-3 9z", ARBRE) +
+    l("M40.500 30v-7", 2.2, "#5b3a1e"),
+  biome:
+    FOND(CIEL) +
+    t("M0 48V30L9 13l6 9 5-7 9 16-6 17z", ROC) +
+    t("M9 13l6 9-3 3-3-3-4 4z", NEIGE, 'stroke-width="1"') +
+    t("M20 15l5 9-4 1-4-4z", NEIGE, 'stroke-width="1"') +
+    t("M20 48c4-10 14-15 28-14v14z", "#c06a42") +
+    g(
+      "m-tombe",
+      l("M35 38c1-7 1-11 0-16", 2.8, "#6b4323") +
+        t(
+          "M35 22c-6-5-10-3-12 1 5-2 8-1 12-1zM35 22c6-5 10-3 12 1-5-2-8-1-12-1zM35 22c-1-6-5-8-9-7 4 1 7 3 9 7zM35 22c1-6 5-8 9-7-4 1-7 3-9 7z",
+          ARBRE,
+          'stroke-width=".900"',
+        ),
+    ),
   snowfall:
     FOND(CIEL) +
     pic(16, 40, 17, 30) +
@@ -971,7 +995,7 @@ let n = 0;
 export function icone(k, cls = "") {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"),
     i = "ic" + ++n,
-    d = ICONES[k] || ICONES[{ grow: "scale", turn: "yaw", fade: "edge" }[k]] || ICONES.look,
+    d = ICONES[k] || ICONES[{ grow: "scale", size: "scale", turn: "yaw", fade: "edge" }[k]] || ICONES.look,
     tuile = d.startsWith('<path d="M0 0H48V48H0z"');
   s.setAttribute("viewBox", "0 0 48 48");
   s.setAttribute("aria-hidden", "true");

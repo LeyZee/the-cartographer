@@ -1,11 +1,20 @@
 // trouve-jeu.mjs - finds the game and its Assembly Kit on this computer, and says plainly what is missing. It only reads.
 //   Steam writes the list of its folders, on every disk, and one card a game : where it is, and whether it is all there.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 export const JEU = "1142710",
   KIT = "1880380",
   NOM = "Total War WARHAMMER III";
+/** Steam writes its folder in small letters : this gives it back as the person sees it */
+const belle = (p) => {
+  try {
+    const v = realpathSync.native(p);
+    return v.toLowerCase() === p.toLowerCase() ? v : p;
+  } catch {
+    return p;
+  }
+};
 /** what the real computer answers ; a trial gives its own */
 const VRAI = {
   existe: existsSync,
@@ -25,7 +34,8 @@ const VRAI = {
         windowsHide: true,
         timeout: 4000,
       });
-      return r.stdout?.match(/SteamPath\s+REG_SZ\s+(.+)/)?.[1].trim() || null;
+      const p = r.stdout?.match(/SteamPath\s+REG_SZ\s+(.+)/)?.[1].trim();
+      return p ? belle(normalize(p)) : null;
     } catch {
       return null;
     }

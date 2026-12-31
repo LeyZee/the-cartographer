@@ -395,7 +395,7 @@ export function marqueSol(c, op, x, z) {
     bord = borne(op.edge ?? 0.5, 0.1, 1);
   c.disque(k, x, z, r * 1.12, (i, d, X, Z) => {
     const D = d / r + (neige ? 0.12 : 0.05) * bruit(X / 1.3, Z / 1.3, 83) * Math.min(1, (d / r) * 2);
-    let w = f * lisse((1 - D) / bord);
+    let w = f * lisse((1 - D) / bord) * (op.part ? op.part(X, Z) : 1);
     if (w > 0 && neige && but === 255) {
       let n = 0;
       for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (c.val("R", X + a * 0.2, Z + b * 0.2)) n++;

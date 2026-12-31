@@ -104,10 +104,16 @@ class Trip:
         tiles[0, columns == 0] = tiles[-1, columns == 1] = 0
         coast = {sea.SEA: terry.SEA, sea.BEACH: terry.BEACH, sea.CLIFF: terry.CLIFF}
         kinds = land.sea.tiles()
+        ground = np.asarray(Image.open(self.path("output", F.GROUND)))
+        pale = terry.pale_roads(land.road, ground) if ground.shape == (land.h * 8, land.w * 8) else np.zeros_like(land.road)
         for row, column in zip(*np.nonzero(land.road | (kinds > 0)), strict=True):
             top = row * 2 + (1 if column % 2 == 0 else 0)  # the odd columns stand half a hex further north
             road = land.road[row, column] and kinds[row, column] in (0, sea.BEACH)  # a road goes over a beach, not over a cliff
-            colour = (painted[0] if len(painted) else terry.ROAD) if road else coast[kinds[row, column]]
+            colour = (
+                (terry.PALE_ROAD if pale[row, column] else painted[0] if len(painted) else terry.ROAD)
+                if road
+                else coast[kinds[row, column]]
+            )
             tiles[top : top + 2, column * 2 : column * 2 + 2] = colour
         packs = game.Packs()
         shutil.rmtree(self.path("terry"), ignore_errors=True)

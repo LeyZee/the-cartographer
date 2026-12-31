@@ -7,14 +7,16 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  statfsSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join } from "node:path";
-import { choices, choose, extrasOf, openExtras, playState } from "./play.mjs";
-import { caime, fetchHelpers, needsOf } from "./needs.mjs";
+import { basename, dirname, join } from "node:path";
+import { choices, choose, extrasOf, halteDe, openExtras, playState } from "./play.mjs";
+import { caime, fetchHelpers, needsOf, SOURCES, TOOLS, shown } from "./needs.mjs";
 import { slug } from "./app/pack.js";
 import { trip } from "./trip.mjs";
-import { back, openGame } from "./start.mjs";
+import { back, openGame, ready } from "./start.mjs";
+import { vieux } from "./rpfm.mjs";
 const lis = (f) => {
     try {
       return JSON.parse(readFileSync(f, "utf8"));
@@ -29,7 +31,7 @@ const VERSION = lis(join(import.meta.dirname, "package.json"))?.version || ""; /
  * H : what the map table lends { maps the folder of all maps, helpers the folder of the two helpers, game() where the game is, python() the program, engine the folder of the Python, export(k, step) writes export/ whole, then the minimap, sheet(k) the campaign sheet with its picture,
  *     print(k) what the drawing holds now, tell(k) the page asks again, title(k), show(folder) opens a folder }. M : the trip, the game and its list of mods, given by a test
  */
-export function voyages(H, M = { trip, openGame, back }) {
+export function voyages(H, M = { trip, openGame, back, ready, old: vieux }) {
   let aides = null;
   const la = (k) => join(H.maps, k.nom),
     F = (k) => join(la(k), "play", "made.json"),
@@ -60,7 +62,46 @@ export function voyages(H, M = { trip, openGame, back }) {
         return [];
       }
     },
-    outils = () => ({ helpers: H.helpers, caime: H.caime?.() || "" });
+    outils = () => ({ helpers: H.helpers, caime: H.caime?.() || "", ...(H.tools?.() || {}) });
+  /** how long each stop takes : on this computer when a trip went to its end, else as on ours, by the size of the map */
+  const TEMPS = join(H.maps, ".times.json"),
+    PRIS = { read: 38, hexes: 20, land: 26, pack: 5, start: 24, open: 60 },
+    taille = (k) => H.hexes?.(k) || 25000,
+    prevu = (k) => {
+      const T = lis(TEMPS) || {},
+        g = 0.3 + (0.7 * taille(k)) / 25000;
+      return Object.fromEntries(
+        Object.entries(PRIS).map(([h, s]) => {
+          const q = T[h];
+          return [
+            h,
+            Math.max(
+              2,
+              Math.round(
+                q?.s ? (h === "open" ? q.s : (q.s * g) / (0.3 + (0.7 * q.n) / 25000)) : s * (h === "open" ? 1 : g),
+              ),
+            ),
+          ];
+        }),
+      );
+    };
+  const parHalte = (V) => {
+      const o = {};
+      let h = "read";
+      for (const s of V.steps) {
+        h = halteDe(s.step, h);
+        o[h] = (o[h] || 0) + (s.ok === null ? (Date.now() - s.t) / 1000 : s.seconds || 0);
+      }
+      return o;
+    },
+    retiensTemps = (k, V) => {
+      try {
+        const T = lis(TEMPS) || {};
+        for (const [h, s] of Object.entries(parHalte(V)))
+          if (h !== "open" || V.vu) T[h] = { s: Math.max(1, Math.round(h === "open" ? V.vu : s)), n: taille(k) };
+        writeFileSync(TEMPS, JSON.stringify(T));
+      } catch {}
+    };
   function page(k) {
     const v = fait(k),
       c = choices(la(k)),
@@ -83,7 +124,18 @@ export function voyages(H, M = { trip, openGame, back }) {
         },
         H.M,
       );
-    if (s.run && k.voyage) s.run.goal = k.voyage.goal;
+    if (s.run && k.voyage) {
+      s.run.goal = k.voyage.goal;
+      if (!s.run.stopped) {
+        const P = prevu(k),
+          D = parHalte(k.voyage),
+          fin =
+            k.voyage.goal === "mod" || (choices(la(k)).until || "game") !== "game"
+              ? ["read", "hexes", "land", "pack", "start"]
+              : Object.keys(P);
+        s.run.pace = { spent: D, expect: P, stops: k.voyage.short ? ["open"] : fin };
+      }
+    }
     if (aides)
       s.needs.helpers = {
         ...s.needs.helpers,
@@ -92,6 +144,21 @@ export function voyages(H, M = { trip, openGame, back }) {
         error: aides.error,
       };
     s.version = VERSION;
+    const T = outils();
+    s.tools = [
+      ["game", "The game", s.needs.game.path],
+      ["kit", "The Assembly Kit", s.needs.kit.path],
+      ["caime", "CAIME", s.needs.caime.path && dirname(s.needs.caime.path), s.needs.caime.version],
+      ["atlas", "AtlasWH3", s.needs.helpers.atlas && dirname(s.needs.helpers.atlas)],
+      ["rpfm", "RPFM", s.needs.helpers.rpfm && dirname(s.needs.helpers.rpfm)],
+      ["blender", "Blender", H.blender?.() && dirname(H.blender())],
+    ].map(([key, name, path, version]) => ({
+      key,
+      name,
+      path: path || null,
+      version: version && version !== "unknown" ? version : null,
+      by: (key === "game" ? H.gameShown?.() : T[key]) ? "hand" : null,
+    }));
     return s;
   }
   /** what still lacks before a trip, in one sentence, or null */
@@ -106,6 +173,21 @@ export function voyages(H, M = { trip, openGame, back }) {
           : n.helpers.state !== "ready"
             ? "The two helpers are not here yet."
             : null;
+  };
+  /** what would stop the trip later is looked at now : an older RPFM that is open, a disk that is nearly full */
+  const avant = async (k) => {
+    if (await M.old?.()) throw Error("An older RPFM is open. Close it, then press again.");
+    for (const d of new Set([la(k), H.game() || la(k)])) {
+      let l = null;
+      try {
+        const f = statfsSync(d);
+        l = (f.bavail * f.bsize) / 1e9;
+      } catch {}
+      if (l != null && l < 1.5)
+        throw Error(
+          `Only ${l.toFixed(1)} GB are free on the disk of ${d === la(k) ? "your maps" : "the game"}. Make some room, then press again: 1.5 GB is enough.`,
+        );
+    }
   };
   async function part(k, mode) {
     if (tous.size)
@@ -122,6 +204,7 @@ export function voyages(H, M = { trip, openGame, back }) {
     }
     const V = (k.voyage = {
         goal: mode === "mod" ? "mod" : "play",
+        short: court,
         running: true,
         playing: false,
         since: Date.now(),
@@ -152,6 +235,9 @@ export function voyages(H, M = { trip, openGame, back }) {
           c = choices(la(k)),
           X = join(la(k), "export");
         step("Your drawing");
+        if ((choices(la(k)).until || "game") === "game") await M.ready?.(note);
+        await avant(k);
+        if (V.stop.asked) throw Error(COUPE);
         await H.export(k, step);
         if (V.stop.asked) throw Error(COUPE);
         mkdirSync(X, { recursive: true });
@@ -214,6 +300,7 @@ export function voyages(H, M = { trip, openGame, back }) {
       }
       if (!m.start) return;
       step("The game opens on your map");
+      const t1 = Date.now();
       await M.openGame({
         game: H.game(),
         pack: join(la(k), "play", m.file),
@@ -221,6 +308,7 @@ export function voyages(H, M = { trip, openGame, back }) {
         area: m.area,
         lords: m.lords,
         opened: () => {
+          V.vu = Math.round((Date.now() - t1) / 1000);
           clos();
           V.playing = true;
           dit();
@@ -235,6 +323,7 @@ export function voyages(H, M = { trip, openGame, back }) {
       })
       .finally(() => {
         clos();
+        if (!V.error) retiensTemps(k, V);
         V.running = V.playing = false;
         V.stop = {};
         tous.delete(k);
@@ -278,13 +367,20 @@ export function voyages(H, M = { trip, openGame, back }) {
       if (!aides || aides.error) {
         aides = { percent: 0 };
         let der = 0;
-        fetchHelpers(H.helpers, (p) => {
-          aides.percent = p;
-          if (p >= der + 2) {
-            der = p;
-            H.tell(k);
-          }
-        })
+        const n = needsOf(outils(), H.M).helpers;
+        fetchHelpers(
+          H.helpers,
+          (p) => {
+            aides.percent = p;
+            if (p >= der + 2) {
+              der = p;
+              H.tell(k);
+            }
+          },
+          SOURCES,
+          fetch,
+          [n.atlas && TOOLS.atlas.exe, n.rpfm && TOOLS.rpfm.exe].filter(Boolean),
+        )
           .then(
             () => {
               aides = null;
@@ -309,6 +405,30 @@ export function voyages(H, M = { trip, openGame, back }) {
       H.tell(k);
       return page(k);
     }
+    if (b.tool) {
+      // a tool, or the game, kept in a folder of one's own. An empty folder gives the search back
+      if (tous.size) throw faute("A map is on its way to the game: wait for its end", 409);
+      const { key, path = "" } = b.tool;
+      if (typeof path !== "string" || !["game", ...Object.keys(TOOLS)].includes(key))
+        throw faute("Which tool, and which folder?");
+      if (key === "game") {
+        const m = H.keepGame(path);
+        if (m?.why) throw faute(m.why);
+      } else {
+        let d = "";
+        if (path.trim())
+          try {
+            d = shown(key, path, H.M);
+          } catch (e) {
+            throw faute(e.message);
+          }
+        key === "caime" ? H.keepCaime(d) : H.keepTool(key, d);
+      }
+      H.tell(k);
+      return page(k);
+    }
+    if (b.browse)
+      return { path: await H.browse(b.browse === "game" ? "Total War: WARHAMMER III" : TOOLS[b.browse]?.name || "") };
     if (b.extras) {
       const p = openExtras(la(k));
       H.show(p);

@@ -205,6 +205,23 @@ def stopped(call, *given, **more):
     return ""
 
 
+with tempfile.TemporaryDirectory() as f:  # a faction that builds towns of its own never borrows those of its people, nor lends hers
+    wild, mine = {"level_name": "wild_town_1", "chain": "wild_settlement_minor"}, KIT["start_pos_settlements"][1]
+    was = mine["primary_building"]
+    KIT["building_levels"].append(wild)
+    KIT["building_chain_availability_sets"] = [{"id": "wild", "building_chain": "wild_settlement_minor"}]
+    KIT["building_chain_availabilities"] = [{"set_id": "wild", "faction": "wh_main_brt_artois"}]
+    mine["primary_building"] = "wild_town_1"
+    held = make(f, towns={"Ashford": ((14, 14), "", BRT), "Dunmoor": ((14, 34), "", "wh_main_brt_artois")}).start[
+        "start_pos_settlements"
+    ]
+    built = {r["onscreen_name"]: r["primary_building"] for r in held}
+    ok("towns made for one faction go to it", built["Dunmoor"] == "wild_town_1", str(built))
+    ok("and to nobody else", built["Ashford"] == "wh_main_brt_settlement_major_3", str(built))
+    mine["primary_building"] = was
+    KIT["building_levels"].remove(wild)
+    del KIT["building_chain_availability_sets"], KIT["building_chain_availabilities"]
+
 with tempfile.TemporaryDirectory() as f:
     made = make(f, armies=[{"faction": BRT, "hex": [20, 16], "kind": "start"}])
     out, tables, start, words = made.out(), made.tables, made.start, made.words
@@ -431,14 +448,14 @@ with tempfile.TemporaryDirectory() as f:
     ok("three pictures for the menu, at the size of the game", sizes == Z.MENU, sizes)
     ok("and one for the launcher, out of the pack", Image.open(os.path.join(f, "launcher.png")).size == (256, 256))
     work.water()
-    ours = f"materials/environment/campaign_sea/{made.key}_campaign_water_plane.xml.material"
+    ours = f"materials/environment/campaign_sea/{made.map[:-4]}_campaign_water_plane.xml.material"
     ok(
         "the rivers take our water, and lose no word",
         work.written(f"{ground}/models/river_1.wsmodel") == ours.encode() + b" and more words after it",
     )
     ok("the water reads our pictures", b"combi_" not in work.written(ours))
-    mask = np.asarray(Image.open(io.BytesIO(work.written(f"sea/{made.key}_a_mask.dds"))).convert("RGBA"))
-    flow = np.asarray(Image.open(io.BytesIO(work.written(f"sea/{made.key}_combined_flow_mask.dds"))).convert("RGBA"))
+    mask = np.asarray(Image.open(io.BytesIO(work.written(f"sea/{made.map[:-4]}_a_mask.dds"))).convert("RGBA"))
+    flow = np.asarray(Image.open(io.BytesIO(work.written(f"sea/{made.map[:-4]}_combined_flow_mask.dds"))).convert("RGBA"))
     x, y = int(20 / work.wide * Z.MASK), int((1 - 18 / work.high) * Z.MASK)
     ok("the river is where it was drawn", mask[y, x, 2] > 200 and mask[y - 60, x, 2] < 30, mask[y - 60 : y + 60 : 20, x, 2])
     ok("and runs towards the east", flow[y, x, 0] > 170 and abs(int(flow[y, x, 1]) - 128) < 12, flow[y, x])
@@ -448,6 +465,12 @@ with tempfile.TemporaryDirectory() as f:
     work.lights()
     lights = work.written(f"{ground}/environment_collection.xml")
     ok("a day over the whole land, with its shadows", lights.count(b"<CYLINDER") == 1 and b"shadows" in lights)
+    Packs.files["weather/campaign/combi/bretonnia.environment"] = b"<light/>"
+    kept, zone = {}, {"env": "Weather/campaign/combi/bretonnia.environment", "change": [], "light": "Golden dusk"}
+    for n in ("a_0", "a_1"):
+        kept[n] = work._light(zone, kept)
+    word = f"{ground}/lighting/{made.map[:-4]}_golden_dusk"
+    ok("each light is called after what it is", list(kept.values()) == [word + ".environment", word + "_02.environment"], kept)
     os.remove(os.path.join(compiled, *here.split("/"), "map_data.esf"))
     ok(
         "a file that was not made stops the trip",

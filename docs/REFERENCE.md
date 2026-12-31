@@ -2,7 +2,7 @@
 
 <!-- Written by docs.mjs from the program itself. Do not edit: your change would be lost at the next version. -->
 
-Version 0.4.0. This page is written from the program, so it always says what this version does.
+Version 0.5.0. This page is written from the program, so it always says what this version does.
 
 ## Tools
 
@@ -19,6 +19,7 @@ Version 0.4.0. This page is written from the program, so it always says what thi
 | Water, roads | **Water** | `V` | Paint the water: it digs its bed and its banks. Shift dries it up. |
 | Water, roads | **Coast** | `,` | Brush along the shore. A fleet lands on a beach or in a harbour, and nowhere else. Shift does the opposite. |
 | Water, roads | **Road** | `6` | Draw or wipe off a road |
+| Nature | **Biome** | `;` | Paint a whole land: ground, woods, rocks, mountains and snow together |
 | Nature | **Forest** | `7` | Plant, change or clear a forest |
 | Nature | **Ground** | `8` | The game's own grounds, from the meadow to the rock. |
 | Nature | **Tint** | `.` | Wide soft patches, lighter or darker, over any ground: they break its repetition. Shift does the opposite. |
@@ -29,6 +30,7 @@ Version 0.4.0. This page is written from the program, so it always says what thi
 | Towns | **Borders** | `X` | Press inside a region, or a sea, and push: it grows over its neighbour. Shift gives the ground to the one chosen here, wherever you paint. |
 | Towns | **Land rules** | `\` | Choose what to paint, then its value, and brush the land. Shift gives it back to what the land says. |
 | Towns | **Objects** | `0` | Take one, then click on the ground. Click again for another. |
+| Towns | **Scenes** | ``` | Choose one, then click on flat ground. The trees make room for it, and it moves as one afterwards. |
 | Check | **Passage** | `-` | Red is closed to armies, gold is a road, blue is deep water. |
 | Check | **Measure** | `=` | Click where the army starts, then where it goes. |
 | Check | **Armies** | `B` | Click where the army stands. Drag any banner to move it: it says at once what is wrong with the ground. |
@@ -71,7 +73,7 @@ Version 0.4.0. This page is written from the program, so it always says what thi
 | This page | H |
 | Leave, cancel | Esc, right click |
 
-## The 82 actions an AI or a script can call
+## The 84 actions an AI or a script can call
 
 `node mcp.mjs help draw_river` gives the parameters of one of them.
 
@@ -135,6 +137,7 @@ Version 0.4.0. This page is written from the program, so it always says what thi
 | `set_land_rule` | Say hex by hex what the land does, over what it says by itself: its climate, the losses of armies that stop there, the kind of battlefield, the look of corruption. |
 | `set_siege_map` | Which map of the game a town is besieged on. |
 | `dress` | Fields (wheat, crops, vines, in parcels along the nearest road), rocks (boulders in heaps), marks (mud, stones and roots laid flat on the ground, by where they fall; they come from the game) or flowers and bushes, along a line or at a point. |
+| `paint_land` | Dress a place as a whole land of the game, in one gesture: its grounds, woods, rocks, the shape of its mountains, its snow and its climate, in the amounts measured on the game's own map. |
 | `forest` | Plant or clear trees along a line or at a point, or change the kind of those that stand there: same places, other trees. |
 | `draw_water` | Lakes and seas. |
 | `natural_ground` | Lay natural ground along the points: meadow, dry grass, earth, stones and rock, each where the slope and the rock beside it ask for it (a soft hilltop stays grass), with the widths and the grained borders measured on the game's own mountains. |
@@ -146,6 +149,7 @@ Version 0.4.0. This page is written from the program, so it always says what thi
 | `shape_coast` | Where a fleet can land. |
 | `set_harbour` | Make a town a harbour, or take it back from the shore. |
 | `draw_wall` | Draw a whole wall in one gesture: whole pieces of one model meet without a gap along the line, a tower of the same family stands at each corner, and the wall goes down a slope in steps. |
+| `place_scene` | Set down a small place composed with care out of the game's own objects: a farm, a camp, a shrine. |
 | `place_object` | Place one object or one mountain of the game, standing, tipped over, raised or on another object. |
 | `move_object` | Move, turn, tip over, resize, raise, lock or group objects, or move a town. |
 | `replace_objects` | Another object in the place of these ones: each keeps its place, its facing, how it is held, and the room it took on the ground. |

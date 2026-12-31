@@ -109,6 +109,11 @@ export function inspect(files, k) {
       );
     if (!r && !a) dire("It stands on no shelf", "Left out of the pack.");
     if (poubelle.test(q)) dire("A working file, which the game does not read", "Left out of the pack.");
+    if (r && !a && k.prefix && !r[0].includes("{") && !q.split("/").pop().startsWith(k.prefix.toLowerCase()))
+      dire(
+        "Its name does not say whose it is",
+        "On the shelves that every mod shares, each file of ours begins with the name of the map. Tell us, it is our mistake.",
+      );
     if (!f.size) dire("It is empty", "Left out of the pack.");
     if (/[^a-z0-9_./ -]/.test(q))
       dire("Its name has a letter that some computers cannot read", "Small letters, numbers and _ only.");

@@ -77,8 +77,25 @@ FAMILIES = {
     "underlay_forest_flowers": 128,
     "wasteland_badlands": 136,
     "wasteland_chaos": 140,
+    # the grounds of far lands ; their numbers follow the order of the names, checked against where Immortal Empires uses them
+    "ice": 58,
+    "jungle": 62,
+    "marsh_blood": 69,
+    "mud_lava": 77,
+    "mud_lava_ash": 81,
+    "sand_chaos": 90,
+    "sand_tropical_blend": 102,
+    "scree_chaos": 103,
 }
-GROUNDS = {f"{n}{i}": first + i for n, first in FAMILIES.items() for i in range(2 if "underlay" in n else 4)}
+FEWER = {
+    "jungle": 3,
+    "mud_lava_ash": 3,
+    "sand_tropical_blend": 1,
+    "scree_chaos": 3,
+    "underlay_forest": 2,
+    "underlay_forest_flowers": 2,
+}
+GROUNDS = {f"{n}{i}": first + i for n, first in FAMILIES.items() for i in range(FEWER.get(n, 4))}
 
 
 def heights_per_hex(exact, columns, rows):

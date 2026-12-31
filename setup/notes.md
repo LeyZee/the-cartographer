@@ -9,7 +9,7 @@ Download **The-Cartographer-Setup.exe** below and double-click it. Windows 10 or
 ### Good to know
 
 - We have tried this setup on one computer of ours, and on the Windows machine of GitHub that made it. Not yet on many different computers.
-- Once a day, the program asks github.com for the number of the last version, and sends nothing about you. You can turn it off.
+- Every few hours while it is open, the program asks github.com for the number of the last version, and sends nothing about you. You can turn it off.
 - Your maps are kept apart from the program, in *Cartographer Maps*. Removing the program leaves them.
 
 ### Something went wrong?

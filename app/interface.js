@@ -1,4 +1,9 @@
 // interface.js - the window : camera, hand tools, sheets, parchment. Everything it does to the map goes through table.js.
+import { freeName } from "./names.js";
+import { feuilleVersion, pastilleVersion } from "./version-vue.js";
+import { feuilleOutils } from "./tools-vue.js";
+import { feuilleCarte } from "./maps-vue.js";
+import { feuilleDire } from "./tell-vue.js";
 import { Rendu } from "./rendu.js";
 import { Table, chargeBase, poste } from "./table.js";
 import { presage, raconteEau } from "./adapte.js";
@@ -56,11 +61,16 @@ import {
 } from "./noyau.js";
 import { EMERGENT } from "./noyau.js";
 import { cachet, garde, html } from "./elements.js";
+import { SEALS, faits as faitsDesSceaux, vieDesRegions } from "./seals.js";
+import { pageDesSceaux, tombe } from "./seals-vue.js";
 import { etagere, pente } from "./etagere.js";
 import { feux, fiche as ficheObjet } from "./objets.js";
 import { poignees } from "./poignees.js";
 import { vie } from "./vie.js";
 import { BOIS } from "./bois.js";
+import { APPORTE, BIOMES, boisDuBiome, modelesDuBiome, paysEn } from "./biomes.js";
+import { apports, choixScene, etalPays, jaugeDeVie } from "./pays-vue.js";
+import { SCENES, ombreDe, piecesDe, sceneDe } from "./scenes.js";
 import { CIELS, communDe, pourEcran, reglages as reglagesCiel } from "./ciels.js";
 import { atelier as atelierLumiere } from "./lumiere-vue.js";
 import { terre as mainDeTerre } from "./land-vue.js";
@@ -377,6 +387,30 @@ const OUTILS = [
     ],
   },
   {
+    id: "biome",
+    f: "wilds",
+    n: "Paint a whole land: ground, woods, rocks, mountains and snow together",
+    t: "Biome",
+    get a() {
+      return val.biome?.mode === "clear"
+        ? "Brush the land: it goes back to a bare meadow. Towns, roads, water and mountains stay."
+        : val.biome?.mode === "region"
+          ? "One click dresses the region under the hand, up to its border. Shift clears it."
+          : "Choose a land below the map and paint. Everything it is made of comes with the brush. Shift clears it.";
+    },
+    type: "trait",
+    c: [
+      C_("mode", [
+        ["paint", "Paint by hand", "ground"],
+        ["region", "A whole region in one click", "regions"],
+        ["clear", "Clear: back to a bare meadow", "clear"],
+      ]),
+      { ...R_("radius", "Size", 1.5, 24, 6, larg), si: (v) => v.mode !== "region" },
+      { ...R_("density", "How full", 0.3, 2, 1, (v) => "\u00d7" + (+v).toFixed(1)), si: (v) => v.mode !== "clear" },
+      { ...R_("edge", "Soft edge", 0.1, 1, 0.6, pct), si: (v) => v.mode !== "region" },
+    ],
+  },
+  {
     id: "forest",
     f: "wilds",
     n: "Plant, change or clear a forest",
@@ -607,6 +641,19 @@ const OUTILS = [
     ],
   },
   {
+    id: "scene",
+    f: "realm",
+    n: "Set down a scene: a farm, a camp, a shrine, all at once",
+    t: "Scenes",
+    a: "Choose one, then click on flat ground. The trees make room for it, and it moves as one afterwards.",
+    type: "point",
+    c: [
+      { k: "scene", scenes: 1, val: "farm" },
+      R_("yaw", "Facing", 0, 345, 0, (v) => Math.round(v) + "\u00b0", 15),
+      R_("size", "Size", 0.5, 2, 1, pct),
+    ],
+  },
+  {
     id: "terrain",
     f: "march",
     n: "Close or open the way",
@@ -657,6 +704,7 @@ const TOUCHES0 = [
     "KeyV",
     "Comma",
     "Digit6",
+    "Semicolon",
     "Digit7",
     "Digit8",
     "Period",
@@ -667,6 +715,7 @@ const TOUCHES0 = [
     "KeyX",
     "Backslash",
     "Digit0",
+    "Backquote",
     "Minus",
     "Equal",
     "KeyB",
@@ -683,6 +732,7 @@ const TOUCHES0 = [
     "V",
     ",",
     "6",
+    ";",
     "7",
     "8",
     ".",
@@ -693,6 +743,7 @@ const TOUCHES0 = [
     "X",
     "\\",
     "0",
+    "`",
     "-",
     "=",
     "B",
@@ -705,9 +756,25 @@ for (const o of OUTILS) {
   for (const c of o.c || []) val[o.id][c.k] = c.val;
 }
 val.rules.pick = { climate: "snow", losses: "swamp", battles: "mountain_pass" };
+val.biome.land = Object.hasOwn(BIOMES, garde("land") || "") ? garde("land") : "bretonnia";
+val.biome.bring = {};
 let outil = OUTILS[0];
 
 // ================================================================ the map
+/** what went wrong in the window, for whoever wants to tell us */ const PANNES = [];
+for (const q of ["error", "unhandledrejection"])
+  addEventListener(q, (e) => {
+    const m = e.reason?.stack || e.error?.stack || e.message;
+    if (m && PANNES.length < 5)
+      PANNES.push(
+        String(m)
+          .split("\n")
+          .slice(0, 3)
+          .join(" ")
+          .replace(/https?:\/\/[^/]+\//g, "")
+          .slice(0, 300),
+      );
+  });
 const nom =
     new URLSearchParams(location.search).get("map") ||
     (await fetch("/api/cartes")
@@ -727,11 +794,14 @@ const arrete = (m) => {
 if (!nom) arrete("There is no map yet. Close The Cartographer and open it again: it draws an example to begin with.");
 let b, R, T, V;
 try {
+  const early = fetch(`/api/carte/${nom}/early`)
+    .then((r) => r.json())
+    .catch(() => null);
   b = await chargeBase(nom, (v) => $("#accueil i").style.setProperty("--v", v * 0.9));
   R = new Rendu(toile);
   R.charge(b.sc, b);
   T = new Table(nom, b);
-  await T.rejoint();
+  await T.rejoint(early);
   V = R.vue(T.carte);
 } catch (e) {
   console.error(e);
@@ -842,7 +912,7 @@ let souris = null,
   avantV = null,
   avantN = 0,
   part = 0.5,
-  onglet = "alertes",
+  onglet = garde("seals") === "away" ? "alertes" : "sceaux",
   alertes = null,
   mesure = null,
   trace = null,
@@ -1409,6 +1479,11 @@ function gesteDe(o, plus = {}) {
   if (o.type === "trait") op.exact = true;
   if (o.id === "sculpt") op.adapt = 2;
   if (EMERGENT.has(o.id)) op.emerge = true;
+  if (o.id === "ridge") {
+    op.alone = true;
+    const q = plus.points?.length && paysEn(K(), ...plus.points[plus.points.length >> 1]);
+    if (q) op.land = q;
+  }
   if (o.id === "snowfall") {
     op.op = "mark";
     op.what = "snow";
@@ -1427,7 +1502,10 @@ function gesteDe(o, plus = {}) {
   if (o.id === "coast") {
     if (plus.inverse) op.mode = op.mode === "cliff" ? "beach" : "cliff";
   }
-  if (o.id === "forest") op.snow = "seen";
+  if (o.id === "forest") {
+    op.snow = "seen";
+    op.sown = true;
+  }
   if (o.id === "forest" && plus.inverse) op.mode = op.mode === "clear" ? "plant" : "clear";
   if (o.id === "dress" && plus.inverse) op.mode = "clear";
   if (o.id === "terrain" && plus.inverse) op.mode = op.mode === "open" ? "block" : "open";
@@ -1440,6 +1518,20 @@ function gesteDe(o, plus = {}) {
       kinds: RASE.filter((k) => v[k] && FAMILLES_RASE.includes(k)),
       exact: true,
     };
+  if (o.id === "biome") {
+    const net = (v.mode === "clear") !== !!plus.inverse,
+      w = v.mode === "region";
+    return {
+      op: "biome",
+      ...(net ? { mode: "clear" } : { land: v.land }),
+      ...(w ? { whole: true } : {}),
+      radius: r3(v.radius),
+      edge: r3(v.edge),
+      density: r3(v.density),
+      bring: Object.keys(APPORTE).filter((k) => v.bring[k] !== false),
+      exact: true,
+    };
+  }
   if (o.id === "road") {
     if (v.mode === "erase") return { op: "unroad", radius: r3(v.radius), exact: true };
     delete op.mode;
@@ -2066,17 +2158,26 @@ const montreJoint = (li) => {
 /** one thing set down where the hand points : a town, an army, an object */
 function pointe(p, alt, force) {
   const v = val[outil.id];
-  if (["town", "army"].includes(outil.id) && !v.name.trim()) {
-    dit(
-      outil.id === "army"
-        ? "Give the lord a name first, or drag a banner that is already there"
-        : "Give the town a name first",
-      true,
-    );
-    $("#reglages input[type=text]")?.focus();
+  if (outil.id === "place" && !v.model) return dit("Pick an object first", true);
+  if (outil.id === "scene") {
+    if (jeuLa && !estLa("scene:" + v.scene)) return void amene(v.scene, "scene:");
+    const f = fantome(),
+      k = v.scene;
+    if (f && !f.ok && !force) return dit(f.why + ". Shift + click places it anyway.", true);
+    essaie(() => {
+      T.fait({
+        op: "scene",
+        ...(MIENNES[k] ? { title: MIENNES[k].name, parts: MIENNES[k].parts } : { scene: k }),
+        x: r3(p[0]),
+        z: r3(p[1]),
+        yaw: r3(v.yaw),
+        size: r3(v.size),
+      });
+      v.yaw = Math.round(Math.random() * 23) * 15;
+      reglages(true);
+    });
     return;
   }
-  if (outil.id === "place" && !v.model) return dit("Pick an object first", true);
   if (outil.id === "town" && !b.sc.modeles["ville:" + v.prefab]) return void amene(v.prefab);
   if (outil.id === "town" && v.harbour) {
     const p = modeleDePort(v.prefab);
@@ -2086,6 +2187,7 @@ function pointe(p, alt, force) {
   const f = fantome(alt),
     q = f ? [f.p[0], f.p[2]] : p;
   if (f && !f.ok && !force) return dit(f.why + ". Shift + click places it anyway.", true);
+  if (["town", "army"].includes(outil.id) && !v.name.trim()) v.name = freeName(K(), outil.id, v.prefab);
   essaie(() => {
     T.fait({
       ...gesteDe(outil, { x: r3(q[0]), z: r3(q[1]) }),
@@ -2644,9 +2746,45 @@ const colle = (m, x, z, yaw, size, sauf) =>
   (collee = b.sommets?.length
     ? accroche(K(), b, { m, x, z, yaw, size }, { portee: borne(cam.l * 0.02, 0.15, 0.8), sauf, vise: !sauf })
     : null);
+/** a scene under the hand : all its pieces, green when the place suits it */
+const ombreScene = () => {
+  const v = val.scene,
+    q = sceneQ(v.scene);
+  if (!sol0 || !q) return null;
+  const c = K(),
+    [x, z] = sol0,
+    r = q.room * v.size,
+    P = ombreDe(q, x, z, v.yaw, v.size).filter((i) => b.sc.modeles[i.m]);
+  if (!P.length) return null;
+  let bas = 1e9,
+    haut = -1e9;
+  for (let a = 0; a < 8; a++) {
+    const h = c.haut(x + r * 0.8 * Math.cos(a * 0.785), z + r * 0.8 * Math.sin(a * 0.785));
+    bas = Math.min(bas, h);
+    haut = Math.max(haut, h);
+  }
+  const mal = P.filter((i) => c.val("R", i.x, i.z) || EAUX_S.some((k) => c.cl[k] === c.val("T", i.x, i.z))).length,
+    why =
+      mal > P.length * 0.3
+        ? "Much of it would stand on a road or in the water"
+        : haut - bas > r * 0.7
+          ? "The ground is steep here"
+          : null;
+  return {
+    L: P.map((i) => ({ m: i.m, M: matrice(i.cap, i.e, i.e, i.e), p: [i.x, c.haut(i.x, i.z) + i.dy, i.z], f: 3 })),
+    p: [x, c.haut(x, z), z],
+    r,
+    f: 3,
+    ok: why ? 0.5 : 1,
+    why,
+    c: why ? [1, 0.62, 0.12] : [0.25, 0.85, 0.3],
+  };
+};
+const EAUX_S = ["riviere", "riviere_infranchissable", "fleuve_navigable", "lac", "mer"];
 let trajetR = null;
 let fant = null;
 function fantome(libre) {
+  if (outil.id === "scene") return (fant = ombreScene());
   collee = null;
   const v = val[outil.id],
     ville = outil.id === "town",
@@ -3666,6 +3804,85 @@ const suivante = () => {
   choisit(i);
   vole(i.p[0], i.p[2], but.l);
 };
+/** the scenes composed by hand : they live beside the maps, and each gesture that places one carries it whole */
+const MIENNES = {},
+  sceneQ = (k) => MIENNES[k] || SCENES[k],
+  scenesMoi = (q) =>
+    fetch("/api/scenes", { method: "POST", headers: { "x-cartographe": "1" }, body: JSON.stringify(q) }).then(
+      async (r) => {
+        const j = await r.json();
+        if (!r.ok) throw Error(j.error);
+        return j;
+      },
+    );
+fetch("/api/scenes")
+  .then((r) => (r.ok ? r.json() : {}))
+  .then((L) => {
+    Object.assign(MIENNES, L);
+    if (outil.id === "scene") reglages();
+  })
+  .catch(() => {});
+const gardeScene = (q) =>
+    scenesMoi(q)
+      .then(({ key, ...s }) => {
+        MIENNES[key] = s;
+        return key;
+      })
+      .catch((e) => {
+        dit(e.message, true);
+        return null;
+      }),
+  prendScene = (k) => {
+    val.scene.scene = k;
+    garde("scenes-land", "mine");
+    choisitOutil(OUTILS.find((o) => o.id === "scene"));
+    reglages();
+    if (jeuLa) amene(k, "scene:");
+    dit(`${MIENNES[k].name} is with your scenes. Click where the next one stands`, false, 6000);
+  };
+function nommeScene() {
+  let q;
+  try {
+    q = sceneDe(K(), R.choisi, "My scene");
+  } catch (e) {
+    return dit(e.message, true);
+  }
+  const I = html("input", {
+      type: "text",
+      maxlength: 40,
+      value: "",
+      placeholder: "Old mill, border post\u2026",
+      "aria-label": "Name of the scene",
+    }),
+    fait = () =>
+      gardeScene({ ...q, name: I.value || "My scene" }).then((k) => {
+        if (k) {
+          boite.close();
+          prendScene(k);
+        }
+      });
+  I.onkeydown = (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") fait();
+  };
+  ouvreBoite(
+    false,
+    html("h2", {}, "Make a scene of it"),
+    html(
+      "p",
+      {},
+      `${q.parts.length} objects, as they stand now. You will find it in Scenes, on every map, and you can give it to a friend as one small file.`,
+    ),
+    html("label", { class: "champ" }, I),
+    html(
+      "div",
+      { class: "rang" },
+      html("button", { class: "fin", onclick: () => boite.close() }, html("span", {}, "Not now")),
+      html("button", { class: "fin", onclick: fait }, html("span", {}, "Keep it")),
+    ),
+  );
+  I.focus();
+}
 /** what the sheet of a selection says of it : nothing for one plain object, one button for several, the whole story for a linked copy */
 function feuilleLien(ferme) {
   const l = lienIci(),
@@ -3682,6 +3899,8 @@ function feuilleLien(ferme) {
             { class: "jumeaux" },
             html("p", {}, "Need the same farm in many places? Link it: change one copy later, and all of them follow."),
             b("Make it a linked set", () => relie(), { disabled: ferme }),
+            html("p", {}, "Or keep it with your scenes: place it on any map, and share it."),
+            b("Make a scene of it", nommeScene),
           ),
         ];
   const k = l.copies - 1;
@@ -4403,12 +4622,62 @@ function prendPeuple(v, k) {
 }
 /** a town this map has never had is fetched in the game, once */
 const enRoute = new Map(),
-  estLa = (m) => (m.startsWith("bois:") ? !!b.sc.bois?.includes(m.slice(5)) : !!b.sc.modeles[m]);
+  estLa = (m) =>
+    m.startsWith("bois:")
+      ? !!b.sc.bois?.includes(m.slice(5))
+      : m.startsWith("pays:")
+        ? paysLa(m.slice(5))
+        : m.startsWith("scene:")
+          ? paysVus.has(m) || piecesDe([sceneQ(m.slice(6)) || "farm"]).every((q) => b.sc.modeles[q])
+          : !!b.sc.modeles[m];
+const paysVus = new Set(),
+  paysLa = (k) =>
+    paysVus.has(k) ||
+    (modelesDuBiome(k).every((m) => b.sc.modeles[m]) && boisDuBiome(k).every((q) => b.sc.bois?.includes(q)));
 function amene(k, sorte = "ville:") {
   const m = sorte + k,
     foret = sorte === "bois:",
     nomme = foret ? `trees: ${BOIS[k]?.name}` : sorte ? NOMV(k) : "object";
   if (!k || estLa(m)) return Promise.resolve(true);
+  if (["pays:", "scene:"].includes(sorte) && !enRoute.has(m))
+    enRoute.set(
+      m,
+      (async () => {
+        const sc = sorte === "scene:",
+          n = sc ? sceneQ(k).name : BIOMES[k].name;
+        dit(
+          sc
+            ? `Fetching the pieces of this scene in the game: ${n}`
+            : `Fetching ${n} in the game: its trees, rocks and mountains`,
+          false,
+          60000,
+        );
+        PAYS.attend(k, true);
+        try {
+          const r = await fetch(`/api/carte/${nom}/objets`, {
+              method: "POST",
+              headers: { "x-cartographe": "1" },
+              body: JSON.stringify({ model: m }),
+            }),
+            j = await r.json();
+          if (!r.ok) throw Error(j.error);
+          const la = () =>
+            (j.models || []).every((q) => (q.startsWith("bois:") ? b.sc.bois?.includes(q.slice(5)) : b.sc.modeles[q]));
+          for (let i = 0; i < 600 && !la(); i++) await new Promise((q) => setTimeout(q, 50));
+          paysVus.add(sc ? m : k);
+          if (sc ? val.scene.scene === k : val.biome.land === k)
+            dit(sc ? `${n}: click where it stands` : `${n} is ready: paint`);
+          change();
+          return true;
+        } catch (e) {
+          dit(e.message, true);
+          return false;
+        } finally {
+          PAYS.attend(k, false);
+          enRoute.delete(m);
+        }
+      })(),
+    );
   if (!enRoute.has(m))
     enRoute.set(
       m,
@@ -4546,6 +4815,24 @@ function choixMaitre(v) {
   ];
 }
 let dernierO = null;
+const PAYS = etalPays({
+  v: val.biome,
+  explique,
+  prend: (k) => {
+    garde("land", k);
+    reglages();
+    if (jeuLa) amene(k, "pays:");
+  },
+});
+$("#vue").append(PAYS.boite);
+const vieIci = () => jaugeDeVie(K(), val.biome.land, cam.x, cam.z);
+let vieT = 0;
+const relisVie = () => {
+  clearTimeout(vieT);
+  vieT = setTimeout(() => {
+    if (outil.id === "biome") $("#vie")?.replaceChildren(vieIci());
+  }, 260);
+};
 function reglages(leger) {
   const o = outil,
     v = val[o.id],
@@ -4609,7 +4896,7 @@ function reglages(leger) {
                 pointeur();
                 setTimeout(reglages);
               }
-            : ["sculpt", "ground", "forest", "tint", "rules"].includes(o.id)
+            : ["sculpt", "ground", "forest", "tint", "rules", "biome"].includes(o.id)
               ? () => setTimeout(reglages)
               : o.id === "dress"
                 ? () => {
@@ -4658,6 +4945,33 @@ function reglages(leger) {
         ),
       );
     else if (c.tient) F.push(...choixMaitre(v));
+    else if (c.scenes)
+      F.push(
+        choixScene({
+          v,
+          jeu: jeuLa,
+          explique,
+          own: MIENNES,
+          garde: (q) =>
+            q
+              ? gardeScene(q).then((k) => k && prendScene(k))
+              : dit("This file is not a scene of The Cartographer", true),
+          retire: (k) =>
+            scenesMoi({ remove: k })
+              .then(() => {
+                dit(`${MIENNES[k].name} is put away. What you placed stays on your maps`, false, 5000);
+                delete MIENNES[k];
+                if (val.scene.scene === k) val.scene.scene = "farm";
+                reglages();
+              })
+              .catch((e) => dit(e.message, true)),
+          prend: (k) => {
+            if (jeuLa) amene(k, "scene:");
+            reglages(true);
+            change();
+          },
+        }),
+      );
     else if (c.textures) F.push(...textures(v));
     else if (c.biblio) {
       if (echange)
@@ -4729,7 +5043,9 @@ function reglages(leger) {
           html("input", {
             type: "text",
             "aria-label": c.texte,
-            placeholder: "Name it",
+            placeholder: ["town", "army"].includes(outil.id)
+              ? `${freeName(K(), outil.id, v.prefab)}, or a name of yours`
+              : "Name it",
             value: v[c.k],
             maxlength: 60,
             oninput: (e) => {
@@ -5016,10 +5332,26 @@ function reglages(leger) {
         : html("p", {}, "Now click the destination."),
     );
   }
+  if (o.id === "biome") {
+    if (v.mode !== "clear") F.push(...apports({ v, explique }));
+    F.push(html("div", { id: "vie" }, vieIci()));
+    if (!jeuLa && v.mode !== "clear")
+      F.push(
+        html(
+          "p",
+          { class: "legende" },
+          "The game was not found on this computer: the land is painted with what this map already holds.",
+        ),
+      );
+  }
+  PAYS.montre(o.id === "biome" && v.mode !== "clear");
   S.replaceChildren(...F);
   relisTerre();
   if (neuf) S.scrollTop = 0;
-  $("#panneau").classList.toggle("large", o.id === "place" || o.id === "rules" || !!S.querySelector(".lum"));
+  $("#panneau").classList.toggle(
+    "large",
+    o.id === "place" || o.id === "scene" || o.id === "rules" || !!S.querySelector(".lum"),
+  );
   if (o.id === "place") ETAL.remet();
   pointeur();
 }
@@ -5126,6 +5458,7 @@ const raconte = (op) =>
     ridge: "Raised a mountain range",
     pass: "Carved a pass",
     ramp: "Built a ramp",
+    scene: `Set down a scene: ${op.title || (SCENES[op.scene] || {}).name}`,
     land: op.turn ? "Moved and turned a piece of land" : "Moved a piece of land",
     river: op.name ? `The ${op.name} flows` : "Drew a river",
     water:
@@ -5203,6 +5536,7 @@ const raconte = (op) =>
 const heure = (t) => (t ? new Date(t).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "");
 let vus = K().passe.length;
 const FEUILLES = [
+  ["sceaux", "Seals", "Small goals that teach the tool one by one, and how alive each region is."],
   ["alertes", "Warnings", "What would go wrong in the game: closed roads, narrow passes, empty land."],
   ["chronique", "History", "Everything done to the map, by you or by the AI. Each gesture can be taken back alone."],
   ["marches", "Marches", "How many turns between the towns, and the narrowest place on the way."],
@@ -5358,6 +5692,7 @@ function onglets() {
       ),
     );
   for (const e of G.children) {
+    e.hidden = e.dataset.k === "sceaux" && !sceaux;
     e.setAttribute("aria-selected", onglet === e.dataset.k);
     if (e.dataset.k === "alertes") {
       const m = e.querySelector("em");
@@ -5775,7 +6110,8 @@ function page() {
           ]),
     );
     vus = N;
-  } else if (!alertes)
+  } else if (onglet === "sceaux" && faitsS) P.replaceChildren(...feuilleSceaux());
+  else if (!alertes)
     P.replaceChildren(
       ...(onglet === "alertes" ? calqueHaut().filter(Boolean) : []),
       html("p", { class: "vide" }, "Riding out to look at the roads\u2026"),
@@ -5842,6 +6178,101 @@ function montreRoute(r) {
   if (!trace) dit("Every way between them is closed", true);
   change();
 }
+/** the seals : read again each time the map rests. What was won stays won ; the first look at a map says nothing aloud */
+let sceaux = garde("seals") !== "away",
+  gagnes = null,
+  terresV = [],
+  faitsS = null;
+function relisSceaux() {
+  if (!sceaux) return;
+  terresV = vieDesRegions(K());
+  faitsS = faitsDesSceaux(K(), terresV, !!garde("played-" + nom));
+  const cle = "won-" + nom,
+    su = gagnes || ((q) => (q == null ? null : new Set(q.split(" "))))(garde(cle)),
+    eu = SEALS.filter((s) => s.won(faitsS)).map((s) => s.k),
+    neufs = su ? eu.filter((k) => !su.has(k)) : [];
+  gagnes = new Set([...(su || []), ...eu]);
+  garde(cle, [...gagnes].join(" "));
+  if (neufs.length)
+    tombe(
+      SEALS.find((s) => s.k === neufs.at(-1)),
+      SEALS.find((s) => !gagnes.has(s.k)),
+    );
+}
+function rangeSceaux(on) {
+  sceaux = on;
+  garde("seals", on ? "on" : "away");
+  onglet = on ? "sceaux" : "alertes";
+  relisSceaux();
+  onglets();
+  page();
+  if (!on) dit("The seals are put away. Help brings them back", false, 5000);
+}
+/** from a goal to the hand : the tool comes out, its picture beats once, and one line says what to do */
+function sortOutil(id, mots) {
+  const o = OUTILS.find((o) => o.id === id);
+  if (!o) return;
+  choisitOutil(o);
+  const B = document.querySelector(`#outils [data-o="${id}"]`);
+  if (B) {
+    B.classList.remove("bat");
+    B.offsetWidth;
+    B.classList.add("bat");
+    setTimeout(() => B.classList.remove("bat"), 2600);
+  }
+  if (mots) dit(mots, false, 7000);
+}
+/** the last seal : the trip to the game has gone to its end once */
+const relisJeu = () => {
+  if (garde("played-" + nom)) return;
+  fetch(`/api/carte/${nom}/play`)
+    .then((r) => r.json())
+    .then((e) => {
+      if (e?.playing || e?.played || (e?.mod?.made && e.expert?.until === "game")) {
+        garde("played-" + nom, 1);
+        relisSceaux();
+        if (onglet === "sceaux") page();
+      }
+    })
+    .catch(() => 0);
+};
+const montreSceau = (s) => {
+    if (s.k === "play") return T.jeu ? essaiJeu() : dit(PASJEU, true);
+    if (s.k === "life") {
+      const r = terresV.find((r) => r.at && r.share < 0.75);
+      if (r) {
+        vole(...r.at, 24);
+        if (r.land) {
+          garde("scenes-land", r.land);
+        }
+      }
+    }
+    sortOutil(s.i, s.go);
+  },
+  aideTerre = (id, r) => {
+    if (r.at) vole(...r.at, 24);
+    if (id === "biome" && r.land) val.biome.land = r.land;
+    if (id === "scene" && r.land) garde("scenes-land", r.land);
+    sortOutil(
+      id,
+      id === "forest"
+        ? "Paint the woods where the land is bare."
+        : id === "biome"
+          ? "Paint the land again: it brings its grass, its stones and its life."
+          : "Choose a scene, then click on flat ground.",
+    );
+  };
+const feuilleSceaux = () =>
+  pageDesSceaux({
+    f: faitsS,
+    won: gagnes || new Set(),
+    lands: terresV,
+    montre: montreSceau,
+    aide: aideTerre,
+    va: (r) => r.at && vole(...r.at, 26),
+    cache: () => rangeSceaux(false),
+    explique,
+  });
 let verT = null,
   verN = 0;
 function verifie(d = 700) {
@@ -5858,6 +6289,7 @@ function verifie(d = 700) {
     }
     if (r?.warnings && n === verN) {
       alertes = r;
+      relisSceaux();
       onglets();
       if (onglet !== "chronique") page();
       etiq(true);
@@ -6365,7 +6797,7 @@ fetch("/api/machine")
   .then((r) => r.json())
   .then((m) => {
     jeuLa = m.game?.state !== "missing";
-    if (!jeuLa && outil.id === "forest") reglages();
+    if (!jeuLa && ["forest", "biome", "scene"].includes(outil.id)) reglages();
   })
   .catch(() => {});
 let FACTIONS = null;
@@ -7533,8 +7965,22 @@ const occupee = () => {
   boite.classList.add("occupe");
   setTimeout(() => boite.classList.remove("occupe"), 12e3);
 };
+/** where the tools are : asked by the page "Play my map", or by the Help menu */
+async function lesOutils(L) {
+  const depuis = !!L;
+  if (!L) {
+    const e = await fetch(`/api/carte/${nom}/play`)
+      .then((r) => r.json())
+      .catch(() => null);
+    if (!e?.tools) return dit(e?.error || "The map table does not answer", true);
+    L = e.tools;
+  }
+  venuDe = depuis ? essaiJeu : null;
+  feuilleOutils({ ouvre: ouvreBoite, barre }, L, (q) => poste(nom, "play", q));
+}
 async function essaiJeu() {
   chargeFactions();
+  relisJeu();
   const n = ++essaiN,
     e = await fetch(`/api/carte/${nom}/play`)
       .then((r) => r.json())
@@ -7597,7 +8043,7 @@ async function essaiJeu() {
         .then(() => dit("It stops as soon as it safely can", false, 5000))
         .catch(rate),
     look: essaiJeu,
-    "caime-at": (v) => moi({ caime: v }),
+    tools: () => lesOutils(e.tools),
     report: () => rapportJeu(e),
     sheet: () => {
       venuDe = essaiJeu;
@@ -7757,7 +8203,23 @@ const MENUS = {
   ],
   Help: () => [
     ["First steps", null, () => guide(true)],
+    ["Seals, the small goals", null, () => rangeSceaux(!sceaux), { on: sceaux, reste: 1 }],
     ["Keys and gestures", "H", aide],
+    null,
+    ["Tools and folders\u2026", null, () => lesOutils()],
+    [
+      "Something is wrong? Tell us\u2026",
+      null,
+      () =>
+        feuilleDire(
+          { ouvre: ouvreBoite, barre },
+          {
+            map: `${b.sc.hex.join(" x ")} hexes, ${K().passe.length} gesture${K().passe.length === 1 ? "" : "s"}, ${K().villes.length} town${K().villes.length === 1 ? "" : "s"}`,
+            errors: PANNES,
+          },
+        ),
+    ],
+    ["Version and updates\u2026", null, () => feuilleVersion({ ouvre: ouvreBoite, barre, boite })],
   ],
 };
 const menu = html("div", { id: "menu", role: "menu", hidden: true });
@@ -7895,6 +8357,18 @@ $("#calques").append(
   ),
 );
 $("#actions").append(
+  pastilleVersion(
+    {
+      ouvre: (...a) => ouvreBoite(...a),
+      barre: (...a) => barre(...a),
+      get boite() {
+        return boite;
+      },
+    },
+    !!garde("cartographer-last"),
+  ),
+);
+$("#actions").append(
   explique(
     ouvreur(html("button", { id: "langue", class: "u", "aria-label": "Language" }), () => ["Language", ...languesM()]),
     { n: "Language", a: "The whole window changes at once.", cote: "bas" },
@@ -7937,7 +8411,7 @@ const FAMILLES = {
     $("#outils").append(
       tuile(
         { i: o.id, n: o.n, t: NOMT[i], a: o.a },
-        { class: "o", "aria-pressed": i === 0, onclick: () => choisitOutil(o) },
+        { class: "o", "data-o": o.id, "aria-pressed": i === 0, onclick: () => choisitOutil(o) },
       ),
     );
   }
@@ -8316,14 +8790,23 @@ async function cartes() {
     .catch(() => null);
   venuDe = null;
   if (l) {
-    if (l.some((m) => !m.sample))
-      l = l.filter((m) => !m.sample || m.name === nom); /* the example only fills an empty table */
+    l = [...l].sort((a, z) => !!a.sample - !!z.sample);
   }
   if (!l) return dit("The map table does not answer", true);
   ouvreBoite(
     false,
     html("h2", {}, "Your maps"),
-    galerie(l, nom, { va, nouvelle: depuis(cartes, nouvelle), projet: depuis(cartes, projet) }),
+    galerie(l, nom, {
+      va,
+      nouvelle: depuis(cartes, nouvelle),
+      projet: depuis(cartes, projet),
+      plus: (m) => {
+        venuDe = cartes;
+        feuilleCarte({ ouvre: ouvreBoite, barre, va, courant: nom }, m, (garde) => {
+          if (!garde) cartes();
+        });
+      },
+    }),
     barre(
       html(
         "button",
@@ -8477,6 +8960,7 @@ function appris(k) {
   $(`#guide [data-k=${k}]`).classList.add("su");
   if (su.size === PAS.length) setTimeout(() => guide(false), 1500);
 }
+let guideN = 0;
 function guide(o) {
   const G = $("#guide");
   if (!o) {
@@ -8488,7 +8972,8 @@ function guide(o) {
     return;
   }
   su.clear();
-  G.classList.remove("part");
+  guideN = K()?.passe.length || 0;
+  G.classList.remove("part", "mince");
   G.hidden = false;
   G.replaceChildren(
     ...PAS.map(([k, n, a]) =>
@@ -8575,6 +9060,7 @@ function image1(n) {
   if (besoin && toile.width > 2) {
     besoin = false;
     bouge = n;
+    if (outil.id === "biome") relisVie();
     R.temps = (n / 1000) % 1000;
     const c = camera(),
       L = toile.width,
@@ -8794,6 +9280,7 @@ const sousR = (w) => {
 let piedT = "",
   vueT = -2;
 function pied() {
+  if (K().passe.length > guideN) $("#guide").classList.add("mince");
   const vi = VUES.findIndex(([, d, h]) => {
       const p = pose(d, h);
       return Math.abs(but.l / p.l - 1) < 0.04 && Math.abs(but.t - p.t) < 0.04;
@@ -8830,18 +9317,21 @@ function pied() {
         ? collee
           ? "It joins the wall: move round the end to turn a corner \u00b7 Alt keeps it free"
           : "R or Shift + wheel turns it \u00b7 O takes one that stands on the map \u00b7 1 to move those already placed"
-        : outil.type === "point"
-          ? "R or Shift + wheel turns it \u00b7 a town holds to the road, Alt lets it go"
-          : outil.id === "road" && outil.type === "ligne"
-            ? "Click a town, a road or bare ground, then on to the next \u00b7 it holds to what is there, Alt keeps it free"
-            : outil.id === "river" && outil.type === "ligne"
-              ? "Click where it starts, then along its way \u00b7 it holds to a river, a lake or the sea, Alt keeps it free"
-              : outil.type === "ligne"
-                ? "Click where it starts, then along its way"
-                : "";
+        : outil.id === "scene"
+          ? "R or Shift + wheel turns it \u00b7 1 to move those already placed"
+          : outil.type === "point"
+            ? "R or Shift + wheel turns it \u00b7 a town holds to the road, Alt lets it go"
+            : outil.id === "road" && outil.type === "ligne"
+              ? "Click a town, a road or bare ground, then on to the next \u00b7 it holds to what is there, Alt keeps it free"
+              : outil.id === "river" && outil.type === "ligne"
+                ? "Click where it starts, then along its way \u00b7 it holds to a river, a lake or the sea, Alt keeps it free"
+                : outil.type === "ligne"
+                  ? "Click where it starts, then along its way"
+                  : "";
   if ($("#astuce").textContent !== a) $("#astuce").textContent = a;
 }
 
+if (litiges().length) onglet = "alertes";
 taille();
 reglages();
 onglets();
@@ -8894,7 +9384,12 @@ requestAnimationFrame((t) => {
 });
 tape((n) => {
   const c = K();
-  return !!c && [c.villes, c.lieux, c.armees].some((L) => L?.some((v) => v.nom === n || v.en === n));
+  return (
+    !!c &&
+    [c.villes, c.lieux, c.armees, c.eau, c.lacs, c.regions].some((L) =>
+      L?.some((v) => v.nom === n || v.en === n || v.name === n),
+    )
+  );
 });
 parle(langueVoulue()).then(montreLangue);
 window.CARTOGRAPHE = {

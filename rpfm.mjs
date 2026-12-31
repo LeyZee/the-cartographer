@@ -17,6 +17,11 @@ const version = async () => {
     return null;
   }
 };
+/** an RPFM older than ours answers already : it would stop the trip half way. Said before anything begins */
+export const vieux = async () => {
+  const v = await version();
+  return !!v && mauvaise(v.version || "0");
+};
 /** opens a session. folder : where rpfm_server is ; it is started when nobody has started it, and it closes by itself with its last session */
 export async function connect(folder, { env = {}, wait = 40 } = {}) {
   let v = await version();

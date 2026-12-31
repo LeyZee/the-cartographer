@@ -1,4 +1,5 @@
 // pages-vue.js - three pages of the window : the maps as pictures, the map as it was on a line of time, and the keys, which light up when one presses them. They only draw ; the gestures are given.
+import { points3 } from "./maps-vue.js";
 import { html } from "./elements.js";
 import { sceau, souris } from "./icones.js";
 import { dessin } from "./play-art.js";
@@ -23,28 +24,33 @@ export const imageDe = (m) =>
 export function galerie(L, nom, go) {
   const carte = (m, i) =>
     html(
-      "button",
-      {
-        class: "carton" + (m.name === nom ? " la" : ""),
-        style: `--i:${Math.min(i, 12)}`,
-        onclick: () => go.va(m.name),
-        "aria-current": m.name === nom ? "true" : null,
-      },
-      html("i", {}, vue(imageDe(m))),
+      "div",
+      { class: "avec3" },
       html(
-        "span",
-        {},
-        html("bdi", { "data-as-typed": "" }, Nom(m)),
+        "button",
+        {
+          class: "carton" + (m.name === nom ? " la" : ""),
+          style: `--i:${Math.min(i, 12)}`,
+          onclick: () => go.va(m.name),
+          "aria-current": m.name === nom ? "true" : null,
+        },
+        html("i", {}, vue(imageDe(m))),
         html(
-          "small",
+          "span",
           {},
-          m.sample && !m.gestures
-            ? "Look around, try every tool on it"
-            : `${m.hexes.join(" \u00d7 ")} hexes, ${compte(m.towns.length, "town", "towns")}`,
+          html("bdi", m.sample ? {} : { "data-as-typed": "" }, Nom(m)),
+          html(
+            "small",
+            {},
+            m.sample && !m.gestures
+              ? "Look around, try every tool on it"
+              : `${m.hexes.join(" \u00d7 ")} hexes, ${compte(m.towns.length, "town", "towns")}`,
+          ),
+          html("small", { class: "tard" }, m.changed ? quand(m.changed) : compte(m.gestures, "gesture", "gestures")),
         ),
-        html("small", { class: "tard" }, m.changed ? quand(m.changed) : compte(m.gestures, "gesture", "gestures")),
+        m.name === nom ? html("em", {}, "You are here") : null,
       ),
-      m.name === nom ? html("em", {}, "You are here") : null,
+      go.plus ? points3(m, go.plus) : null,
     );
   const porte = (d, t, q, f, i) =>
     html(

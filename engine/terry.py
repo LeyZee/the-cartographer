@@ -51,6 +51,28 @@ CLIFF_LOW = 0.3  # the lowest land behind a cliff
 BEACH_REACH, SEA_REACH = 8, 12  # points of the tile map: the ground as it was drawn is back there, the open sea begins there
 NO_SEA = -3.0
 ROAD, NO_ROAD = (93, 66, 24), (223, 180, 145)  # in the picture of the tiles
+PALE_ROAD = (
+    125,
+    100,
+    65,
+)  # the road of sand and red waste: on its own great map, Creative Assembly lays it there (measured on 31.12.2026). We lay it on the orange earth too: the edge of the brown one is green, and it showed there
+PALE = {"wasteland_badlands": 1, "sand_tropical": 1, "sand_tropical_blend": 1, "scree_sandy": 0.6, "sand_rocky": 0.8, "mud_dry": 1}
+
+
+def pale_roads(road, ground, around=4):
+    """Where a road wears the pale tiles. road: one yes or no per hex. ground: the numbers of the grounds, 8 points per hex. The ground is read some hexes round, so that a road does not change at each patch."""
+    h, w = road.shape
+    weight = np.zeros(256, np.float32)
+    for name, number in F.GROUNDS.items():
+        weight[number] = 1 if name == "grass_dry3" else PALE.get(name.rstrip("0123456789"), 0)
+    share = weight[ground].reshape(h, 8, w, 8).mean((1, 3))
+    size = 2 * around + 1
+    wide = np.pad(share, around, "edge").cumsum(0).cumsum(1)
+    wide = np.pad(wide, ((1, 0), (1, 0)))
+    mean = (wide[size:, size:] - wide[:-size, size:] - wide[size:, :-size] + wide[:-size, :-size]) / size**2
+    return road & (mean > 0.5)
+
+
 SEA, BEACH, CLIFF = (83, 141, 213), (255, 255, 0), (253, 3, 1)
 
 
@@ -321,6 +343,9 @@ def untangled(x, z, half, turns=400, wide=10):
 
 
 # ---- the project
+STORM = 9  # hexes along the edge of the map under the storm of the game (seen there on 30.12.2026)
+
+
 class Project:
     """key: the name of the map for the game, like valley_map. names: grounds(packs). template: a river model of the game."""
 
@@ -370,6 +395,11 @@ class Project:
         number, terrain = self.map["terrain"].get("mer"), self.read(F.TERRAIN)
         return np.zeros(terrain.shape, bool) if number is None else terrain == number
 
+    def _is_sea(self, lake, sea):
+        """Whether this sheet of water lies over the sea of the hexes."""
+        count = sum(b - a + 1 for _, a, b in lake["cells"])
+        return sum(int(sea[j, a : b + 1].sum()) for j, a, b in lake["cells"] if j < sea.shape[0]) > count / 2
+
     def _sea_level(self):
         """The height at which the window draws the greatest sea: the whole map comes down by as much."""
         sea, best = self._sea(), (0, 0.0)
@@ -377,8 +407,7 @@ class Project:
             return 0.0
         for lake in self.map["lakes"]:
             count = sum(b - a + 1 for _, a, b in lake["cells"])
-            wet = sum(int(sea[j, a : b + 1].sum()) for j, a, b in lake["cells"] if j < sea.shape[0])
-            if wet > count / 2:
+            if self._is_sea(lake, sea):
                 best = max(best, (count, float(lake["level"])))
         return best[1]
 
@@ -429,6 +458,10 @@ class Project:
         picture = self.read("trees_2px_per_hex.png")
         if picture is None:
             picture = np.full((self.h * 2, self.w * 2, 3), 255, np.uint8)
+        if min(self.w, self.h) > 4 * STORM:  # the game hides the ground there, but not the crowns: they would float on the clouds
+            inside = np.zeros(picture.shape[:2], bool)
+            inside[2 * STORM : -2 * STORM, 2 * STORM : -2 * STORM] = True
+            picture = np.where(inside[..., None], picture[..., :3], np.uint8(255))
         colours, numbers = np.unique(picture[..., :3].reshape(-1, 3), axis=0, return_inverse=True)
         bare = (colours == 255).all(1)  # white, the last colour if there is any
         if (~bare).sum() > 255:
@@ -499,10 +532,11 @@ class Project:
         self.layer("scenery", filter(inside, entities))
 
     def sheet(self, name, points, uv, triangles, along=((1, 0), (0, 1))):
-        """Writes one model of water, and returns the entity that places it."""
+        """Writes one model of water, called after what it is (vale_of_ash_river_02), and returns the entity that places it."""
         middle = (points.min(0) + points.max(0)) / 2
         identity = self.identity(name)
-        path = f"terrain/campaigns/{self.key}/models/river_{identity}.wsmodel"
+        file_name = f"{self.key.removesuffix('_map')}_{name}"
+        path = f"terrain/campaigns/{self.key}/models/{file_name}.wsmodel"
         full = os.path.join(self.models, *path.split("/"))
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full + ".rigid_model_v2", "wb") as file:
@@ -517,11 +551,15 @@ class Project:
         return re.sub(r'<entity id="[^"]+"', f'<entity id="{identity}"', entity, count=1)
 
     def waters(self):
-        entities = [self.sheet("river " + r["name"], *river_sheet(r)) for r in self.map["rivers"] if len(r["x"]) > 1]
+        rivers = [r for r in self.map["rivers"] if len(r["x"]) > 1]
+        entities = [self.sheet(f"river_{i:02d}", *river_sheet(r)) for i, r in enumerate(rivers, 1)]
         per_hex = self.read(F.TERRAIN).shape[1] // self.w
-        for number, lake in enumerate(self.map["lakes"]):
-            for piece, (points, triangles) in enumerate(lake_pieces(lake, self.w, self.h, per_hex)):
-                entities.append(self.sheet(f"lake {number} {piece}", points, points[:, [0, 2]] * 0.1, triangles))
+        sea, seen = self._sea(), {"sea": 0, "lake": 0}
+        for lake in self.map["lakes"]:
+            kind = "sea" if self._is_sea(lake, sea) else "lake"
+            seen[kind] += 1
+            for piece, (points, triangles) in enumerate(lake_pieces(lake, self.w, self.h, per_hex), 1):
+                entities.append(self.sheet(f"{kind}_{seen[kind]:02d}_{piece:02d}", points, points[:, [0, 2]] * 0.1, triangles))
         self.layer("water", entities)
 
     def write(self, tiles=None):

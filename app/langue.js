@@ -37,7 +37,7 @@ export function traducteur(phrases, chiffres = null, propre = () => false) {
   const nombre = (s) =>
     !chiffres
       ? s
-      : /^\d+\.\d+$/.test(s)
+      : /^\u00d7?\d+\.\d+$/.test(s)
         ? s.replace(".", chiffres.decimal)
         : /^\d{1,3}(,\d{3})+$/.test(s)
           ? s.replaceAll(",", chiffres.thousands)
@@ -56,7 +56,7 @@ export function traducteur(phrases, chiffres = null, propre = () => false) {
   };
   const un = (s, dedans) => {
     if (exact.has(s)) return exact.get(s);
-    if (/^[\d.,]+%?$/.test(s)) return nombre(s);
+    if (/^\u00d7?[\d.,]+%?$/.test(s)) return nombre(s);
     const m = motif(s, (L) => !L.some((q) => /[.!?]\s| \u00b7 /.test(q)));
     if (m != null) return m; // a hole never swallows the end of a sentence, as long as there is another way
     const compte = /^(\d[\d,.]*) (.+)$/.exec(s);

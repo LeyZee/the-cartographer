@@ -101,7 +101,10 @@ try {
   ]);
   const o = await der("unroad");
   ok("the brush wipes a road off", o.op === "unroad" && !o.stretch);
-  await attend(900);
+  for (let i = 0; i < 40; i++) {
+    await attend(200);
+    if (await ev(`/stops here/.test(document.querySelector("#dit").textContent)`)) break;
+  }
   ok(
     "it warns of a road that stops",
     /stops here/.test(await ev(`document.querySelector("#dit").textContent`)),

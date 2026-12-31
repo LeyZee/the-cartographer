@@ -32,6 +32,7 @@ CLOSED = [
     "bois_infranchissable",
     "ether",
 ]
+WIDEST = 3  # hexes of river under one bridge
 GROUNDS = {
     "plaine": "plains",
     "prairie": "grassland",
@@ -96,6 +97,7 @@ class Hexes:
             raise Stop("There is no town on this map: found one first.")
         self.sea = S.Sea(self, Stop)
         self._open(taken)
+        self._spans()
         self.sea.harbours()
         self.open &= ~self.sea.water  # the two wet hexes of a quay belong to the ships
         self.sea.share()
@@ -153,7 +155,7 @@ class Hexes:
 
     # ---- where armies walk
     def _open(self, taken):
-        self.open = ~self.of(*CLOSED)
+        self.open = ~self.of(*CLOSED) & ~self.sea.islet
         for c, r in self.sea.decks:
             self.open[r, c] = True
         for part in (np.s_[:2], np.s_[-2:], np.s_[:, :2], np.s_[:, -2:]):
@@ -172,6 +174,24 @@ class Hexes:
                     raise Stop(f"{self.place(town)} and {other} stand on each other's ground: move one of them.")
                 self.town[r, c] = number
                 self.open[r, c] = self.drawn[r, c] = True
+
+    def _spans(self):
+        """A road that crosses a river too deep to wade has a bridge there: armies walk over it, two or three hexes of water or not."""
+        self.span = set()
+        deep = self.of("riviere", "riviere_infranchissable") & ~self.open
+        for road in self.map.get("roads", []):
+            wet, before = [], None
+            for here in self.thread(np.asarray(road["points"], float)):
+                if not (0 <= here[0] < self.w and 0 <= here[1] < self.h):
+                    wet, before = [], None
+                elif deep[here[1], here[0]]:
+                    wet.append(here)
+                else:
+                    if wet and before and len(wet) <= WIDEST and self.open[here[1], here[0]]:
+                        self.span |= set(wet)
+                    wet, before = [], here if self.open[here[1], here[0]] else None
+        for c, r in self.span:
+            self.open[r, c] = self.drawn[r, c] = True
 
     def _through(self, number):
         """The way from a town to the first one that moves the fewest rocks, or nothing when the map itself is closed."""
@@ -196,7 +216,11 @@ class Hexes:
 
     def _reach(self):
         """Every town must be reached from the first one ; a pocket without a town is closed."""
+        start = self.hex_at(self.towns[0]["x"], self.towns[0]["z"])
+        on_foot = self.spread([start], lambda n: self.open[n[1], n[0]])
         for number, town in enumerate(self.towns[1:], 2):
+            if self.hex_at(town["x"], town["z"]) in on_foot:
+                continue
             moved = [(c, r) for c, r in self._through(number) if not self.open[r, c]]
             for c, r in moved:
                 self.open[r, c] = True
@@ -264,17 +288,20 @@ class Hexes:
     def _waters(self):
         """The hexes of the rivers that armies wade: a thread of hexes, and all the water where the river is wide."""
         self.river = np.zeros_like(self.open)
-        self.wet = set()
+        self.wet, middle = set(), set()
         x, z = self._middles()
         for river in self.map["rivers"]:
             line = np.c_[river["x"], river["z"]]
             for c, r in self.thread(line):
                 self.river[r, c] = True
+                middle.add((c, r))
             for (a, b), half in zip(line, river["half_width"], strict=True):
                 near = np.hypot(x - a, z - b)
                 self.wet |= set(cells(near < half * 1.2 + 0.2))
                 if half > 0.45:
                     self.river |= (near < half - 0.05) & self.open
+        for c, r in self.span - middle:  # the game lays its bridge over one hex: the rest of the crossing is road
+            self.river[r, c] = False
         self.river &= (self.town == 0) & ~self.sea.water
 
     def _middles(self):
@@ -548,7 +575,7 @@ class Hexes:
             grounds[coast] = len(known["Land ground types"]) + number("Sea ground types", "sea_coast")
             seas = np.array([0, *(number("Sea regions", key) for key in known["Sea regions"])])[self.sea.of]
             regions = np.where(water, len(known["Land regions"]) + seas, regions)
-        ships = water.copy()
+        ships = water & ~self.sea.islet
         for part in (np.s_[:2], np.s_[-2:], np.s_[:, :2], np.s_[:, -2:]):
             ships[part] = False
         all_ = {

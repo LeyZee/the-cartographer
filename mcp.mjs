@@ -15,6 +15,8 @@ import { CLIMATS } from "./app/climats.js";
 import { CIELS, TEMPS, FINS, lisCiel, melange } from "./app/ciels.js";
 import { FIELDS, LOSSES, SIEGES } from "./app/rules.js";
 import { BOIS } from "./app/bois.js";
+import { APPORTE, BIOMES } from "./app/biomes.js";
+import { SCENES } from "./app/scenes.js";
 import { PEUPLES, VILLES_DU_JEU as VILLES, peupleDuModele, rangDuModele } from "./app/peuples.js";
 import { GENRES, cherche, feux, fiche, nu } from "./app/objets.js";
 import { COMPTES, vie } from "./app/vie.js";
@@ -884,6 +886,34 @@ const G = {
     ["points", "radius", "mode"],
     (k, a) => ({ op: "dress", points: ligne(k, a.points), radius: u(a.radius), mode: a.mode, density: a.density ?? 1 }),
   ],
+  paint_land: [
+    "Dress a place as a whole land of the game, in one gesture: its grounds, woods, rocks, the shape of its mountains, its snow and its climate, in the amounts measured on the game's own map. Relief first, then this, then roads, towns and touches by hand. Roads, water and towns are kept; the trees and rocks of before leave.",
+    {
+      land: S("Which land. Not needed to clear", Object.keys(BIOMES)),
+      points: POINTS,
+      radius: N("In hexes, default 8", 1, 40),
+      density: N("How full: 1 is as in the game", 0.3, 2),
+      soft_edge: N("Default 0.6. Low: a clear border", 0, 1),
+      only: {
+        type: "array",
+        items: { type: "string", enum: Object.keys(APPORTE) },
+        description: "Bring only these parts. All by default",
+      },
+      whole_region: B("The whole region under each point, with its light too"),
+      clear: B("Back to a bare meadow instead"),
+    },
+    ["points"],
+    (k, a) => ({
+      op: "biome",
+      ...(a.clear ? { mode: "clear" } : { land: a.land }),
+      points: ligne(k, a.points),
+      radius: u(a.radius ?? 8),
+      density: a.density ?? 1,
+      edge: a.soft_edge ?? 0.6,
+      ...(a.only?.length ? { bring: a.only } : {}),
+      ...(a.whole_region ? { whole: true } : {}),
+    }),
+  ],
   forest: [
     "Plant or clear trees along a line or at a point, or change the kind of those that stand there: same places, other trees.",
     {
@@ -900,6 +930,7 @@ const G = {
     ["points", "radius"],
     (k, a) => ({
       op: "forest",
+      sown: true,
       points: ligne(k, a.points),
       radius: u(a.radius),
       mode: a.mode || "plant",
@@ -1116,6 +1147,20 @@ const G = {
           `/api/carte/${k.n}/rampart?wall=${encodeURIComponent(m.model)}&points=${encodeURIComponent(JSON.stringify(P))}&scale=${a.scale || 1}${a.towers === false ? "&tower=no" : ""}${a.closed == null ? "" : "&closed=" + (a.closed ? 1 : 0)}`,
         );
       return { op: "rampart", pieces: r.pieces, note: { title: "Drew a wall" } };
+    },
+  ],
+  place_scene: [
+    "Set down a small place composed with care out of the game's own objects: a farm, a camp, a shrine. It clears the trees where it stands and moves as one afterwards. Flat ground, beside a road and not on it. paint_land sows them by itself.",
+    {
+      scene: S("Which one", Object.keys(SCENES)),
+      at: LIEU,
+      facing: N("Degrees", -360, 360),
+      size: N("1 by default", 0.3, 3),
+    },
+    ["scene", "at"],
+    (k, a) => {
+      const [x, z] = vers(k, a.at);
+      return { op: "scene", scene: a.scene, x, z, yaw: a.facing || 0, size: a.size ?? 1 };
     },
   ],
   place_object: [

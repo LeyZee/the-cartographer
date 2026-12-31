@@ -13,7 +13,7 @@ import hexes as X
 import map_folder as F
 
 bad, W, H = 0, 60, 40
-TERRAIN = {"plaine": 0, "infranchissable": 7, "riviere": 9}
+TERRAIN = {"plaine": 0, "infranchissable": 7, "riviere": 9, "riviere_infranchissable": 16}
 RULES = {
     "climates": {"1": {"hexes": "moor", "ground": {}}, "2": {"hexes": "snowy", "ground": {"plains": "tundra"}}},
     "losses": {"1": "swamp"},
@@ -36,13 +36,15 @@ def middle(c, r):
     return (c + 0.5) * F.UX, (H - r - 0.5 + (0.5 if c % 2 else 0)) * F.UZ
 
 
-def land(folder, towns, wall=None, gap=None, river=False, roads=(), split=None, taken=None):
+def land(folder, towns, wall=None, gap=None, river=False, roads=(), split=None, taken=None, deep=None):
     """A plain with, if asked, a wall of rock from north to south, a river beside it and painted regions."""
     terrain = np.zeros((H * 4, W * 4), np.uint8)
     if wall:
         terrain[:, wall * 4 : (wall + 2) * 4] = 7
         if gap:
             terrain[gap * 4 : (gap + 5) * 4, wall * 4 : (wall + 2) * 4] = 0
+    if deep:
+        terrain[:, 20 * 4 : (20 + deep) * 4] = 16
     Image.fromarray(terrain).save(os.path.join(folder, F.TERRAIN))
     climate = np.ones((H, W), np.uint8)
     climate[:8] = 2
@@ -113,6 +115,14 @@ with tempfile.TemporaryDirectory() as f:
     ok("without painted regions, each town takes what is near", (h.region > 0).all() and set(np.unique(h.region)) == {1, 2})
     water = X.cells(h.river & h.road)
     ok("the road crosses the river on one hex", len(water) == 1, water)
+    for wide in (1, 2, 3):
+        h = land(f, two, river=True, deep=wide, roads=[[(10, 20), (45, 21)]])
+        water = X.cells(h.river & h.road)
+        ok(f"a road bridges a deep river of {wide}, on one hex", len(water) == 1 and h.span and not h.open[5, 20], water)
+    ok(
+        "four hexes of deep water are too wide for a bridge",
+        "No army can walk" in refused(f, towns=two, river=True, deep=4, roads=[[(10, 20), (45, 21)]]),
+    )
     rock = np.zeros((H, W), bool)
     rock[:, 25:28] = True
     rock[30, 25] = False

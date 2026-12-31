@@ -50,6 +50,7 @@ class Finish:
     def __init__(self, export, out, made, packs):
         self.export, self.out, self.made, self.packs = export, out, made, packs
         self.key, self.map = made["campaign"], made["map"]
+        self.word = self.map.removesuffix("_map")  # the word that every file of ours begins with
         self.here, self.ground = f"campaign_maps/{self.map}/", f"terrain/campaigns/{self.map}/"
         self.said = []
         with open(os.path.join(export, "output", F.MAP), encoding="utf-8") as file:
@@ -141,10 +142,10 @@ class Finish:
         far, near = (os.path.join(self.export, "minimap", f"parchment-{n}.png") for n in ("zoomed-out", "minimap"))
         far = Image.open(far).convert("RGBA")
         far = far.resize((far.width // 4 * 4, far.height // 4 * 4), Image.LANCZOS)
-        self.write(f"{self.here}{self.key}.dds", dds(far))
+        self.write(f"{self.here}{self.map}.dds", dds(far))
         self._png(f"{self.here}{self.map}.png", far.resize((1024, round(1024 * far.height / far.width)), Image.LANCZOS))
         small = Image.open(near).convert("RGBA").resize((size[0] // 2, size[1] // 2), Image.LANCZOS)
-        self._png(f"{self.here}{self.key}_minimap.png", small)
+        self._png(f"{self.here}{self.map}_minimap.png", small)
         picture = Image.open(chosen if chosen and os.path.exists(chosen) else os.path.join(self.export, "minimap", "minimap.png"))
         picture = picture.convert("RGB")
         for end, (width, height) in MENU.items():
@@ -166,8 +167,8 @@ class Finish:
     def water(self):
         """The water of this map. The game reads where the rivers run on a picture of its own map: ours needs its own picture."""
         text = self.theirs(WATER).decode("utf-8")
-        name = f"{self.key}_campaign_water_plane.xml"
-        mask, flow = f"sea/{self.key}_a_mask.dds", f"sea/{self.key}_combined_flow_mask.dds"
+        name = f"{self.word}_campaign_water_plane.xml"
+        mask, flow = f"sea/{self.word}_a_mask.dds", f"sea/{self.word}_combined_flow_mask.dds"
         for old, new in (
             ("wh3_main_combi_campaign_water_plane.xml", name),
             ("Sea/combi_A_mask.dds", mask),
@@ -282,7 +283,7 @@ class Finish:
         for zone in chosen["zones"]:
             light = zone["env"]
             if zone.get("change"):
-                light = kept.get(zone["nom"]) or self._light(zone)
+                light = kept.get(zone["nom"]) or self._light(zone, kept)
                 kept[zone["nom"]] = light
             x, z, inner, outer = (f"{zone[k]:.6f}" for k in ("x", "z", "r0", "r1"))
             size = f"x='{x}' y='1.000000' z='{z}' inner_radius='{inner}' outer_radius='{outer}'"
@@ -299,13 +300,16 @@ class Finish:
         )
         self.write(f"{self.ground}environment_collection.xml", text.encode())
 
-    def _light(self, zone):
+    def _light(self, zone, kept):
+        """One light of ours, called after what it is: vale_of_ash_golden, then vale_of_ash_golden_02 where the same one lies on higher ground."""
         text = self.theirs(zone["env"].lower()).decode("utf-8")
         for old, new in zone["change"]:
             text, count = re.subn(old, lambda _, new=new: new, text)
             if count != 1:
                 raise game.Missing("The lights of the game are written in a new way: The Cartographer needs an update.")
-        path = f"{self.ground}lighting/{zone['nom']}.environment"
+        name = f"{self.word}_{re.sub('[^a-z0-9]+', '_', str(zone.get('light') or 'light').lower())}"
+        same = sum(re.fullmatch(rf".*/{re.escape(name)}(_\d+)?\.environment", path) is not None for path in kept.values())
+        path = f"{self.ground}lighting/{name}{f'_{same + 1:02d}' if same else ''}.environment"
         self.write(path, text.encode())
         return path
 

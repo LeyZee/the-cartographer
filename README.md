@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/95314e1b-cdd5-4dee-8190-e7c027ef25a6
 > **Early version.** You draw a map, you press **Play my map**, and it becomes a campaign of the game. That last part is brand new, and it has only run on our own computer:
 > [what works, what does not](#what-works-what-does-not) tells you exactly where we are.
 
-<!-- reread: 0.4.0 -->
+<!-- reread: 0.5.0 -->
 
 **New here?** [Install](#install), draw [your first map in ten minutes](#first-steps), then [play it](#play-your-map). There is also a [page on bretonia.dev](https://bretonia.dev/cartographer/).
 
@@ -40,7 +40,7 @@ shape it with your mouse.
 
 | You are | What you can do with it today |
 |---|---|
-| **New to modding** | Draw a first map, press one button, and play it. The warnings teach you on the way what makes a map playable |
+| **New to modding** | Draw a first map, press one button, and play it. Nine small goals, the seals, show you what to do next, and the warnings teach you on the way what makes a map playable |
 | **A modder with a CAIME or Terry project** | Open a copy, look at it in 3D, try ideas, measure marches. Then get a clean pack, and the CAIME and Terry projects behind it |
 | **A writer or a game master** | Draw a land of your own, and keep the 3D pictures and the parchment map |
 | **A developer** | Drive it from an AI or a script, and read the exported files |
@@ -96,20 +96,23 @@ that something bad was found, and it does not prove that the file is safe either
 The home page opens in Microsoft Edge, which Windows already has, or in Google Chrome. If it is not in English, press the flag at the top. Your work is saved as you go: close the window when you
 like, and open The Cartographer again to come back to it.
 
-**New in 0.4.0**
+**New in 0.5.0**
 
-- **Play my map.** One red button takes your map to the game: the land, its towns, its roads, its lords. It says in plain words what it does, and what is in the way.
-- **Make a mod.** Your own pack, with your name and your picture, ready for your list of mods.
-- **A campaign sheet.** Write what the player reads: the name in the menu, each lord's page, the first message, what winning means.
-- **Seas, harbours, battlefields and sieges** go with your land. We sailed, landed and opened battles on maps made this way.
+- **Biome.** One brush paints a whole land: its ground, its woods, its rocks, its mountains, its snow. Sixteen lands, each measured on the game's own map.
+- **Seals.** Nine small steps, from bare land to the game. You always see where you are, and *Show me* takes the right tool out.
+- **Scenes.** Thirty-two small places to set down in one click. Compose your own, keep them, share them.
+- **Nothing hidden.** Your version and the next one, where your tools are, how much time is left. Thanks to AXB2035, who told us where he had to guess.
+
+<p align="center"><img src="images/lands.jpg" alt="Six photographs of the game, each a land painted with one brush: Bretonnia, the Empire, the dwarf mountains, Lustria, Grand Cathay and the Chaos Wastes" width="100%"></p>
+<p align="center"><sub>Six lands painted with <i>Biome</i>, then played: these pictures come from WARHAMMER III.</sub></p>
 
 The whole list is in the [changelog](CHANGELOG.md).
 
 <details>
 <summary><b>Updates, your maps, and how to remove it</b></summary>
 
-**Updates come by themselves.** Once a day, The Cartographer asks github.com for the number of the last version ([privacy policy](#privacy-policy)). A new version is put in place
-the next time you open the program. If it does not start, the former one comes back. To stop this, untick **Keep it up to date** at the end of the setup, or later: in the
+**Updates come by themselves, and it tells you.** Every few hours while it is open, The Cartographer asks github.com for the number of the last version ([privacy policy](#privacy-policy)). A word at the top
+tells you when one is ready: press **Restart now**, or it is put in place the next time you open the program. *Help*, then *Version and updates*, says which one you have, and looks at once. If it does not start, the former one comes back. To stop this, untick **Keep it up to date** at the end of the setup, or later: in the
 Windows settings, under **Apps**, find The Cartographer and choose **Modify**.
 
 **Where your maps are.** In `Documents\Cartographer Maps`, away from the program. If OneDrive keeps your Documents, they are in `Cartographer Maps` in your user folder
@@ -198,7 +201,7 @@ Your map is ready, and you want to walk on it. Press the red **Play my map** but
 | **The game** | To walk on your map | You have it on Steam |
 | **The Assembly Kit** | It knows every faction and every lord | Free on Steam. You never open it |
 | **CAIME**, 1.3 or later | It teaches armies where they can walk | Free. The button opens its page: take the file that ends in `Setup.exe` |
-| **Two helpers**, AtlasWH3 and RPFM | One builds the land, the other packs the files | Free. The button fetches them for you |
+| **Two helpers**, AtlasWH3 and RPFM | One builds the land, the other packs the files | Free. The button fetches them for you. You have RPFM already, or you keep a tool in a folder of your own? *Help*, then *Tools and folders* |
 | **Memory** | The game is hungry when it opens on a new map | Close what you can. The page tells you which programs take the most |
 
 **Then choose who you play**, and press **Play**. A small banner walks along a road, over your own land:
@@ -265,16 +268,16 @@ The tab **For modders** keeps everything within reach:
 
 You can draw a map, check it, and make a pack of it with one button.
 
-*Seen in the game* means that we saw it ourselves, on one computer. Three maps went there by the **Play my map** button alone: one of 25 towns between mountains and lakes, one with a
-coast and two harbours, and one of 320 by 240 hexes with 24 peoples. The other lines come from maps taken there by the older scripts of our workshop, before the button existed.
+*Seen in the game* means that we saw it ourselves, on one computer. A dozen maps went there by the **Play my map** button alone, all different: islands with harbours, a labyrinth of mountains,
+a desert, seven rivers, a land of two towns, and a great one with all sixteen lands on it. The other lines come from maps taken there by the older scripts of our workshop, before the button existed.
 
 | | Seen in the game | Done, not seen in the game yet | Planned |
 |---|---|---|---|
-| **The whole map** | **From the button to the first turn**: the map is in the menu with its lords, its first message shows, and every town has its owner, its buildings and its climate. We played twelve turns on a map of 24 towns with a different people in each, never a full campaign | More than twelve turns. A map as large as Immortal Empires made with the tool | The same trip on many computers |
-| **Land** | Hills, mountains, trees and grounds stand where they were drawn, with a tint painted by brush. Each land has its own light. Snow lies where it was painted, and mud, stones and roots lie flat on the ground | Trees of the jungle, the desert and Chaos, with the woods of Nurgle and Tzeentch. The weather and the workshop of the lights. Real heights from a GeoTIFF, tried with files we made. | |
+| **The whole map** | **From the button to the first turn**: the map is in the menu with its lords, its first message shows, and every town has its owner, its buildings and its climate. Forty turns passed on a map with all sixteen lands, one after the other, without a hitch. Nobody has played a full campaign yet | A long campaign played by somebody. A map as large as Immortal Empires made with the tool | The same trip on many computers |
+| **Land** | Hills, mountains, trees and grounds stand where they were drawn, with a tint painted by brush. Each land has its own light. **The sixteen lands of *Biome***, from the woods of Bretonnia to the jungle, the desert and Chaos, with their grounds, their stones and their scenes. Snow lies where it was painted, and mud, stones and roots lie flat on the ground | The weather and the workshop of the lights. Real heights from a GeoTIFF, tried with files we made. | |
 | **Rivers** | They flow where they were drawn. An army stops at a closed river, and wades an open one. A lake, and a river that reaches the sea | The banks of a lake, corrected since. Lakes and rivers that adjust when you change the land around them | Ships that sail on rivers |
 | **Waterfalls** | In the right place, **but too pale** | | A better look |
-| **Coasts** | The sea at the right height, with ships that float. A harbour town and its quays. An army that takes to the sea and lands on a far beach. Cliffs, beaches that go down under the water, and the shallows | Islands and long coasts made by the button | |
+| **Coasts** | The sea at the right height, with ships that float. A harbour town and its quays. An army that takes to the sea and lands on a far beach. Cliffs, beaches that go down under the water, and the shallows. Islands made by the button | | |
 | **Roads** | Roads, bridges and a ford. The game lays roads hex by hex, so small differences remain | An army on a bridge over a closed river. Speed on a road, compared with open ground | |
 | **Towns** | Towns of the game, in their place, with their banner and their lord. A wall of several pieces, without a gap | Most of the 26 peoples | |
 | **Regions** | Regions shared out by the tool. **A border cut across a river** instead of following it | Borders pushed by hand, provinces, owners, named seas, secret regions | |
@@ -289,7 +292,7 @@ coast and two harbours, and one of 320 by 240 hexes with 24 peoples. The other l
 
 - Without the game and its Assembly Kit, the window offers only the towns of Bretonnia. An AI can name another people, but the town still wears Bretonnian walls.
 - **A harbour on a river cannot go to the game yet.** The trip stops and says so. Set its quay on the sea.
-- **Nobody but us has tried it yet.** The setup and the start of the program also passed on a new Windows machine of GitHub. The way to the game has only run on our own computer. If it fails on yours, that is worth telling us.
+- **Few people have tried it yet.** The setup and the start of the program also passed on a new Windows machine of GitHub. If the way to the game fails on yours, tell us: *Help*, then *Something is wrong? Tell us*.
 - The tool chooses among the battlefields of the game, for each hex and each town. It does not make new ones.
 - A river marked for ships is only closed to armies. Ships do not sail on it.
 - The turns of a march are an estimate. Only the price of a ford has been measured in the game.
@@ -311,7 +314,7 @@ coast and two harbours, and one of 320 by 240 hexes with 24 peoples. The other l
 | **How large can a map be?** | The tool accepts up to <!-- auto:largest -->2,048 × 2,047<!-- /auto --> hexes. In the game, we have not gone past 320 × 240 hexes and 24 towns. [The details](#sizes) |
 | **Can it harm my game or my saves?** | No. It replaces no file of the game and never reads your saves. **Play my map** puts two small packs in the game's folder for a minute, and takes them out. **Make a mod** puts your pack there, because that is where mods live |
 | **Can I undo a mistake?** | Yes, every gesture. You can also go back to an earlier day of the map |
-| **Can I share a map?** | Yes: share its folder. If it holds models of the game, share its [export](#export) instead |
+| **Can I share a map?** | To let people play it, share the mod: tab **Make a mod**. To let them draw on it, share its [export](#export). Its folder stays with you: a map drawn beside the game holds pictures of the game's own grounds and models |
 | **Does it work offline?** | Yes, once it is installed. An AI assistant, if you use one, has its own needs |
 | **Can an AI use it?** | Yes, and [you do not need one](#working-with-an-ai) |
 | **Is it only for Warhammer?** | Today, yes: its rules are those of WARHAMMER III. Your land and your stories can be your own |
@@ -320,7 +323,7 @@ coast and two harbours, and one of 320 by 240 hexes with 24 peoples. The other l
 
 ## <img src="images/title-the-tools.svg" alt="The tools" width="100%">
 
-On the left of the window, <!-- auto:tools -->twenty-four<!-- /auto --> tools wait in <!-- auto:families -->six<!-- /auto --> families. Rest the mouse on a tool, and its picture moves to show what it does. **Press a line below to open
+On the left of the window, <!-- auto:tools -->twenty-six<!-- /auto --> tools wait in <!-- auto:families -->six<!-- /auto --> families. Rest the mouse on a tool, and its picture moves to show what it does. **Press a line below to open
 it.** The small letter or number beside a name is its key. On another
 keyboard, the window shows the right one. The same list on one page, with every key and gesture: [`docs/REFERENCE.md`](docs/REFERENCE.md).
 
@@ -360,10 +363,11 @@ keyboard, the window shows the right one. The same list on one page, with every 
 </details>
 
 <details>
-<summary><b>Nature</b>: forests, grounds, fields, light</summary>
+<summary><b>Nature</b>: whole lands, forests, grounds, fields, light</summary>
 
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Tool | What it does | Good to know |
 |---|---|---|---|
+| <img src="images/tools/biome.svg" alt="" width="36"> | **Biome** <kbd>;</kbd> | Paint a whole land of the game: its ground, woods, rocks, mountains, snow and climate come together | Sixteen lands, in the amounts measured on the game's own map. Leave out any part you like, or dress a whole region in one click. It keeps off roads, water and towns. `Shift` clears |
 | <img src="images/tools/forest.svg" alt="" width="36"> | **Forest** <kbd>7</kbd> | Plant, change or clear trees | *Natural* picks the right trees for each height. *Change* keeps every tree in its place, and gives it another kind |
 | <img src="images/tools/ground.svg" alt="" width="36"> | **Ground** <kbd>8</kbd> | Lay meadow, earth, stones and rock by the slope, or paint one ground | It also softens the edge between two grounds |
 | <img src="images/tools/tint.svg" alt="" width="36"> | **Tint** <kbd>.</kbd> | Lay wide soft patches, lighter or darker, over any ground | It breaks the repetition of a large meadow. *As the land asks* darkens damp ground and lightens the backs of hills. `Shift` does the opposite |
@@ -386,6 +390,7 @@ keyboard, the window shows the right one. The same list on one page, with every 
 | <img src="images/tools/borders.svg" alt="" width="36"> | **Borders** <kbd>X</kbd> | Share the land among the towns, push a border with the mouse, name provinces and seas, say who holds each region | New borders follow rivers and crests. With the Assembly Kit, choose the owner among the factions of the game |
 | <img src="images/tools/land-rules.svg" alt="" width="36"> | **Land rules** <kbd>\</kbd> | Paint what the land does: its climate, the losses of armies that stop there, where corruption shows first, and which battlefields a fight is held on | The land answers by itself everywhere. Paint only what should differ, by hand or a whole region at once. Each town also has the map of its siege. *Battlefields and sieges: not seen in the game yet* |
 | <img src="images/tools/objects.svg" alt="" width="36"> | **Objects** <kbd>0</kbd> | Place a house, a ruin, a tower, a fire, a light or a sound | With the game and its kit, search about <!-- auto:objects -->2,800<!-- /auto --> objects. Draw a wall in one line: its pieces meet without a gap. Make a farm a **linked set**: change one copy, and all the others follow |
+| <img src="images/tools/scenes.svg" alt="" width="36"> | **Scenes** <kbd>`</kbd> | Set down a whole small place at once: a farm, a camp, a shrine, a mine, a graveyard | Thirty-two are ready, sorted by land. The trees make room for it, and it moves as one. Make your own from what you selected on the map, and share it as one small file afterwards. *Biome* sows them by itself |
 
 <p align="center"><img src="images/land-rules.jpg" alt="The tool Land rules, on the climate: frozen land along the mountains, two enchanted forests and a marsh, hex by hex, with the list of climates on the right" width="820"></p>
 
@@ -568,7 +573,7 @@ it with your mouse, and the AI goes on from your version. Your gestures are mark
 
 An assistant such as Claude can write, but it cannot move your mouse inside a program. **MCP**, the
 [Model Context Protocol](https://modelcontextprotocol.io), is a common language that programs use to say: *here are the things I can do, ask me*. The
-Cartographer speaks it, and offers your assistant <!-- auto:actions -->82<!-- /auto --> actions, such as *raise mountains*, *draw a river*, *look* or *check*.
+Cartographer speaks it, and offers your assistant <!-- auto:actions -->84<!-- /auto --> actions, such as *raise mountains*, *draw a river*, *look* or *check*.
 
 <p align="center"><img src="images/ai-how-it-works.svg" alt="You talk to your assistant. The assistant uses the MCP server. The server and the window share one map on your computer." width="880"></p>
 
@@ -713,7 +718,7 @@ and why you and an AI can draw on one map without writing over each other.
 
 - **No build step.** The window and the server use no outside library: change a file, start again, and see.
 - **A map is a folder**: a small `.cartographer` file that you open, the map itself in `Map\`, with its gestures in `journal.json`, and a place for your own files.
-- **It stays on your computer.** The server answers on your own computer only, at `http://127.0.0.1:4530`, or at the next free number if that one is taken. It refuses calls from elsewhere. One thing goes out: the installed copy asks github.com once a day for the last version, and you can stop it.
+- **It stays on your computer.** The server answers on your own computer only, at `http://127.0.0.1:4530`, or at the next free number if that one is taken. It refuses calls from elsewhere. One thing goes out: the installed copy asks github.com every few hours for the last version, and you can stop it.
 - **Its rules come from the game**: the size of a town, the width of a pass, the price of each kind of ground. What we could not measure is a guess,
   and the code says so: the length of a turn, for one, has never been timed in the game.
 - **One file installs it.** `setup/` makes `The-Cartographer-Setup.exe` with the compiler that Windows already has: `node setup/build.mjs <new folder>`. It carries Node.js, Python and the three
@@ -727,9 +732,9 @@ Where each file is, and the few house rules, are in [`CONTRIBUTING.md`](CONTRIBU
 
 ### Privacy policy
 
-Once a day, The Cartographer asks github.com whether a new version exists, and downloads it if there is one. Like any web request, this shows your IP address to GitHub, under the
-[GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). You can turn this check off: untick **Keep it up to date** in the setup, or later
-in the Windows settings, under **Apps**, The Cartographer, **Modify**. Apart from that, this program will not transfer any information to other networked systems unless specifically requested by the
+Every few hours while it is open, The Cartographer asks github.com whether a new version exists, and downloads it if there is one. Like any web request, this shows your IP address to GitHub, under the
+[GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). You can turn this check off in *Help*, then *Version and updates*, or untick
+**Keep it up to date** in the setup, or later in the Windows settings, under **Apps**, The Cartographer, **Modify**. Apart from that, this program will not transfer any information to other networked systems unless specifically requested by the
 user or the person installing or operating it. If you connect an AI assistant, [what it reads goes to the company behind it](#working-with-an-ai).
 
 <a name="roadmap"></a>
@@ -740,8 +745,8 @@ These are directions, not promises. There are no dates, and the order is open to
 
 1. **Play my map, on every computer.** The button is there. Now it has to work at your place as it does at ours, and tell you clearly when it cannot.
 2. **Less to install.** The goal: the game, its Assembly Kit, The Cartographer, and nothing else to fetch by hand.
-3. **Proof, on many maps.** Islands, long coasts, wide rivers, large sizes. Then long campaigns, great sieges and wars at sea, played in the game.
-4. **A richer land.** One library for every tree, ground and object of the game, with favourites. Small footpaths up to a castle gate.
+3. **Proof, in long play.** A dozen very different maps have opened in the game. Now long campaigns, great sieges and wars at sea.
+4. **A land that lives.** What stands around a town changes when its master changes. Small footpaths up to a castle gate.
 5. **Sharing.** Help to publish a map on the Steam Workshop, and to work with the factions of other mods.
 6. **Battle maps.** Once campaign maps are solid, battle maps follow, with the same mouse and the same brushes. Nothing is built yet.
 7. **Other worlds.** The rules of WARHAMMER III move to a file of their own, so that another game, or no game at all, can have its own.

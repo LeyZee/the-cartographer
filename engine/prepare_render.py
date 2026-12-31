@@ -55,7 +55,7 @@ class Map:
         for material in np.unique(materials):
             kept, part = np.unique(triangles[materials == material], return_inverse=True)
             points, uv = vertices["p"][kept].astype(float), vertices["uv"][kept].astype(np.float32)
-            yield points, uv, part.reshape(-1, 3), int(material)
+            yield points, uv, part.reshape(-1, 3), int(material) + model.get("m0", 0)
 
     def ground(self):
         width, height = int(self.width * GROUND_STEPS), int(self.depth * GROUND_STEPS)

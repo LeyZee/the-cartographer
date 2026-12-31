@@ -5,6 +5,9 @@ import { ornements } from "./parchemin.js";
 import { nouvelle, projet, quand } from "./cartes-vue.js";
 import { drapeau } from "./drapeaux.js";
 import { dessin } from "./play-art.js";
+import { feuilleCarte, points3 } from "./maps-vue.js";
+import { parcourir } from "./wait-vue.js";
+import { feuilleVersion, pastilleVersion } from "./version-vue.js";
 import { choisitLangue, langue, langueVoulue, LANGUES, parle } from "./langue.js";
 const $ = (s) => document.querySelector(s),
   boite = $("#boite"),
@@ -59,7 +62,7 @@ boite.onclick = (e) => {
 };
 const compte = (n, un, l) => `${n.toLocaleString("en-US")} ${n === 1 ? un : l}`,
   contenu = (m) => `${compte(m.towns.length, "town", "towns")}, ${compte(m.gestures, "gesture", "gestures")}`,
-  nomme = (m) => html("b", {}, html("bdi", { "data-as-typed": "" }, Nom(m)));
+  nomme = (m) => html("b", {}, html("bdi", m.sample ? {} : { "data-as-typed": "" }, Nom(m)));
 /** the very first start : the example takes a few seconds, and the page says so instead of staying empty */
 const attends = () => {
   $("#derniere").replaceChildren(
@@ -106,6 +109,13 @@ const liste = () =>
         html("p", { class: "mot mal" }, "The Cartographer's server is closed. Open The Cartographer again."),
       );
     });
+const plus3 = (m) => {
+  venuDe = null;
+  feuilleCarte(X, m, (garde) => {
+    if (!garde) boite.close();
+    liste();
+  });
+};
 const image = (m) =>
   m.picture
     ? html("img", { alt: "", src: `/cartes/${encodeURIComponent(m.name)}/images/card.jpg?${m.picture}` })
@@ -140,6 +150,7 @@ function cartes(l) {
                   : `${quand(un.changed)}. ${contenu(un)}`,
               ),
             ),
+            points3(un, plus3),
             html(
               "button",
               { class: "gros", onclick: () => va(un.name) },
@@ -159,21 +170,26 @@ function cartes(l) {
             { class: "rangees" },
             ...reste.map((m) =>
               html(
-                "a",
-                { class: "recente", href: "/?map=" + encodeURIComponent(m.name) },
-                image(m),
+                "div",
+                { class: "avec3" },
                 html(
-                  "span",
-                  {},
-                  nomme(m),
+                  "a",
+                  { class: "recente", href: "/?map=" + encodeURIComponent(m.name) },
+                  image(m),
                   html(
-                    "small",
+                    "span",
                     {},
-                    m.sample && !m.gestures
-                      ? "Look around, try every tool on it"
-                      : `${quand(m.changed)}. ${m.hexes[0].toLocaleString("en-US")} \u00d7 ${m.hexes[1].toLocaleString("en-US")} hexes`,
+                    nomme(m),
+                    html(
+                      "small",
+                      {},
+                      m.sample && !m.gestures
+                        ? "Look around, try every tool on it"
+                        : `${quand(m.changed)}. ${m.hexes[0].toLocaleString("en-US")} \u00d7 ${m.hexes[1].toLocaleString("en-US")} hexes`,
+                    ),
                   ),
                 ),
+                points3(m, plus3),
               ),
             ),
           ),
@@ -350,6 +366,7 @@ function ordi() {
           "div",
           { class: "ici" },
           champ,
+          parcourir(champ, "Total War: WARHAMMER III", prend),
           html("button", { class: "fin", onclick: () => prend(champ.value) }, html("span", {}, "Use this folder")),
           ...(g.by === "hand"
             ? [html("button", { class: "fin", onclick: () => prend("") }, html("span", {}, "Let the tool search"))]
@@ -407,9 +424,24 @@ const langues = () =>
   );
 await parle(langueVoulue());
 langues();
+{
+  let deja = null;
+  try {
+    deja = localStorage.getItem("cartographer-last");
+  } catch {}
+  $("#ordi").before(pastilleVersion(X, !!deja));
+  lit("/api/version")
+    .then((v) => {
+      if (v.version)
+        $("#version").replaceChildren(
+          html("button", { class: "lien", onclick: () => feuilleVersion(X) }, `Version ${v.version}`),
+        );
+    })
+    .catch(() => {});
+}
 await Promise.all([liste(), regarde()]);
 document.documentElement.dataset.pret = "1";
-$("#derniere button")?.focus({ preventScroll: true });
+$("#derniere .gros")?.focus({ preventScroll: true });
 addEventListener("pageshow", (e) => {
   if (e.persisted) location.reload();
 });

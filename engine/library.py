@@ -3,6 +3,7 @@
     python engine/library.py list <folder>                  writes <folder>/objects.json: [path, family]
     python engine/library.py pictures <folder> <model>...   writes one small picture per model (empty when it cannot be read)
     python engine/library.py add <map> <model>...           adds models to a map: neither its land nor its gestures move
+    python engine/library.py look <map> <scene.json>        the grounds, trees and mountains of the game, for the maps to come
 
 A model is a file of the game, ville:<name> for a whole town, or bois:<land> for the trees of a land (app/bois.js).
 
@@ -24,7 +25,8 @@ from models import WATER, Library
 
 ROOT, TEXTURE = "rigidmodels/campaign/", 512
 VERTEX = np.dtype([("p", "<f4", 3), ("uv", "<f2", 2), ("n", "i1", 3), ("m", "u1")])
-MOST_MATERIALS = 236  # the number of a material holds in one byte, and the window adds a few of its own
+BYTE = 250  # a vertex keeps the number of its material in one byte, counted from "m0" of its model
+MOST_LAYERS = 1500  # pictures that a graphics card holds for one map
 FOLDERS = {
     "Bretonnia": "bretonnia",
     "Empire": "empire marienburg",
@@ -104,7 +106,7 @@ def species():
     models = {}
     for row in rows:
         models.setdefault(row["tree_id"], {})[row["tree_type"]] = row["tree_rigid"].replace("\\", "/").lower()
-    chosen = {t: m.get("BASE") or m.get("BRETONNIA") or next(iter(m.values())) for t, m in models.items()}
+    chosen = {t: m.get("BASE") or next(iter(m.values())) for t, m in models.items()}
     return {tree: model for tree, model in chosen.items() if "spacer" not in model}
 
 
@@ -117,6 +119,17 @@ def grove(library, land):
         c, s = np.cos(turn := chance.random() * 6.28), np.sin(turn)
         around, place = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]]), np.array([x * 1.1, 0, z * 1.1])
         parts += [(p[0] @ around + place, *p[1:]) for p in solid(library, kinds[i * 3 % len(kinds)])]
+    return parts
+
+
+def scene(library, folder, name):
+    """A scene of the window (app/scenes.js), its pieces side by side: its picture. The server says where they stand."""
+    with open(os.path.join(folder, "scenes.json"), encoding="utf-8") as stream:
+        pieces, parts = json.load(stream).get(name, []), []
+    for model, x, z, turn, size, up in pieces:
+        c, s = np.cos(np.radians(turn)), np.sin(np.radians(turn))
+        around, place = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]) * np.reshape(size, (-1, 1)), np.array([x, up, z])
+        parts += [(p[0] @ around + place, *p[1:]) for p in solid(library, model)]
     return parts
 
 
@@ -215,7 +228,8 @@ class Base:
         self.indices = os.path.getsize(self.file("indices.bin")) // 4
         self.layers = os.path.getsize(self.file("textures.bin")) // (TEXTURE * TEXTURE * 4)
         self.shaded = os.path.exists(self.file("teintes.bin"))
-        self.stacked, self.added, self.refused, self.changed = {}, {}, [], False
+        self.stacked = self.scene.setdefault("images", {})  # what each picture is: the same one never comes twice
+        self.added, self.refused, self.changed = {}, [], False
 
     def file(self, name):
         return os.path.join(self.folder, name)
@@ -225,15 +239,16 @@ class Base:
             file.write(array.tobytes())
 
     def layer(self, path):
-        if path not in self.stacked:
+        name = os.path.basename(path or "none")
+        if name not in self.stacked:
             if path:
                 image = np.array(Image.open(path).convert("RGBA").resize((TEXTURE, TEXTURE), Image.LANCZOS))
             else:
                 image = np.full((TEXTURE, TEXTURE, 4), (137, 131, 124, 255), np.uint8)
             self.append("textures.bin", image)
-            self.stacked[path] = self.layers
+            self.stacked[name] = self.layers
             self.layers += 1
-        return self.stacked[path]
+        return self.stacked[name]
 
     def material(self, material, mountain, tree=False):
         path = self.library.texture(material.texture)
@@ -252,6 +267,15 @@ class Base:
         if described not in self.scene["matieres"]:
             self.scene["matieres"].append(described)
         return self.scene["matieres"].index(described)
+
+    def within(self, numbers):
+        """The materials of one model, close enough for one byte: a far one is written again at the end."""
+        base, known = max(0, max(numbers) - BYTE), self.scene["matieres"]
+        if min(numbers) >= base:
+            return base, numbers
+        base, kinds = len(known), sorted(set(numbers))
+        known.extend(dict(known[n]) for n in kinds)
+        return base, [base + kinds.index(n) for n in numbers]
 
     def wood(self, land):
         """The trees of a land join the map, none of them planted yet."""
@@ -278,11 +302,12 @@ class Base:
         if not parts:
             self.refused.append([name, "cannot be read"])
             return
-        if len(self.scene["matieres"]) + len({p[3] for p in parts}) > MOST_MATERIALS:
+        if self.layers + len({p[3] for p in parts}) > MOST_LAYERS:
             self.refused.append([name, "this map already holds as many kinds of objects as it can"])
             return
         first, low, high = self.indices, np.full(3, np.inf), np.full(3, -np.inf)
-        for points, uv, triangles, material, *shares in parts:
+        base, numbers = self.within([self.material(p[3], mountain, tree) for p in parts])
+        for number, (points, uv, triangles, _, *shares) in zip(numbers, parts, strict=True):
             points = np.asarray(points, np.float32)
             a, b, c = (points[triangles[:, k]] for k in range(3))
             faces, normals = np.cross(b - a, c - a), np.zeros_like(points)
@@ -291,7 +316,7 @@ class Base:
             normals /= np.maximum(np.linalg.norm(normals, axis=1), 1e-9)[:, None]
             vertices = np.zeros(len(points), VERTEX)
             vertices["p"], vertices["uv"], vertices["n"] = points, uv, np.round(normals * 127)
-            vertices["m"] = self.material(material, mountain, tree)
+            vertices["m"] = number - base
             self.append("sommets.bin", vertices)
             if self.shaded:
                 shades = np.tile(np.array([255, 0, 0, 0], np.uint8), (len(points), 1))
@@ -305,7 +330,7 @@ class Base:
             low, high = np.minimum(low, points.min(0)), np.maximum(high, points.max(0))
         box = {"lo": low.round(3).tolist(), "hi": high.round(3).tolist()}
         sort = "arbre" if tree else "ville" if name.startswith("ville:") else "mont" if mountain else "objet"
-        kind = {"sorte": sort, "plus": 1}
+        kind = {"sorte": sort, "plus": 1, **({"m0": base} if base else {})}
         self.added[name] = {"d": first, "n": self.indices - first, **box, **kind}
 
     def close(self):
@@ -324,12 +349,54 @@ def write_bytes(path, data):
     game.write_whole(path, write)
 
 
+LOOK = 1  # one more each time what a look holds changes: the server then makes it again
+
+
+def look(library, folder, drawn):
+    """A map without any land: what new maps borrow, so that a hand draws on the very grounds of the game.
+    drawn: the scene of the example, for what the game does not say (the names of the terrains, the snow line)."""
+    import extract  # it reads this file too
+
+    with open(drawn, encoding="utf-8") as file:
+        known = json.load(file)
+    scene, kept = extract.Scene(library), {k: known[k] for k in ("classes", "neige")}
+    layers = extract.grounds(scene, library.packs)
+    for model in extract.MOUNTAINS:
+        scene.game_model(model, "mont")
+    for model in extract.OBJECTS:
+        scene.game_model(model, "objet")
+    prefabs = {
+        n: t for n, t in extract.TOWNS.items() if n in known["prefabs"] and scene.add("ville:" + n, library.town(n), "ville")
+    }
+    _, species = extract.trees(scene, [], sorted(set(extract.PEOPLES.values()) | {"BRETONNIA"}))
+    os.makedirs(folder, exist_ok=True)
+    scene.write(folder)
+    described = {
+        "nom": "look",
+        "look": LOOK,
+        "sols": {str(number): layer for number, layer in layers.values()},
+        "noms_sols": {n: number for n, (number, _) in layers.items()},
+        "matieres": [json.loads(k) for k in scene.materials],
+        "modeles": scene.models,
+        "couches": len(scene.layers),
+        "images": {os.path.basename(path): k for k, path in enumerate(scene.layers)},
+        "arbres": species,
+        "prefabs": prefabs,
+        **kept,
+    }
+    write_bytes(os.path.join(folder, "scene.json"), json.dumps(described, ensure_ascii=False).encode("utf-8"))
+    print(f"{len(layers)} grounds, {len(species)} trees, {len(scene.models)} models")
+
+
 def main():
-    if len(sys.argv) < 3 or sys.argv[1] not in ("list", "pictures", "add"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("list", "pictures", "add", "look"):
         sys.exit(__doc__)
     what, where, *names = sys.argv[1:]
     library = Library(game.Packs())
-    if what == "list":
+    if what == "look":
+        maps = os.environ.get("CARTOGRAPHE_CARTES") or os.path.join(os.path.dirname(game.HERE), "maps")
+        look(library, os.path.join(maps, where, "base"), names[0])
+    elif what == "list":
         os.makedirs(where, exist_ok=True)
         found = objects(library.packs)
         write_bytes(os.path.join(where, "objects.json"), json.dumps(found).encode())
@@ -337,8 +404,9 @@ def main():
     elif what == "pictures":
         for name in names:
             path = os.path.join(where, hashlib.sha1(name.encode()).hexdigest()[:20] + ".jpg")
-            parts = solid(library, name)
-            image = picture(library, parts) if parts else None
+            whole = name.startswith("scene:")
+            parts = scene(library, where, name) if whole else solid(library, name)
+            image = picture(library, parts, 160 if whole else 128) if parts else None
             if image:
                 image.save(path, quality=86)
             else:

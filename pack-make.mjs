@@ -1,6 +1,20 @@
 // pack-make.mjs - makes one pack from files, rows of tables and words. The shelves and the names come from app/pack.js : one file by subject, the same name in every table, nothing useless, nothing of the game replaced.
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  fstatSync,
+  mkdirSync,
+  openSync,
+  readSync,
+  writeSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { inspect } from "./app/pack.js";
 /** which subject a table belongs to : the end of the name of its file */
@@ -153,12 +167,69 @@ export async function makePack({
     mkdirSync(dirname(out), { recursive: true });
     const neuf = out + ".new.pack";
     await api.call("pack.save", { pack, path: neuf });
+    withoutNotes(neuf);
     rmSync(out, { force: true });
     renameSync(neuf, out);
     return { file: out, size: statSync(out).size, inside: { ...vus, size: statSync(out).size } };
   } finally {
     await api.call("pack.close", { pack }).catch(() => {});
   }
+}
+/** RPFM leaves three small papers of its own at the root of each pack : the settings, the notes and the links of its window. A finished mod does without them. The rest is copied as it is */
+export function withoutNotes(file) {
+  const f = openSync(file, "r");
+  try {
+    const H = Buffer.alloc(28);
+    readSync(f, H, 0, 28, 0);
+    if (H.toString("latin1", 0, 4) !== "PFH5" || H.readUInt32LE(4) & ~15) return false;
+    const refs = H.readUInt32LE(12),
+      n = H.readUInt32LE(16),
+      taille = H.readUInt32LE(20),
+      I = Buffer.alloc(taille);
+    readSync(f, I, 0, taille, 28 + refs);
+    const L = [];
+    let i = 0,
+      d = 28 + refs + taille;
+    for (let k = 0; k < n; k++) {
+      const z = I.indexOf(0, i + 5),
+        size = I.readUInt32LE(i);
+      L.push({
+        e: I.subarray(i, z + 1),
+        size,
+        at: d,
+        note: /^[^\\]*\.rpfm_reserved$/i.test(I.toString("latin1", i + 5, z)),
+      });
+      d += size;
+      i = z + 1;
+    }
+    if (d !== fstatSync(f).size || !L.some((q) => q.note)) return false;
+    const garde = L.filter((q) => !q.note),
+      J = Buffer.concat(garde.map((q) => q.e)),
+      h = Buffer.from(H),
+      R = Buffer.alloc(refs);
+    readSync(f, R, 0, refs, 28);
+    h.writeUInt32LE(garde.length, 16);
+    h.writeUInt32LE(J.length, 20);
+    const g = openSync(file + ".clean", "w");
+    try {
+      for (const b of [h, R, J]) writeSync(g, b);
+      const B = Buffer.alloc(1 << 22);
+      for (const q of garde)
+        for (let k = 0; k < q.size;) {
+          const m = readSync(f, B, 0, Math.min(B.length, q.size - k), q.at + k);
+          if (!m) throw Error("The pack ends too soon");
+          writeSync(g, B, 0, m);
+          k += m;
+        }
+    } finally {
+      closeSync(g);
+    }
+  } finally {
+    closeSync(f);
+  }
+  rmSync(file);
+  renameSync(file + ".clean", file);
+  return true;
 }
 /** how the game of today writes each of these tables, read in its own pack of tables. A table it does not carry, like those of a start, is left to RPFM */
 export async function versionsOf(api, pack, tables) {

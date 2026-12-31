@@ -52,6 +52,14 @@ const VRAI = {
         ""
       : "",
   jeu: trouve,
+  version: (f) =>
+    process.platform === "win32"
+      ? spawnSync(
+          "powershell",
+          ["-NoProfile", "-Command", "(Get-Item -LiteralPath $env:CARTOGRAPHER_ASKS).VersionInfo.FileVersion"],
+          { encoding: "utf8", windowsHide: true, timeout: 15000, env: { ...process.env, CARTOGRAPHER_ASKS: f } },
+        ).stdout?.match(/\d+(\.\d+)+/)?.[0] || null
+      : null,
 };
 /** CAIME, where its own installer puts it, or in the folder someone showed. The installer writes the version beside the program */
 export function caime(dit = "", M = VRAI, aides = "") {
@@ -70,19 +78,61 @@ export function caime(dit = "", M = VRAI, aides = "") {
   }
   return { state: "missing" };
 }
-/** the two helpers live in our own folder, each in one that bears its version : AtlasWH3-1.2.1, rpfm-v5.3.0 */
-export function helpers(dossier, M = VRAI) {
+/** the tools a person may keep where they like : the program that proves the folder is the right one */
+export const TOOLS = {
+  caime: { name: "CAIME", exe: "CAIME.exe" },
+  atlas: { name: "AtlasWH3", exe: "AtlasWH3.Cli.exe" },
+  rpfm: { name: "RPFM", exe: "rpfm_server.exe" },
+  blender: { name: "Blender", exe: "blender.exe" },
+};
+/** a folder shown by hand : the one that truly holds the program, itself or one just inside. Throws what is wrong with it, in words */
+export function shown(k, dit, M = VRAI) {
+  const T = TOOLS[k];
+  if (!T) throw Error("Nothing called that to look for");
+  const d = String(dit || "")
+    .trim()
+    .replace(/^"|"$/g, "")
+    .replace(/[\\/][^\\/]+\.exe$/i, "")
+    .replace(/(?<=[^:])[\\/]+$/, "");
+  if (!d) throw Error("Which folder?");
+  const la = [
+    d,
+    join(d, "current"),
+    ...M.liste(d)
+      .slice(0, 60)
+      .map((n) => join(d, n)),
+  ].find((q) => M.existe(join(q, T.exe)));
+  if (!la)
+    throw Error(
+      k === "rpfm" && (M.existe(join(d, "rpfm_ui.exe")) || M.existe(join(d, "rpfm_cli.exe")))
+        ? "This RPFM is older than 5.3, and we need 5.3 or later."
+        : `${T.exe} is not in this folder.`,
+    );
+  const v = k === "caime" ? caime(d, M).version : k === "rpfm" ? M.version?.(join(la, T.exe)) || null : null;
+  if (v && v !== "unknown" && !assez(v, WANTED[k]))
+    throw Error(`This ${T.name} is version ${v}, and we need ${WANTED[k].replace(/\.0$/, "")} or later.`);
+  return k === "caime" && la === join(d, "current") ? d : la;
+}
+/** the two helpers live in our own folder, each in one that bears its version : AtlasWH3-1.2.1, rpfm-v5.3.0. Those somebody showed come first */
+export function helpers(dossier, M = VRAI, mien = {}) {
   const un = (debut, exe, veut) =>
-    M.liste(dossier)
-      .filter(
-        (n) =>
-          n.toLowerCase().startsWith(debut) && assez(n.slice(debut.length), veut) && M.existe(join(dossier, n, exe)),
-      )
-      .sort((a, b) => (assez(a, b) ? -1 : 1))
-      .map((n) => join(dossier, n, exe))[0] || null;
-  const atlas = un("atlaswh3-", "AtlasWH3.Cli.exe", WANTED.atlas),
-    rpfm = un("rpfm-", "rpfm_server.exe", WANTED.rpfm);
-  return { state: atlas && rpfm ? "ready" : "missing", atlas, rpfm, size: WANTED.size };
+      M.liste(dossier)
+        .filter(
+          (n) =>
+            n.toLowerCase().startsWith(debut) && assez(n.slice(debut.length), veut) && M.existe(join(dossier, n, exe)),
+        )
+        .sort((a, b) => (assez(a, b) ? -1 : 1))
+        .map((n) => join(dossier, n, exe))[0] || null,
+    dit = (k) => (mien[k] && M.existe(join(mien[k], TOOLS[k].exe)) ? join(mien[k], TOOLS[k].exe) : null);
+  const atlas = dit("atlas") || un("atlaswh3-", "AtlasWH3.Cli.exe", WANTED.atlas),
+    rpfm = dit("rpfm") || un("rpfm-", "rpfm_server.exe", WANTED.rpfm);
+  return {
+    state: atlas && rpfm ? "ready" : "missing",
+    atlas,
+    rpfm,
+    size: atlas || rpfm ? SOURCES[atlas ? 1 : 0].size : WANTED.size,
+    lacks: [atlas ? 0 : "AtlasWH3", rpfm ? 0 : "RPFM"].filter(Boolean),
+  };
 }
 const NOMS = {
     msedge: "Edge",
@@ -126,7 +176,7 @@ export const needsOf = (o = {}, M = VRAI) => {
     game: j.game,
     kit: j.kit,
     caime: caime(o.caime, M, o.helpers || ""),
-    helpers: helpers(o.helpers || "", M),
+    helpers: helpers(o.helpers || "", M, o),
     memory: memory(M),
   };
 };
@@ -148,8 +198,8 @@ export const SOURCES = [
   },
 ];
 /** fetches what is missing among them, checks each file against its seal, and unpacks it in its own folder. dit(0..100). A file that does not bear its seal is thrown away, and nothing of it is opened */
-export async function fetchHelpers(dossier, dit = () => {}, S = SOURCES, prends = fetch) {
-  const M = S.filter((q) => !existsSync(join(dossier, q.dossier, q.exe))),
+export async function fetchHelpers(dossier, dit = () => {}, S = SOURCES, prends = fetch, sans = []) {
+  const M = S.filter((q) => !sans.includes(q.exe) && !existsSync(join(dossier, q.dossier, q.exe))),
     total = M.reduce((s, q) => s + q.size, 0) || 1;
   let fait = 0;
   mkdirSync(dossier, { recursive: true });

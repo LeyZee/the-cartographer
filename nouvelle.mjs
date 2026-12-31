@@ -188,7 +188,7 @@ if (depart === "heights")
     process.exit(1);
   }
 const garde = Object.fromEntries(
-  ["sols", "noms_sols", "classes", "matieres", "modeles", "couches", "neige", "prefabs", "route"]
+  ["sols", "noms_sols", "classes", "matieres", "modeles", "couches", "images", "neige", "prefabs", "route"]
     .filter((k) => m[k] != null)
     .map((k) => [k, m[k]]),
 );

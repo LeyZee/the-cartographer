@@ -39,7 +39,11 @@ TOWNS = {
     "dwarf_minor_2": "Dwarf outpost",
 }
 PEOPLES = {"empire": "EMPIRE", "dwarf": "DWARFS", "vamp": "VAMPIRE", "wood_elves": "WOODELVES", "greenskin": "GREENSKINS"}
-TREES = ("tree_large_mtn_01", "tree_large_01", "tree_small_01", "tree_small_snow_01")
+TREES = (
+    *(f"tree_{size}_0{i}" for size in ("large", "small") for i in range(1, 5)),
+    *(f"tree_large_mtn_0{i}" for i in (1, 2, 4)),
+    *(f"{kind}_0{i}" for kind in ("tree_small_snow", "shrubs") for i in range(1, 5)),
+)
 VERTEX = np.dtype([("p", "<f4", 3), ("uv", "<f2", 2), ("n", "i1", 3), ("m", "u1")])
 TEXTURE = 512
 GROUND_TEXTURES = "terrain/textures/campaign/default/"
@@ -151,7 +155,7 @@ def grounds(scene, packs):
         if texture:
             layers[name] = (number, scene.layer(texture))
     if not layers:
-        raise game.Missing("No ground texture was found in the packs of the game: check its folder in settings.json")
+        raise game.Missing("No ground texture was found in the packs of the game: check its folder in Help, then Tools and folders")
     return layers
 
 
@@ -169,7 +173,7 @@ def trees(scene, planted, peoples):
         if not choice:
             print("The game has no tree called", name)
             continue
-        model = scene.game_model(choice.get("BRETONNIA") or choice.get("BASE") or next(iter(choice.values())), "arbre")
+        model = scene.game_model(choice.get("BASE") or next(iter(choice.values())), "arbre")
         if model:
             places = np.array([[*t[:2], *(t[3:5] or (0, 0.45))] for t in planted if t[2] == name], "<f4").reshape(-1, 4)
             out.append(places)
@@ -237,7 +241,7 @@ def build(name, source, folder):
         scene.game_model(model, "mont")
     for model in OBJECTS:
         scene.game_model(model, "objet")
-    forest, species = trees(scene, source.data["trees"], sorted({t["arbres"] for t in placed} - {"BRETONNIA"}))
+    forest, species = trees(scene, source.data["trees"], sorted({t["arbres"] for t in placed}))
     save(forest, "arbres.bin")
     scene.write(folder)
 
@@ -260,6 +264,7 @@ def build(name, source, folder):
         "matieres": [json.loads(k) for k in scene.materials],
         "modeles": scene.models,
         "couches": len(scene.layers),
+        "images": {os.path.basename(path): k for k, path in enumerate(scene.layers)},
         "instances": scene.instances,
         "arbres": species,
         "eau": [{keys.get(k, k): v for k, v in river.items()} for river in data["rivers"]],

@@ -111,7 +111,7 @@ try {
     await ev(
       `(()=>{const c=CARTOGRAPHE,v=c.T.carte.villes.find(v=>v.en===${JSON.stringify(n)});Object.assign(c.but,{x:v.x,z:v.z,l:20,t:.9,cap:0})})()`,
     );
-    await attend(2200);
+    await attend(4500);
     const p = await ev(
       `(()=>{const e=[...document.querySelectorAll("#etiquettes .e")].find(e=>e.textContent.trim()===${JSON.stringify(n)}&&e.offsetWidth);if(!e)return null;const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`,
     );

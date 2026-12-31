@@ -3,6 +3,7 @@
 import { html } from "./elements.js";
 import { icone, sceau } from "./icones.js";
 import { dessin } from "./play-art.js";
+import { attente, parcourir } from "./wait-vue.js";
 import { jauge } from "./taille.js";
 import { commence, taille } from "./nouvelle-vue.js";
 const borne = (v, a, b) => Math.min(b, Math.max(a, v)),
@@ -128,12 +129,8 @@ export async function projet(X) {
         ]
       : []),
     html("h3", {}, L.length ? "Elsewhere" : "Where is it?"),
-    champ,
-    html(
-      "p",
-      { class: "petit" },
-      "In the Explorer, open the folder, click in its address, copy, and paste it here. A project of CAIME or Terry is only read, never changed.",
-    ),
+    html("div", { class: "ici" }, champ, parcourir(champ, "The folder of a map or of a project", voit)),
+    html("p", { class: "petit" }, "A project of CAIME or Terry is only read, never changed."),
     mot,
     barre(va2),
   );
@@ -283,13 +280,9 @@ async function choisitCadre(X, chemin, p) {
     ouvreBoite(
       false,
       html("h2", {}, champ.value.trim()),
-      html("div", { class: "taille" }, icone("terrain", "vif")),
-      html(
-        "p",
-        {},
-        (cadre ? cadre[2] * cadre[3] : W * H) > 25e4
-          ? "The project is being copied onto the parchment. One as large as Immortal Empires takes a minute or two."
-          : "The project is being copied onto the parchment. It takes a few seconds.",
+      attente(
+        "The project is being copied onto the parchment.",
+        (cadre ? cadre[2] * cadre[3] : W * H) > 25e4 ? 90 : 12,
       ),
     );
     boite.oncancel = (e) => e.preventDefault();
@@ -392,8 +385,19 @@ export function place(titre, change) {
     mot.classList.toggle("mal", !!r.why);
     change();
   };
+  const ailleurs = parcourir(champ, "Where the folder of the map goes", (d) => {
+    champ.value = d.replace(/[\\/]$/, "") + "\\" + (titre() || "My map").replace(/[<>:"/\\|?*]/g, " ").trim();
+    main = true;
+    suit();
+  });
   return {
-    cadre: html("div", { class: "placede" }, html("h3", {}, "Where it is kept"), champ, mot),
+    cadre: html(
+      "div",
+      { class: "placede" },
+      html("h3", {}, "Where it is kept"),
+      html("div", { class: "ici" }, champ, ailleurs),
+      mot,
+    ),
     suit,
     bon: () => bon,
     chemin: () => champ.value.trim(),
@@ -479,7 +483,14 @@ export async function nouvelle(X) {
       ),
     ),
   );
-  const chiffre = (k, n, min, max) =>
+  const avecDossiers = (i) =>
+      html(
+        "div",
+        { class: "ici" },
+        i,
+        parcourir(i, "A picture of heights", () => {}, "picture"),
+      ),
+    chiffre = (k, n, min, max) =>
       html(
         "label",
         { class: "mesures" },
@@ -500,16 +511,18 @@ export async function nouvelle(X) {
     relief_ = html(
       "div",
       { class: "hauteurs", ...(neuve.depart === "heights" ? {} : { hidden: "" }) },
-      html("input", {
-        type: "text",
-        value: neuve.image,
-        placeholder: "Where the picture is: C:\\\\\u2026\\\\heights.tif or .png",
-        "aria-label": "Picture of heights",
-        oninput: (e) => {
-          neuve.image = e.target.value;
-          juge();
-        },
-      }),
+      avecDossiers(
+        html("input", {
+          type: "text",
+          value: neuve.image,
+          placeholder: "Where the picture is: C:\\\\\u2026\\\\heights.tif or .png",
+          "aria-label": "Picture of heights",
+          oninput: (e) => {
+            neuve.image = e.target.value;
+            juge();
+          },
+        }),
+      ),
       chiffre("cime", "Highest summit, 1 to 14", 1, 14),
       chiffre("mer", "Under the sea, % of a drawn picture", 0, 90),
     );
@@ -545,13 +558,11 @@ export async function nouvelle(X) {
     ouvreBoite(
       false,
       html("h2", {}, neuve.nom.trim()),
-      html("div", { class: "taille" }, icone("terrain", "vif")),
-      html(
-        "p",
-        {},
+      attente(
         neuve.look === "game"
-          ? "The parchment is being stretched. The first time, the grounds, trees and mountains of the game are fetched: half a minute."
-          : `The parchment is being stretched. It takes ${jauge(neuve.l, neuve.h).creation}.`,
+          ? "The parchment is being stretched. The first time, the grounds, trees and mountains of the game are fetched."
+          : "The parchment is being stretched.",
+        (neuve.look === "game" ? 24 : 2) + jauge(neuve.l, neuve.h).secondes,
       ),
     );
     boite.oncancel = (e) => e.preventDefault();

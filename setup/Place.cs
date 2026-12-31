@@ -601,14 +601,14 @@ namespace Cartographer
             using (var s = File.OpenRead(to)) if (Sum(s) != sum) throw new Trouble("broken");
         }
 
-        /// <summary>Once a day, one question to GitHub: what is the last version ? A new one is brought and unpacked beside, for the next start. Any trouble is for tomorrow.</summary>
+        /// <summary>Every four hours at most, one question to GitHub: what is the last version ? A new one is brought and unpacked beside, for the next start. Any trouble is for tomorrow.</summary>
         public string LookForUpdate(bool now = false)
         {
             try
             {
                 if (!Updates || File.Exists(In("ready.json"))) return null;
                 DateTime last;
-                if (!now && DateTime.TryParse(Get("asked"), null, System.Globalization.DateTimeStyles.RoundtripKind, out last) && (DateTime.UtcNow - last).TotalHours < 20 && last <= DateTime.UtcNow) return null;
+                if (!now && DateTime.TryParse(Get("asked"), null, System.Globalization.DateTimeStyles.RoundtripKind, out last) && (DateTime.UtcNow - last).TotalHours < 4 && last <= DateTime.UtcNow) return null;
                 string paper;
                 using (var r = Get1("update.json").GetResponse())
                 using (var t = new StreamReader(r.GetResponseStream(), Encoding.UTF8)) paper = t.ReadToEnd();

@@ -350,10 +350,10 @@ try {
     await ev(`/turns|closed/.test(document.querySelector("#reglages").textContent)`),
     await ev(`document.querySelector("#reglages").innerText.split("\\n").slice(-4).join(" ")`),
   );
-  await ev(`document.querySelectorAll("#onglets button")[1].click()`);
+  await ev(`document.querySelector("#onglets [data-k=alertes]").click()`);
   await attend(1300);
   await P("t-warnings");
-  await ev(`document.querySelectorAll("#onglets button")[2].click()`);
+  await ev(`document.querySelector("#onglets [data-k=marches]").click()`);
   await attend(200);
   await ev(`document.querySelector("tbody tr:nth-child(5)").click()`);
   await attend(900);

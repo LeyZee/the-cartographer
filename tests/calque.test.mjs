@@ -185,6 +185,7 @@ try {
   if (IM) await N.photo(join(IM, "calque.png"));
   const y0 = (await lit("point?x=40.5&z=20")).height;
   ok("redo is offered", await clic("Redo"));
+  await attend(2500);
   await debout(U);
   J = await parId();
   const y1 = (await lit("point?x=40.5&z=20")).height;

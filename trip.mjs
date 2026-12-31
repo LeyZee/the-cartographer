@@ -35,6 +35,40 @@ const lis = (f) => JSON.parse(readFileSync(f, "utf8")),
     mkdirSync(d, { recursive: true });
   },
   fin = (t) => t.trim().split(/\r?\n/).slice(-3).join(" ").slice(-400);
+/** a CAIME or a Terry project that nobody opened since we made it is ours, and is made again : what a person changed there is kept. P : the folder of the trip, which remembers how each was left. One made before this memory counts as theirs */
+export function main(P) {
+  const f = join(P, "ours.json"),
+    vu = (d) => {
+      const L = [],
+        va = (x, n) => {
+          for (const e of readdirSync(x, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)))
+            e.isDirectory()
+              ? va(join(x, e.name), n + e.name + "/")
+              : L.push(n + e.name, statSync(join(x, e.name)).size, Math.round(statSync(join(x, e.name)).mtimeMs));
+        };
+      try {
+        va(d, "");
+      } catch {
+        return "";
+      }
+      return crc32(L.join("|")).toString(16) + L.length;
+    },
+    J = () => {
+      try {
+        return JSON.parse(readFileSync(f, "utf8"));
+      } catch {
+        return {};
+      }
+    };
+  return {
+    touche: (k, d) => J()[k] !== vu(d),
+    note: (k, d) => {
+      try {
+        writeFileSync(f, JSON.stringify({ ...J(), [k]: vu(d) }));
+      } catch {}
+    },
+  };
+}
 /** AtlasWH3 makes the ground, and the paths of the AI are left to the game, which makes them with the first turn */
 const ATLAS = "heightmaps,tile_list,trees,global_map,masks,rivers,global_props,camera_heightmap",
   CAIME = ["--dynamic-resources", "--map-data", "--pathfinding", "--borders", "--trade-routes"];
@@ -124,7 +158,8 @@ export async function trip(q, M = { lance, connect, computeStart, makePack }) {
         throw Error(NOUS);
       }
     };
-  const garde = (k) => ["both", k].includes(q.choices.keep);
+  const sien = main(P),
+    garde = (k, d) => ["both", k].includes(q.choices.keep) && sien.touche(k, d);
   const data = join(q.game, "data"),
     jeuA = [],
     laisse = (f) => {
@@ -202,7 +237,7 @@ export async function trip(q, M = { lance, connect, computeStart, makePack }) {
           `output-folder=${rendu}`,
           "assembly-kit-integration=false",
         );
-        if (garde("hexes") && existsSync(hex)) note("Your own hexes are kept, as you left them in CAIME");
+        if (garde("hexes", dirname(hex)) && existsSync(hex)) note("Your own hexes are kept, as you left them in CAIME");
         else {
           await caime(
             "the new map",
@@ -242,6 +277,7 @@ export async function trip(q, M = { lance, connect, computeStart, makePack }) {
         await caime("the check", "validate", "-m", hex, "--all");
         await caime("the map", "process", "-m", hex, ...CAIME);
       } finally {
+        sien.note("hexes", dirname(hex));
         await M.lance(q.tools.caime, ["config", "set", ...siens.map(([k, v]) => `${k}=${v}`)], {
           cwd: dirname(q.tools.caime),
         })
@@ -257,10 +293,12 @@ export async function trip(q, M = { lance, connect, computeStart, makePack }) {
         pose = join(kit, "raw_data", "terrain", "campaigns", C.map),
         pack = join(T, C.campaign + ".pack"),
         terry = join(P, "terry");
-      if (garde("land") && existsSync(join(terry, C.map))) note("Your own land is kept, as you left it in Terry");
+      if (garde("land", join(terry, C.map)) && existsSync(join(terry, C.map)))
+        note("Your own land is kept, as you left it in Terry");
       else {
         rmSync(terry, { recursive: true, force: true });
         copyFolder(join(X, "terry"), terry);
+        sien.note("land", join(terry, C.map));
       }
       copyFolder(join(terry, C.map), pose);
       if (existsSync(join(terry, "models"))) copyFolder(join(terry, "models"), rendu);

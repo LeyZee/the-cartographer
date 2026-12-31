@@ -1,5 +1,6 @@
 // reglages.mjs - the only place that knows where the other programs are. They are looked for in the usual folders ; settings.json, beside this file, wins over what is found.
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -132,6 +133,33 @@ export const caimeDit = () => lu.caime || "",
     lu = { ...VIDE, ...lu, caime: p.replaceAll("\\", "/") };
     writeFileSync(F, JSON.stringify(lu, null, 2) + "\n");
   };
+/** the two helpers, when somebody has them already, in a folder of their own */
+export const outilsDits = () => ({
+    atlas: lu.atlas || "",
+    rpfm: lu.rpfm || "",
+    blender: lu.blender ? dirname(lu.blender) : "",
+  }),
+  retientOutil = (k, p) => {
+    lu = { ...VIDE, ...lu, [k]: (p && k === "blender" ? join(p, "blender.exe") : p).replaceAll("\\", "/") };
+    writeFileSync(F, JSON.stringify(lu, null, 2) + "\n");
+  },
+  jeuDit = () => lu.game || "";
+/** the window of Windows that shows folders, in front of the others. Gives the folder, or "" */
+export const montreDossiers = (titre, quoi = "folder") =>
+  new Promise((ok, non) => {
+    if (process.platform !== "win32") return non(Error("Write the folder here instead"));
+    const s =
+      "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::EnableVisualStyles(); $f = New-Object System.Windows.Forms.Form -Property @{TopMost=$true; ShowInTaskbar=$false; Opacity=0; StartPosition='CenterScreen'}; $f.Show(); $f.Activate(); [Console]::OutputEncoding = [Text.Encoding]::UTF8; " +
+      (quoi === "picture"
+        ? "$d = New-Object System.Windows.Forms.OpenFileDialog -Property @{Title=$env:CARTOGRAPHER_ASKS; Filter='Pictures|*.png;*.tif;*.tiff;*.jpg;*.jpeg'}; if ($d.ShowDialog($f) -eq 'OK') { [Console]::Write($d.FileName) }"
+        : "$d = New-Object System.Windows.Forms.FolderBrowserDialog -Property @{Description=$env:CARTOGRAPHER_ASKS; ShowNewFolderButton=$true}; if ($d.ShowDialog($f) -eq 'OK') { [Console]::Write($d.SelectedPath) }");
+    execFile(
+      "powershell",
+      ["-NoProfile", "-STA", "-Command", s],
+      { encoding: "utf8", windowsHide: true, timeout: 6e5, env: { ...E, CARTOGRAPHER_ASKS: titre } },
+      (e, o) => (e ? non(Error("Windows did not show its folders. Write the folder here instead")) : ok(o.trim())),
+    );
+  });
 export const choisitJeu = (p) => {
   let g = "";
   if (String(p || "").trim()) {
@@ -145,4 +173,4 @@ export const choisitJeu = (p) => {
 };
 /** what to tell someone when a program is not there */
 export const manque = (n) =>
-  `${NOMS[n][0]} was not found. It ${NOMS[n][1]}. ${lu[n] ? `settings.json says it is at ${lu[n]}: correct that line` : `Install it, or write its path in settings.json, on the line "${n}"`}.`;
+  `${NOMS[n][0]} was not found. It ${NOMS[n][1]}. ${lu[n] ? `settings.json says it is at ${lu[n]}: correct that line` : n === "blender" ? "Install it, or show its folder: Help, then Tools and folders" : `Install it, or write its path in settings.json, on the line "${n}"`}.`;

@@ -25,14 +25,22 @@ import {
   choisitJeu,
   caimeDit,
   retientCaime,
+  jeuDit,
+  montreDossiers,
+  outilsDits,
+  retientOutil,
 } from "./reglages.mjs";
+import { versions } from "./versions.mjs";
 import { balaie, fermeProfil } from "./fermer.mjs";
 import {
   adopte,
+  copie,
   installe,
   juge,
   maison,
   perdues,
+  renomme,
+  retire,
   pointDe,
   points,
   propose,
@@ -55,6 +63,8 @@ import { feuxDe } from "./app/objets.js";
 import { pourLeJeu, vie } from "./app/vie.js";
 import { VILLES_DU_JEU } from "./app/peuples.js";
 import { BOIS } from "./app/bois.js";
+import { APPORTE, BIOMES, boisDuBiome, modelesDuBiome, paysEn } from "./app/biomes.js";
+import { SCENES, piece, piecesDe, sceneLue } from "./app/scenes.js";
 import { fichier as fichierImage, propre } from "./app/fiches.js";
 import { raconteEau } from "./app/adapte.js";
 import { CLIMATS, climatsPeints } from "./app/climats.js";
@@ -415,6 +425,9 @@ const MODES = {
       species: ["auto", "lowland", "mountain", "snow", "shrubs", ...Object.keys(BOIS)],
     },
     dress: { mode: ["fields", "rocks", "marks", "flowers", "clear"] },
+    biome: { mode: ["paint", "clear"], land: Object.keys(BIOMES) },
+    ridge: { land: Object.keys(BIOMES) },
+    scene: { scene: Object.keys(SCENES) },
     terrain: { mode: ["block", "open"] },
     coast: { mode: ["beach", "cliff", "free"] },
     water: { mode: ["paint", "fill", "ford", "dry", "fall"], shore: ["beach", "cliff", "marsh"] },
@@ -477,6 +490,13 @@ function verifie(k, op) {
   num("z", 0, LZ);
   num("yaw", -720, 720);
   num("turn", -720, 720);
+  if (op.op === "scene") num("size", 0.3, 3);
+  if (op.op === "scene" && op.parts)
+    try {
+      op.parts = sceneLue({ name: op.title, parts: op.parts }).parts;
+    } catch (e) {
+      throw erreur(e.message);
+    }
   num("flat", 0, 10);
   num("dy", -5, 5);
   num("level", -1, 30);
@@ -559,6 +579,7 @@ function verifie(k, op) {
       "unroad",
       "sculpt",
       "forest",
+      "biome",
       "dress",
       "ground",
       "tint",
@@ -622,6 +643,7 @@ function verifie(k, op) {
     sculpt: ["radius", "mode"],
     forest: ["radius", "mode"],
     dress: ["radius", "mode"],
+    biome: ["radius", ...(op.mode === "clear" ? [] : ["land"])],
     ground: ["radius", ...((op.mode || "paint") === "paint" ? ["texture"] : [])],
     terrain: ["radius", "mode"],
     claim: ["radius"],
@@ -631,6 +653,7 @@ function verifie(k, op) {
     bulldoze: ["radius"],
     town: ["name", "x", "z"],
     landmark: ["name", "x", "z"],
+    scene: ["scene", "x", "z"],
     place: ["model", "x", "z"],
     army: ["x", "z"],
     move: op.inside && Array.isArray(op.targets) ? ["targets"] : ["target"],
@@ -667,6 +690,14 @@ function verifie(k, op) {
       if (!l.includes(op.mode)) throw erreur(`"mode" must be one of: ${l.join(", ")}`);
     }
     if (op.whole != null && typeof op.whole !== "boolean") throw erreur('"whole" is true or false');
+  }
+  if (op.op === "biome") {
+    if (op.whole != null && typeof op.whole !== "boolean") throw erreur('"whole" is true or false');
+    if (
+      op.bring != null &&
+      !(Array.isArray(op.bring) && op.bring.length && op.bring.every((q) => Object.hasOwn(APPORTE, q)))
+    )
+      throw erreur(`"bring" is a list among: ${Object.keys(APPORTE).join(", ")}`);
   }
   if (
     op.op === "siege" &&
@@ -711,6 +742,13 @@ function verifie(k, op) {
 function frais(k, op) {
   marqueNeuve(k.c, op);
   if (EMERGENT.has(op.op)) op.emerge ??= true;
+  if (op.op === "ridge") {
+    op.alone ??= true;
+    if (op.land === undefined && op.points?.length) {
+      const q = paysEn(k.c, ...op.points[op.points.length >> 1]);
+      if (q) op.land = q;
+    }
+  }
   if (
     op.op === "remove" &&
     op.ids?.length &&
@@ -1020,6 +1058,13 @@ const JEU = voyages(
     helpers: process.env.CARTOGRAPHE_HELPERS || join(ICI, ...(POSE ? [".."] : []), "helpers"),
     caime: caimeDit,
     keepCaime: retientCaime,
+    tools: outilsDits,
+    keepTool: retientOutil,
+    keepGame: choisitJeu,
+    gameShown: jeuDit,
+    browse: montreDossiers,
+    blender: () => programme("blender"),
+    hexes: (k) => k.c.W * k.c.H,
     game: () => (DOUBLE?.machine.jeu() || machine()).game?.path || null,
     python: () => programme("python") || "python",
     engine: ENGINE,
@@ -1064,14 +1109,41 @@ const LOOK = ".game-look",
         } catch {}
     return null;
   };
+/** the game and its kit are both here : what is drawn can wear the pictures of the game */
+const LOOKS = 1,
+  jeuEntier = () => machine().game.state !== "missing" && !!jeuDuKit();
 let look_ = null;
 function allureDuJeu() {
   return (look_ ||= (async () => {
-    const D = join(CARTES, LOOK);
-    if (existsSync(join(D, "base", "scene.json"))) return LOOK;
-    const n = await unRoyaume();
-    if (!n)
-      throw erreur("The grounds of the game come from a whole kingdom, and there is none here: choose another look");
+    const D = join(CARTES, LOOK),
+      sc = join(D, "base", "scene.json"),
+      vu = existsSync(sc)
+        ? await readFile(sc, "utf8").then(
+            (q) => JSON.parse(q).look ?? 0,
+            () => -1,
+          )
+        : -1,
+      n = await unRoyaume();
+    if (vu === 0 || vu === LOOKS) return LOOK;
+    if (!n) {
+      if (!jeuEntier())
+        throw erreur("The grounds of the game come from the game and its Assembly Kit: they were not found here");
+      const neuf = LOOK + "-new";
+      await rm(join(CARTES, neuf), { recursive: true, force: true });
+      try {
+        await lance(
+          "python",
+          [join(ENGINE, "library.py"), "look", neuf, join(await dessine(CARTES), "scene.json")],
+          ICI,
+          TOUT,
+        );
+        await rm(D, { recursive: true, force: true });
+        await rename(join(CARTES, neuf), D);
+      } finally {
+        await rm(join(CARTES, neuf), { recursive: true, force: true });
+      }
+      return LOOK;
+    }
     const g = await ouvre(n),
       c = g.c,
       w = Math.min(70, c.W),
@@ -1198,6 +1270,7 @@ async function blender(k, cams) {
 }
 
 /** the campaign objects of the game that are not on a map yet : their list, their pictures, and one of them brought to a map */
+const VERSIONS = versions();
 const BIB = join(CARTES, ".library"),
   nomVue = (m) => join(BIB, createHash("sha1").update(m).digest("hex").slice(0, 20) + ".jpg");
 let catalogue_ = null,
@@ -1222,8 +1295,48 @@ const duJeu = async (m) =>
       : m.startsWith("ville:")
         ? VILLES_DU_JEU.includes(m.slice(6)) && !!jeuDuKit()
         : (await catalogue()).some((q) => q[0] === m);
+/** the picture of a scene is made of its pieces : its name bears the mark of what it holds, so that a scene that changes is drawn again */
+/** the scenes a person composed : one file beside the maps */
+const MIENNES = join(CARTES, ".my-scenes.json"),
+  tiroir = async () => {
+    try {
+      const q = JSON.parse(await readFile(MIENNES, "utf8"));
+      return { scenes: q.scenes || {}, removed: q.removed || {} };
+    } catch {
+      return { scenes: {}, removed: {} };
+    }
+  },
+  mesScenes = async () => (await tiroir()).scenes;
+let ecritS = Promise.resolve();
+const changeScenes = (f) =>
+  (ecritS = ecritS
+    .catch(() => {})
+    .then(async () => {
+      const { scenes: L, removed } = await tiroir(),
+        r = f(L, removed),
+        t = MIENNES + ".new";
+      await writeFile(t, JSON.stringify({ cartographer: "scenes", scenes: L, removed }, null, 1));
+      await rename(t, MIENNES);
+      return r;
+    }));
 async function vueObjet(m) {
-  if (!(await duJeu(m))) throw erreur("The game has no such object", 404);
+  if (m.startsWith("scene:")) {
+    const s = m.slice(6),
+      S = { ...SCENES, ...(await mesScenes()) },
+      nomS = (k) =>
+        "scene:" + k + ":" + createHash("sha1").update(JSON.stringify(S[k].parts)).digest("hex").slice(0, 8);
+    if (!Object.hasOwn(S, s) || !jeuDuKit()) throw erreur("There is no such scene", 404);
+    m = nomS(s);
+    await mkdir(BIB, { recursive: true });
+    await writeFile(
+      join(BIB, "scenes.json"),
+      JSON.stringify(
+        Object.fromEntries(
+          Object.keys(S).map((k) => [nomS(k), S[k].parts.map(([q, x, z, t, e, y = 0]) => [piece(q), x, z, t, e, y])]),
+        ),
+      ),
+    );
+  } else if (!(await duJeu(m))) throw erreur("The game has no such object", 404);
   const f = nomVue(m);
   if (!existsSync(f)) {
     await mkdir(BIB, { recursive: true });
@@ -1339,9 +1452,90 @@ async function apporte(k, m) {
   return { model: m };
 }
 
+/** all that a land is made of, in one go : what the game does not have, or what cannot be read, is left out and the brush does without */
+const paysVus = new WeakMap();
+async function apporteScene(k, s, parts) {
+  const mienne = parts || Object.hasOwn(SCENES, s) ? null : (await mesScenes())[s];
+  parts ||= mienne?.parts;
+  if (parts) s = "own:" + createHash("sha1").update(JSON.stringify(parts)).digest("hex").slice(0, 10);
+  if (!parts && !Object.hasOwn(SCENES, s)) throw erreur("There is no such scene", 404);
+  if (k.sc.royaume) throw erreur("Objects belong to a region: open one in detail first");
+  const vus = paysVus.get(k) || paysVus.set(k, new Set()).get(k),
+    P = piecesDe([parts ? { parts } : s]),
+    sait = () => P.filter((m) => k.sc.modeles[m]),
+    L = [];
+  if (!vus.has("scene:" + s)) for (const m of P) if (!k.sc.modeles[m] && (await duJeu(m))) L.push(m);
+  vus.add("scene:" + s);
+  if (!L.length) return { model: "scene:" + s, models: sait(), there: true };
+  if (travaux.has(k.nom)) throw erreur("This map is already being prepared", 409);
+  const t = lance("python", [join(ENGINE, "library.py"), "add", k.nom, ...L], ICI, TOUT);
+  travaux.set(k.nom, t);
+  let r;
+  try {
+    r = JSON.parse((await t).trim().split("\n").at(-1));
+  } finally {
+    travaux.delete(k.nom);
+  }
+  Object.assign(k.sc.modeles, r.models);
+  dis(k, { type: "models", models: Object.keys(r.models) });
+  return { model: "scene:" + s, models: sait(), ...(r.refused?.length ? { without: r.refused } : {}) };
+}
+async function apportePays(k, land) {
+  const vus = paysVus.get(k) || paysVus.set(k, new Set()).get(k),
+    sait = () => [
+      ...boisDuBiome(land)
+        .filter((q) => k.sc.bois?.includes(q))
+        .map((q) => "bois:" + q),
+      ...modelesDuBiome(land).filter((m) => k.sc.modeles[m]),
+    ];
+  if (!Object.hasOwn(BIOMES, land)) throw erreur("There is no such land", 404);
+  if (k.sc.royaume) throw erreur("A land is painted on a region: open one in detail first");
+  if (vus.has(land)) return { model: "pays:" + land, models: sait(), there: true };
+  const L = [];
+  for (const m of [
+    ...boisDuBiome(land)
+      .filter((q) => !k.sc.bois?.includes(q))
+      .map((q) => "bois:" + q),
+    ...modelesDuBiome(land).filter((m) => !k.sc.modeles[m]),
+  ])
+    if (await duJeu(m)) L.push(m);
+  if (!L.length) {
+    vus.add(land);
+    return { model: "pays:" + land, models: sait(), there: true };
+  }
+  if (travaux.has(k.nom)) throw erreur("This map is already being prepared", 409);
+  const t = lance("python", [join(ENGINE, "library.py"), "add", k.nom, ...L], ICI, TOUT);
+  travaux.set(k.nom, t);
+  let r;
+  try {
+    r = JSON.parse((await t).trim().split("\n").at(-1));
+  } finally {
+    travaux.delete(k.nom);
+  }
+  const f = await leBois(k);
+  Object.assign(k.sc.modeles, f.models);
+  await dessusMonts(k.sc, join(CARTES, k.nom, "base"), k.c.base.dessus);
+  k.sc.bois = f.woods;
+  for (const n in f.trees)
+    if (!k.sc.arbres[n]) {
+      k.sc.arbres[n] = f.trees[n];
+      k.c.essences.push(n);
+    }
+  vus.add(land);
+  const models = sait();
+  dis(k, { type: "models", models: L.filter((m) => models.includes(m)) });
+  return { model: "pays:" + land, models, ...(r.refused?.length ? { without: r.refused } : {}) };
+}
+
 /** the town of the game a gesture asks for, when this map has never had one */
 const villeVoulue = async (k, op) => {
   let venu = false;
+  if (op?.op === "scene" && (op.parts || Object.hasOwn(SCENES, String(op.scene))) && !k.sc.royaume) {
+    const P = op.parts && sceneLue({ name: op.title, parts: op.parts }).parts;
+    return machine().game.state !== "missing" && jeuDuKit() && !(await apporteScene(k, op.scene, P)).there;
+  }
+  if (op?.op === "biome" && op.mode !== "clear" && Object.hasOwn(BIOMES, String(op.land)) && !k.sc.royaume)
+    return machine().game.state !== "missing" && jeuDuKit() && !(await apportePays(k, op.land)).there;
   if (op?.op === "dress" && op.mode === "marks")
     for (const m of SEMES)
       if (!k.sc.modeles[m] && (await duJeu(m).catch(() => false)))
@@ -1448,6 +1642,80 @@ async function traite(q, r) {
     return fichier(q, r, join(CARTES, p[1], p[2]), p.slice(3).join("/"));
   if (p[0] !== "api") return fichier(q, r, join(ICI, "app"), u.pathname === "/" ? "index.html" : u.pathname.slice(1));
   if (p[1] === "arret" && q.method === "POST") return json(r, await arret());
+  if (p[1] === "version") {
+    if (q.method !== "POST") return json(r, VERSIONS.etat());
+    const b = JSON.parse(await corps(q));
+    if (b.look) return json(r, await VERSIONS.regarde());
+    if (b.restart) {
+      for (const l of ouvertes.values()) {
+        const k = await l;
+        if (k.voyage?.running || k.partie?.running)
+          throw erreur("A map is on its way to the game: wait for its end", 409);
+      }
+      partir = Date.now() + 9e4;
+      return json(r, VERSIONS.repart());
+    }
+    if (typeof b.automatic === "boolean") return json(r, VERSIONS.auto(b.automatic));
+    throw erreur("look, automatic or restart");
+  }
+  if (p[1] === "browse" && q.method === "POST") {
+    const { title, kind } = JSON.parse(await corps(q));
+    return json(r, {
+      path: await montreDossiers(
+        String(title || "")
+          .replace(/[\r\n]/g, " ")
+          .slice(0, 80),
+        kind === "picture" ? "picture" : "folder",
+      ).catch((e) => {
+        throw erreur(e.message);
+      }),
+    });
+  }
+  if (p[1] === "map" && q.method === "POST") {
+    // what one does with a map from outside it. Nothing here erases one
+    const b = JSON.parse(await corps(q)),
+      n = String(b.name || "");
+    if (!nomBon(n) || !existsSync(join(CARTES, n, "base", "scene.json"))) throw erreur("There is no such map", 404);
+    const k = ouvertes.has(n) ? await ouvertes.get(n) : null,
+      pris = k && [...k.clients.keys()].some((c) => !c.startsWith("oeil")),
+      chez = () => maison(CARTES, n) || join(CARTES, n);
+    if (b.do === "show") {
+      if (process.platform === "win32") spawn("explorer.exe", [chez()], { detached: true, stdio: "ignore" }).unref();
+      return json(r, { ok: true, folder: chez() });
+    }
+    if (n === "example" && b.do !== "copy") throw erreur("The example stays as it is");
+    if (k?.voyage?.running) throw erreur("This map is on its way to the game: wait for its end", 409);
+    if (b.do === "rename") {
+      const t = String(b.title || "")
+        .replace(/[\r\n\t"]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 60);
+      if (!t) throw erreur("Give it a name");
+      if (k) k.sc.titre = t;
+      await renomme(CARTES, n, t);
+      return json(r, { ok: true, title: t });
+    }
+    if (b.do === "copy") {
+      if (k) await ecris(k);
+      return json(r, {
+        ok: true,
+        ...(await copie(CARTES, n, RACINE).catch((e) => {
+          throw erreur(/ENOSPC/.test(e.code) ? "The disk is full: nothing was copied." : e.message);
+        })),
+      });
+    }
+    if (b.do === "off") {
+      if (pris) throw erreur("This map is open in a window: close it first", 409);
+      if (k) {
+        await ecris(k);
+        k.clos = true;
+        ouvertes.delete(n);
+      }
+      return json(r, { ok: true, folder: await retire(CARTES, n) });
+    }
+    throw erreur("show, rename, copy or off");
+  }
   if (p[1] === "ping") return json(r, { ok: true, app: "cartographe", pid: process.pid, maps: marqueDe(CARTES) });
   if (p[1] === "cartes") {
     const o = [],
@@ -1628,7 +1896,16 @@ async function traite(q, r) {
         if (!(re[1] >= 1 && re[1] <= 14)) throw erreur("The highest summit is 1 to 14 units high");
         if (!(re[2] >= 0 && re[2] <= 90)) throw erreur("The sea takes 0 to 90 % of the heights");
       }
-      const l = b.look === "game" || (!b.look && (await unRoyaume())) ? await allureDuJeu() : b.look || "example";
+      const l =
+        b.look === "game" || (!b.look && (await unRoyaume()))
+          ? await allureDuJeu()
+          : b.look ||
+            (jeuEntier()
+              ? await allureDuJeu().catch((e) => {
+                  console.error("The grounds of the game could not be read:", e.message.trim().split("\n").pop());
+                  return "example";
+                })
+              : "example");
       if ((l !== LOOK && !nomBon(l)) || (l !== "example" && !existsSync(join(CARTES, l, "base", "scene.json"))))
         throw erreur("There is no map called " + l + " to take the grounds and models from");
       if (travaux.has(b.name)) throw erreur("This map is already being prepared", 409);
@@ -1660,6 +1937,57 @@ async function traite(q, r) {
     }
     throw erreur("Unknown source");
   }
+  if (p[1] === "scenes") {
+    // those composed by hand : read, kept, put away. One put away stays in the file, under another list, until it is taken out by hand
+    if (q.method === "GET") return json(r, await mesScenes());
+    const b = JSON.parse(await corps(q));
+    if (b.remove)
+      return json(
+        r,
+        await changeScenes((L, R) => {
+          if (!Object.hasOwn(L, b.remove)) throw erreur("There is no such scene", 404);
+          R[b.remove] = L[b.remove];
+          delete L[b.remove];
+          return { ok: true };
+        }),
+      );
+    let S;
+    try {
+      S = sceneLue(b);
+    } catch (e) {
+      throw erreur(e.message);
+    }
+    return json(
+      r,
+      await changeScenes((L) => {
+        if (Object.keys(L).length >= 200) throw erreur("Two hundred scenes are kept at most");
+        const meme = Object.keys(L).find((k) => JSON.stringify(L[k].parts) === JSON.stringify(S.parts)),
+          racine =
+            "my-" +
+            (S.name
+              .toLowerCase()
+              .normalize("NFD")
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-|-$/g, "")
+              .slice(0, 30) || "scene");
+        let cle = meme || racine;
+        for (let n = 2; !meme && Object.hasOwn(L, cle); n++) cle = racine + "-" + n;
+        L[cle] = S;
+        return { key: cle, ...S };
+      }),
+    );
+  }
+  /* a long journal is played again by the window and by the server at the same time, not one after the other : this is what the file says, before anyone has checked it */
+  if (p[1] === "carte" && p[3] === "early" && q.method === "GET") {
+    const f = join(CARTES, p[2] || "", "journal.json");
+    let j = null;
+    if (nomBon(p[2] || "") && !ouvertes.has(p[2]) && !travaux.has(p[2]) && existsSync(f)) {
+      try {
+        j = JSON.parse(await readFile(f, "utf8"));
+      } catch {}
+    }
+    return json(r, { base: j?.base || null, ops: Array.isArray(j?.ops) ? j.ops : [] });
+  }
   if (p[1] !== "carte") return json(r, { error: "Not found" }, 404);
   const k = await ouvre(p[2] || ""),
     c = k.c,
@@ -1672,7 +2000,14 @@ async function traite(q, r) {
   if (a === "objets" && q.method === "POST") {
     const { model } = JSON.parse(await corps(q));
     if (typeof model !== "string") throw erreur("Which object?");
-    return json(r, await apporte(k, model));
+    return json(
+      r,
+      model.startsWith("pays:")
+        ? await apportePays(k, model.slice(5))
+        : model.startsWith("scene:")
+          ? await apporteScene(k, model.slice(6))
+          : await apporte(k, model),
+    );
   }
   if (q.method === "GET") {
     if (a === "points")
@@ -2284,18 +2619,23 @@ S.once("listening", () => {
   writeFileSync(CLE, JSON.stringify({ port: PORT, pid: process.pid }));
   process.off("uncaughtException", panne);
   setTimeout(balaie, 1500);
-  if (existsSync(join(ICI, "ecus.py")))
-    lance("python", [join(ICI, "ecus.py"), "--if-old"], ICI).catch((e) =>
-      console.error("The banners were not refreshed:", e.message.trim().split("\n").pop()),
-    ); // the workshop's own table of banners : what it changed is copied at each start
+  VERSIONS.veille();
+  if (!process.env.CARTOGRAPHE_WITHOUT_LOOK)
+    setTimeout(() => {
+      if (jeuEntier())
+        allureDuJeu().catch((e) =>
+          console.error("The grounds of the game could not be read:", e.message.trim().split("\n").pop()),
+        );
+    }, 6000); // made once, ahead of the first new map if (existsSync(join(ICI, "ecus.py"))) lance("python", [join(ICI, "ecus.py"), "--if-old"], ICI).catch(e => console.error("The banners were not refreshed:", e.message.trim().split("\n").pop()));      // the workshop's own table of banners : what it changed is copied at each start
   console.log(`The map table is ready: http://127.0.0.1:${PORT}`);
   arg("--ouvrir") && fenetre();
 });
 ecoute();
 /** asked by whoever started it, from the command line. A person who has the window open keeps it */
+let partir = 0;
 const arret = async () => {
   const l = await Promise.all(ouvertes.values());
-  if (l.some((k) => [...k.clients.keys()].some((c) => !c.startsWith("oeil"))))
+  if (Date.now() > partir && l.some((k) => [...k.clients.keys()].some((c) => !c.startsWith("oeil"))))
     throw erreur("The window is open on these maps: close it first. Nothing was stopped", 409);
   setTimeout(fin, 60);
   return { text: "The map server is stopped, with its hidden browser. Every map is saved." };

@@ -51,6 +51,7 @@ const va = async (name, args = {}, bon = () => true) => {
 };
 /** what cannot be tried here, and why */
 const AILLEURS = {
+    place_scene: "needs the game (biomes.test.mjs)",
     play_map: "play.test.mjs",
     draw_wall: "needs a straight piece of wall (rempart.test.mjs)",
     open_project: "needs a CAIME or Terry project (ouvrir.test.mjs)",
@@ -164,6 +165,7 @@ try {
   await va("natural_ground", { points: [[14, 76]], radius: 6, ...S });
   await va("soften_border", { points: [[14, 70]], radius: 4, ...S });
   await va("paint_ground", { points: [[50, 82]], radius: 2, texture: "grass_dry", ...S });
+  await va("paint_land", { points: [[24, 78]], radius: 5, land: "bretonnia", ...S });
   await va("set_passable", { points: [[50, 82]], radius: 1, open: false, ...S });
   await va("set_town_model", { town: "Testburg", model: "empire_town_3", ...S });
   await va("share_land", S);

@@ -62,8 +62,14 @@ try {
   N = await navigateur(U + "/?map=example", 1920, 1080);
   const { ev, clic, touche, photo } = N;
   await attend(1500);
-  await ev(`(()=>{const g=document.querySelector("#guide");if(g)g.hidden=true})()`);
-  await attend(400);
+  await ev(
+    `(()=>{const g=document.querySelector("#guide");if(g)g.hidden=true;document.querySelector("#onglets [data-k=alertes]").click()})()`,
+  );
+  for (let i = 0; i < 20; i++) {
+    await attend(300);
+    if (await ev(`!document.querySelector("#page").getAnimations().length&&!!document.querySelector(".tout button")`))
+      break;
+  }
   const B = `[...document.querySelectorAll(".tout button")].find(b=>/^Fix all/.test(b.innerText))`,
     r = await ev(
       `(()=>{const b=${B};if(!b)return null;b.scrollIntoView({block:"nearest"});const r=b.getBoundingClientRect(),c=getComputedStyle(b),f=[...document.querySelectorAll(".choix button")].find(b=>b.innerText==="Fix it"),g=f&&getComputedStyle(f);return{x:r.left+r.width/2,y:r.top+r.height/2,t:b.innerText,h:r.height,bord:c.borderTopWidth,meme:!g||g.borderTopWidth===c.borderTopWidth&&g.backgroundColor===c.backgroundColor&&g.fontSize===c.fontSize}})()`,

@@ -282,11 +282,16 @@ class Campaign:
             self.said.append(f"{self.shown[faction]} holds no {what} as the game begins. In ruins at first: {names}.")
 
     def _free(self, people, busy):
-        """A faction of this people that holds nothing here: one that the menu can show, until somebody here can be chosen."""
+        """A faction of this people that holds nothing here. The first one of each people is one that the menu can show, so that a
+        map where nobody was named already gives a choice of lords. The game knows best those it began with."""
         free = [k for k in self.theirs if f"_{people}_" in k and not NEVER.search(k) and k not in busy]
-        shown = any(self.theirs[k].get("playable") == "1" for k in self.holds)
-        known = [] if shown else [k for k in free if self.theirs[k].get("playable") == "1"]
-        return min(known or free, key=lambda k: (k not in self.landed, not k.startswith("wh_main_"), len(k), k), default=None)
+        shown = any(self.theirs[k].get("playable") == "1" for k in self.holds if f"_{people}_" in k)
+
+        def rank(k):
+            unseen = not shown and self.theirs[k].get("playable") != "1"
+            return k not in self.landed, unseen, not k.startswith("wh_main_"), "_main_" not in k, len(k), k
+
+        return min(free, key=rank, default=None)
 
     def _near(self, town, people):
         """A neighbour of the same people, when nobody is free: the nearest, or the next one when the nearest already holds a lot."""
@@ -348,12 +353,12 @@ class Campaign:
                 "onscreen_name": name,
                 "onscreen_description": text,
                 "map_file": f"{self.map}.png",
-                "radar_file": f"{self.key}_minimap.png",
+                "radar_file": f"{self.map}_minimap.png",
                 "overlay_file": f"{self.key}_lookup.tga",
                 "minimap_lookup_file": f"{self.key}_lookup_minimap.tga",
                 "campaign_overlay_lookup": f"{self.key}_lookup.dds",
-                "campaign_overlay_map": f"{self.key}.dds",
-                "campaign_overlay_map_text": f"{self.key}_text.dds",
+                "campaign_overlay_map": f"{self.map}.dds",
+                "campaign_overlay_map_text": f"{self.map}_text.dds",
                 "frontend_image": f"ui/frontend UI/campaign_images/{self.key}.png",
                 "preview_width": str(across),
                 "preview_height": str(round(across * high / wide)),
@@ -440,11 +445,31 @@ class Campaign:
         ruins = {r["chain"]: r["level_name"] for r in levels if r["level_name"].endswith("_ruin")}
         return {r["level_name"]: ruins[r["chain"]] for r in levels if r["chain"] in ruins}
 
+    @functools.cached_property
+    def reserved(self):
+        """The towns that the game builds for one faction and no other: {the building in its towns: the factions}. The Tiger
+        Warriors have theirs, and the game stops as it loads when they start with a town of common Cathay."""
+        chain = {r["level_name"]: r["chain"] for r in self.rows("building_levels")}
+        given = {}
+        for row in self.rows("building_chain_availabilities"):
+            given.setdefault(row["set_id"], set()).add(row.get("faction"))
+        given = {k: who for k, who in given.items() if all(who)}  # a line without a faction opens it to a whole people
+        theirs = {}
+        for row in self.rows("building_chain_availability_sets"):
+            if row["id"] in given and "_settlement" in row["building_chain"] and "special" not in row["building_chain"]:
+                theirs.setdefault(row["building_chain"], set()).update(given[row["id"]])
+        shared = {r["building_chain"] for r in self.rows("building_chain_availability_sets") if r["id"] not in given}
+        return {level: theirs[c] for level, c in chain.items() if c in theirs and c not in shared}
+
     def _akin(self, faction, port):
         """The towns of the game that this faction may copy: those of its people. A faction with kinds of towns of its own, like
         Dechala, copies only its own, and nobody else copies them."""
         models = self.census.get((self._family(faction), port), [])
         name = {r["ID"]: r["faction"] for r in self.rows("start_pos_factions", campaign=THEIRS)}
+        mine = [m for m in models if faction in self.reserved.get(m[1]["primary_building"], ())]
+        if mine:
+            return mine
+        models = [m for m in models if m[1]["primary_building"] not in self.reserved]
         kinds = {}
         for region, place, *_ in models:
             kinds.setdefault(name[region["owning_faction"]], set()).add(place.get("settlement_type", ""))

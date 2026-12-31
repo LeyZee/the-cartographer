@@ -141,5 +141,48 @@ ok("asked twice, nothing more happens", !back(noir) && readFileSync(L, "utf8") =
   ok("the list of mods is back after the game", readFileSync(L, "utf8") === MES);
 }
 rmSync(D, { recursive: true, force: true });
+{
+  const { ready } = await import("../start.mjs"),
+    pc = (o, n = 0) => {
+      const T = new Set(o),
+        dits = [];
+      let t = 0;
+      return {
+        T,
+        dits,
+        M: {
+          open: async (q) => T.has(q),
+          wait: async (ms) => {
+            t += ms;
+            if (n && t >= n) {
+              T.add("steam.exe");
+              T.add("steamwebhelper.exe");
+            }
+          },
+          steam: () => {
+            dits.push("opened");
+          },
+        },
+      };
+    },
+    va = async (p) => {
+      try {
+        await ready((t) => p.dits.push(t), p.M);
+        return "ok";
+      } catch (e) {
+        return e.message;
+      }
+    };
+  const a = pc([], 6000);
+  ok(
+    "Steam is closed: we open it, before any work",
+    (await va(a)) === "ok" && a.dits.join() === "Steam opens by itself,opened",
+    a.dits,
+  );
+  const b = pc(["steam.exe"]);
+  ok("Steam is open: nothing to do", (await va(b)) === "ok" && !b.dits.length);
+  ok("it does not open: said in time", /did not open/.test(await va(pc([]))));
+  ok("the game is open: said at once", /game is open/.test(await va(pc(["Warhammer3.exe", "steam.exe"]))));
+}
 console.log(bad ? `${bad} FAILED` : "Everything is good");
 process.exit(bad ? 1 : 0);

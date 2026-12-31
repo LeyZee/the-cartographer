@@ -27,10 +27,25 @@ class Sea:
         for c, r in self.decks:  # an army walks there: it is land for the game, and ships go around
             self.water[r, c] = False
         self.any = bool(self.water.any())
+        self._islets()
         self.names, self.of = [], np.zeros_like(self.water, int)
         self.quays, self.quay, self.beach = {}, np.zeros_like(self.water), np.zeros_like(self.water)
         self.shore = self._beside(self.water) & ~self.water
         self.behind = self._beside(self.water | self.shore) & ~self.water & ~self.shore
+
+    def _islets(self):
+        """An island without a town belongs to no region: for the game it is a part of the sea where no ship goes, and scenery to the eye."""
+        land, self.islet = self.land, np.zeros_like(self.water)
+        if not self.any:
+            return
+        homes = [h for h in (land.hex_at(t["x"], t["z"]) for t in land.towns) if not self.water[h[1], h[0]]]
+        lived = np.zeros_like(self.water)
+        for c, r in land.spread(homes, lambda n: not self.water[n[1], n[0]]):
+            lived[r, c] = True
+        self.islet = ~self.water & ~lived
+        if self.islet.any():
+            self.water = self.water | self.islet
+            land.said.append(f"{int(self.islet.sum())} hexes of islands without a town are scenery: nobody lands there")
 
     def _beside(self, mask):
         out = np.zeros_like(mask)
@@ -168,6 +183,19 @@ class Sea:
                 if not loose:
                     break
                 land.road[loose[0][1], loose[0][0]] = False
+        # a road that runs out on the shore or into the sea leads nowhere, and CAIME refuses it: it ends on the last dry hex
+        wet, gone = land.road & (self.shore | self.water), 0
+        loose = [h for h in (tuple(map(int, h)) for h in np.argwhere(wet.T)) if h not in self.decks]
+        while loose:
+            ends = [h for h in loose if len(land.arms(h)) <= 1]
+            if not ends:
+                break
+            for c, r in ends:
+                land.road[r, c] = False
+            gone += len(ends)
+            loose = [h for h in loose if h not in set(ends)]
+        if gone:
+            land.said.append(f"a road ran on into the sea: it stops at the shore now, {gone} hex{'es' if gone > 1 else ''} sooner")
         wrong = [h for h in (tuple(map(int, h)) for h in np.argwhere((land.road & self.shore).T)) if h not in self.decks]
         if wrong:
             where = f"near hex {wrong[0][0]}, {wrong[0][1]}"

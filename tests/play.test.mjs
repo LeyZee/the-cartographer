@@ -328,5 +328,66 @@ if (process.platform !== "win32" && spawnSync("zip", ["-v"]).status === 0) {
   await fetchHelpers(H, () => {}, S, web);
   ok("and is never fetched twice", n === 2, n);
 }
+{
+  const { part, left } = await import("../app/play-view.js"),
+    { shown } = await import("../needs.mjs"),
+    P = { stops: ["read", "hexes", "land"], expect: { read: 40, hexes: 20, land: 30 }, spent: { read: 20 } },
+    dit = (k, d, M) => {
+      try {
+        return shown(k, d, M);
+      } catch (e) {
+        return e.message;
+      }
+    };
+  ok(
+    "the ring fills with the time, and never closes by itself",
+    part(P, "read") === 0.5 && part({ ...P, spent: { read: 400 } }, "read") < 1 && part(null, "read") === 0,
+  );
+  ok(
+    "the time that is left is the stop in hand and those that follow",
+    left(P, "read") === "About 1 min left." &&
+      left(P, "land") === "About 30 s left." &&
+      /still working/.test(left({ ...P, spent: { read: 90 } }, "read")),
+    [left(P, "read"), left(P, "land")],
+  );
+  const F = new Set([
+      join("T", "RPFM", "rpfm_server.exe"),
+      join("Old", "rpfm_ui.exe"),
+      join("C", "current", "CAIME.exe"),
+      join("H", "AtlasWH3-1.2.1", "AtlasWH3.Cli.exe"),
+    ]),
+    M = {
+      existe: (f) => F.has(f),
+      liste: (d) => (d === "T" ? ["other", "RPFM"] : d === "H" ? ["AtlasWH3-1.2.1"] : []),
+      lit: () => "<version>1.3.0</version>",
+      env: {},
+      version: () => "5.3.4",
+    };
+  ok(
+    "a tool in a folder of one's own is found, itself or just inside",
+    dit("rpfm", join("T", "RPFM"), M) === join("T", "RPFM") &&
+      dit("rpfm", '"T"', M) === join("T", "RPFM") &&
+      dit("caime", "C", M) === "C",
+  );
+  ok(
+    "the wrong folder, and a tool too old, are told apart",
+    /rpfm_server\.exe is not in/.test(dit("rpfm", "C", M)) &&
+      /older than 5\.3/.test(dit("rpfm", "Old", M)) &&
+      /version 5\.1\.0, and we need 5\.3 or later/.test(dit("rpfm", "T", { ...M, version: () => "5.1.0" })),
+    dit("rpfm", "Old", M),
+  );
+  const a = helpers("H", M),
+    b = helpers("H", M, { rpfm: join("T", "RPFM") });
+  ok(
+    "one's own RPFM serves, and is not fetched again",
+    a.state === "missing" &&
+      a.lacks.join() === "RPFM" &&
+      a.size < WANTED.size &&
+      b.state === "ready" &&
+      b.rpfm === join("T", "RPFM", "rpfm_server.exe"),
+    a,
+  );
+  ok("a folder that is gone gives the search back", helpers("H", M, { rpfm: "Gone" }).lacks.join() === "RPFM");
+}
 console.log(mal ? mal + " FAILED" : "all good");
 process.exit(mal ? 1 : 0);

@@ -78,7 +78,18 @@ namespace Cartographer
                     if (Flags.ContainsKey("noupdates")) place.Updates = false;
                 }
                 else if (Flags.ContainsKey("uninstall")) { place.Uninstall(x => { }); place.RemoveSelf(); }
-                else if (Flags.ContainsKey("look")) { string v = place.LookForUpdate(true); Console.Out.WriteLine(v ?? "none"); }
+                else if (Flags.ContainsKey("look"))
+                {
+                    string v = null;
+                    using (var one = new Mutex(false, "The Cartographer update " + place.Dir.ToLowerInvariant().Replace('\\', '/')))      // the window asks for it too: two of them would write the same file
+                    {
+                        bool mine;
+                        try { mine = one.WaitOne(0); }
+                        catch (AbandonedMutexException) { mine = true; }
+                        if (mine) try { v = place.LookForUpdate(true); } finally { one.ReleaseMutex(); }
+                    }
+                    Console.Out.WriteLine(v ?? "none");
+                }
                 else return Starting(place);
                 return 0;
             }
