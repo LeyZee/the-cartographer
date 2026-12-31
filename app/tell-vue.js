@@ -12,6 +12,7 @@ export async function feuilleDire(X, o = {}) {
         champ.value.trim() || "What happened: ",
         "",
         `The Cartographer ${v.version || "?"}${v.posed ? "" : ", from its source"}. ${agent}, window ${innerWidth} x ${innerHeight}.`,
+        ...(v.trouble ? [`Last trouble: ${v.trouble}`] : []),
         ...(o.map ? [`Map: ${o.map}.`] : []),
         ...(o.errors?.length ? ["In the window: " + o.errors.join(" | ")] : []),
       ].join("\n");

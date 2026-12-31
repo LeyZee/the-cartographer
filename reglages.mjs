@@ -5,7 +5,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dossierDuJeu, trouve } from "./trouve-jeu.mjs";
-/** put here by the setup : installed.json, beside this folder, says where the maps, the settings and Python are. An update replaces this folder, never them */
+/** put here by the setup : installed.json, beside this folder, says where the maps, the settings and Python are. An update replaces this folder, never them. The version without an installer has portable.json here, and reads the maps where the setup puts them */
 export const POSE = (() => {
   try {
     return JSON.parse(
@@ -14,9 +14,17 @@ export const POSE = (() => {
         "",
       ),
     );
-  } catch {
-    return null;
-  }
+  } catch {}
+  const la = join(dirname(fileURLToPath(import.meta.url)), ".."),
+    chez = join(process.env.LOCALAPPDATA || la, "The Cartographer");
+  return existsSync(join(la, "app", "portable.json"))
+    ? {
+        maps: join(chez, "maps"),
+        settings: join(chez, "settings.json"),
+        python: join(la, "runtime", "python", "python.exe"),
+        portable: true,
+      }
+    : null;
 })();
 if (POSE) {
   process.env.CARTOGRAPHE_CARTES ||= POSE.maps;

@@ -58,6 +58,7 @@ jobs:
           $made = "$env:RUNNER_TEMP\made"
           $notes = "$env:RUNNER_TEMP\notes.md"
           $sum = (Get-FileHash "$made\The-Cartographer-Setup.exe" -Algorithm SHA256).Hash.ToLower()
-          $text = (Get-Content setup\notes.md -Raw) + "`nSHA-256 of The-Cartographer-Setup.exe: ``$sum```n"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $text = (Get-Content setup\notes.md -Raw).Replace("{version}", $version) + "`nSHA-256 of The-Cartographer-Setup.exe: ``$sum```n"
           [IO.File]::WriteAllText($notes, $text)
           gh release create "${{ github.ref_name }}" (Get-ChildItem $made -File).FullName --draft --title "The Cartographer ${{ github.ref_name }}, early version" --notes-file $notes

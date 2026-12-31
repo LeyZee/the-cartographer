@@ -15,8 +15,9 @@ import { choices, choose, extrasOf, halteDe, openExtras, playState } from "./pla
 import { caime, fetchHelpers, needsOf, SOURCES, TOOLS, shown } from "./needs.mjs";
 import { slug } from "./app/pack.js";
 import { trip } from "./trip.mjs";
-import { back, openGame, ready } from "./start.mjs";
+import { back, openGame, ready, VRAI } from "./start.mjs";
 import { vieux } from "./rpfm.mjs";
+import { leftovers } from "./leftovers.mjs";
 const lis = (f) => {
     try {
       return JSON.parse(readFileSync(f, "utf8"));
@@ -31,7 +32,8 @@ const VERSION = lis(join(import.meta.dirname, "package.json"))?.version || ""; /
  * H : what the map table lends { maps the folder of all maps, helpers the folder of the two helpers, game() where the game is, python() the program, engine the folder of the Python, export(k, step) writes export/ whole, then the minimap, sheet(k) the campaign sheet with its picture,
  *     print(k) what the drawing holds now, tell(k) the page asks again, title(k), show(folder) opens a folder }. M : the trip, the game and its list of mods, given by a test
  */
-export function voyages(H, M = { trip, openGame, back, ready, old: vieux }) {
+export function voyages(H, M = { trip, openGame, back, ready, old: vieux, open: () => VRAI.open("Warhammer3.exe") }) {
+  const reste = leftovers(H.maps, H.game);
   let aides = null;
   const la = (k) => join(H.maps, k.nom),
     F = (k) => join(la(k), "play", "made.json"),
@@ -235,7 +237,8 @@ export function voyages(H, M = { trip, openGame, back, ready, old: vieux }) {
           c = choices(la(k)),
           X = join(la(k), "export");
         step("Your drawing");
-        if ((choices(la(k)).until || "game") === "game") await M.ready?.(note);
+        if ((choices(la(k)).until || "game") === "game") await M.ready?.(note, undefined, () => !!V.stop.asked);
+        reste.sweep();
         await avant(k);
         if (V.stop.asked) throw Error(COUPE);
         await H.export(k, step);
@@ -266,7 +269,9 @@ export function voyages(H, M = { trip, openGame, back, ready, old: vieux }) {
           stop: V.stop,
           step,
           note,
+          lend: reste.lend,
         });
+        reste.sweep();
         clos();
         if (r.files) {
           V.files = r.files;
@@ -307,6 +312,7 @@ export function voyages(H, M = { trip, openGame, back, ready, old: vieux }) {
         campaign: m.campaign,
         area: m.area,
         lords: m.lords,
+        stop: () => !!V.stop.asked,
         opened: () => {
           V.vu = Math.round((Date.now() - t1) / 1000);
           clos();
@@ -461,10 +467,12 @@ export function voyages(H, M = { trip, openGame, back, ready, old: vieux }) {
     }
     throw faute("Say what to do: set, go, stop, helpers, extras, folder or out");
   }
-  /** once, when the map table opens : a computer that went off in the middle of a trip gets its list of mods back */
-  const reveil = () => {
+  /** once, when the map table opens : a computer that went off in the middle of a trip gets its list of mods back, and nothing of ours stays in the folder of the game */
+  const reveil = async () => {
     try {
-      return M.back();
+      if (await M.open?.()) return false;
+      const l = M.back();
+      return reste.sweep().length > 0 || l;
     } catch {
       return false;
     }

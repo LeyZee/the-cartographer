@@ -17,7 +17,7 @@ export const STEPS = {
   start: [
     "Pieces",
     "The game sets the pieces",
-    "It opens by itself, puts every town and army in place for turn one, and closes. Hands off the mouse for a minute.",
+    "It opens by itself, puts every town and army in place for turn one, and closes by itself.",
   ],
   open: ["Go!", "The game opens on your map", "Have fun! Come back here when you want to change something."],
 };
@@ -101,13 +101,15 @@ export function left(p, k) {
   const i = p.stops.indexOf(k),
     ici = p.expect[k] - (p.spent[k] || 0),
     s = Math.max(ici, 3) + p.stops.slice(i + 1).reduce((s, q) => s + p.expect[q], 0);
-  return ici < -0.6 * p.expect[k] - 15
-    ? "A little longer than usual. It is still working."
-    : s < 10
-      ? "A few seconds left."
-      : s < 55
-        ? `About ${Math.ceil(s / 10) * 10} s left.`
-        : `About ${temps(s)} left.`;
+  return ici < -4 * p.expect[k] - 240
+    ? "Far longer than usual. Press Stop, then try again: nothing is lost."
+    : ici < -0.6 * p.expect[k] - 15
+      ? "A little longer than usual. It is still working."
+      : s < 10
+        ? "A few seconds left."
+        : s < 55
+          ? `About ${Math.ceil(s / 10) * 10} s left.`
+          : `About ${temps(s)} left.`;
 }
 
 let ici = "play",
@@ -271,7 +273,17 @@ export function playPage(o, go) {
                 { "aria-live": "polite" },
                 html("h3", {}, t),
                 html("p", {}, d),
-                html("p", { class: "calme" }, reste(), " ", "You can go on drawing meanwhile."),
+                html(
+                  "p",
+                  { class: "calme" },
+                  reste(),
+                  " ",
+                  R.now === "start"
+                    ? "Its window comes in front of this one: leave it alone. Stop closes it."
+                    : R.now === "open"
+                      ? null
+                      : "You can go on drawing meanwhile.",
+                ),
               ),
               html("div", { class: "actes" }, bouton("fin", "annule", "miel", "Stop", "stop")),
             ),

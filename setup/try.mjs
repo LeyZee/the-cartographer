@@ -246,6 +246,28 @@ ok(r.code === 0 && !existsSync(join(DIR, "app")) && !existsSync(join(DIR, "runti
 for (let i = 0; i < 60 && existsSync(DIR); i++) await wait(100);
 ok(!existsSync(DIR), "the program itself and its folder are gone too", inside());
 ok(existsSync(join(OTHER, "work.json")) && existsSync(join(DRAWN, "journal.json")), "the maps are all there, and a link was never followed");
+
+// ---- the version without an installer: no program of ours in it, and it finds the maps drawn with the installed one
+const ZIP = readdirSync(MADE).find((n) => n.endsWith("-without-installer.zip")),
+  LOOSE = join(T, "bare & é " + ROUND),
+  HOME = join(T, "home-" + ROUND);
+mkdirSync(LOOSE);
+mkdirSync(join(HOME, "The Cartographer"), { recursive: true });
+copy(join(DATA, "maps"), join(HOME, "The Cartographer", "maps"));
+const opened = spawnSync(join(W, "System32", "tar.exe"), ["-x", "-f", join(MADE, ZIP), "-C", LOOSE], { windowsHide: true }),
+  TOOL = join(LOOSE, "The Cartographer");
+ok(opened.status === 0 && readdirSync(TOOL).sort().join() === "READ ME FIRST.txt,The Cartographer.cmd,app,runtime", "the version without an installer opens as one folder", existsSync(TOOL) ? readdirSync(TOOL).join() : "nothing");
+const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\.exe$/i.test(e.name) ? [e.name] : []));
+ok(walk(TOOL).sort().join() === "node.exe,python.exe", "only Node.js and Python run there", walk(TOOL).join());
+const table = spawn(join(TOOL, "runtime", "node", "node.exe"), ["serveur.mjs"], { cwd: join(TOOL, "app"), env: { ...BARE, LOCALAPPDATA: HOME }, windowsHide: true, stdio: "ignore" });
+let there = null;
+for (let i = 0; i < 100 && !there; i++) {
+  await wait(300);
+  there = await fetch("http://127.0.0.1:4577/api/cartes").then((r) => r.json()).catch(() => null);
+}
+ok(!!there, "it starts");
+ok(existsSync(join(HOME, "The Cartographer", "maps", ".open.json")) && there?.some((m) => m.name === "example"), "it finds the maps of the installed one", JSON.stringify(there).slice(0, 200));
+table.kill();
 feed.close();
 feed.closeAllConnections();
 console.log(bad ? `${bad} FAILED` : "all good");

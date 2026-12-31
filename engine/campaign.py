@@ -543,6 +543,8 @@ class Campaign:
             building, quay = self.fallen[building], self.fallen.get(quay, "")
         empty = {f"building{n}": "" for n in range(1, 6)}
         names = {"settlement_id": f"settlement:{town['key']}", "region": number, "id": own, "onscreen_name": town["name"]}
+        # the banner over the town, and the messages. The game asks for it by the number of the region, not by that of the town
+        self.say(f"start_pos_settlements_onscreen_name_settlement:{town['key']}{number}", town["name"])
         self.begin(
             "start_pos_settlements",
             {**place, **empty, **names, "primary_building": building, "port_building": quay, "primary_display_building": ""},
@@ -628,18 +630,26 @@ class Campaign:
         page = self.pages.get(faction, {})
         yours = [k for k in ("text", "tale", "level") if k in page.get("yours", [])]
         card = next(iter(self.rows("frontend_faction_leaders", key=face)), None)
-        if not yours or not card:
+        if not card:
+            return face
+        # the game opens on the people whose lord is marked easy, and puts the laurel of a good first choice on him: one, always
+        starred = [k for k in self.playable if "star" in self.pages.get(k, {}).get("yours", [])]
+        level = "easy" if faction == (starred or [self.lord])[0] else "normal"
+        if not yours and (card.get("difficulty") == "easy") == (level == "easy"):
             return face
         own = f"{self.prefix}_{slug(faction)}_leader"
-        texts = {c: v for c, v in card.items() if c in LEADER_WORDS}
-        if "text" in yours:
-            texts[next((c for c in texts if "description" in c), "localised_description")] = page["text"]
+        texts = {
+            c: f"{{{{tr:frontend_faction_leaders_{c}_{face}}}}}" for c in card if c in LEADER_WORDS
+        }  # his own, in any language
+        if "text" in yours or "level" in yours:  # the menu of the game shows no level: his presentation says it
+            start = STARTS.get(page.get("level")) if "level" in yours else ""
+            for told in ("frontend_description", "localised_description"):  # the menu reads the first one
+                texts[told] = "\n\n".join(q for q in (page["text"] if "text" in yours else texts.get(told, ""), start) if q)
         if "tale" in yours:
             texts["loading_screen_text"] = page["tale"]
-        level = {"difficulty": page["level"]} if "level" in yours else {}
-        self.add("frontend_faction_leaders", {**card, **level, "key": own, **texts})
+        self.add("frontend_faction_leaders", {**card, "difficulty": level, "key": own, **texts})
         for column, text in texts.items():
-            self.say(f"frontend_faction_leaders_{LEADER_WORDS[column]}_{own}", text)
+            self.say(f"frontend_faction_leaders_{column}_{own}", text)
         for party in self.rows("political_parties_frontend_leaders_junctions", frontend_leader=face):
             self.add("political_parties_frontend_leaders_junctions", {**party, "frontend_leader": own})
         for effect in self.rows("frontend_faction_effect_groups", faction_leader=face):
@@ -671,6 +681,8 @@ class Campaign:
         land = ",\n".join("\t" + ", ".join(f'"{k}"' for k in keys[i : i + 3]) for i in range(0, total, 3))
         text = VICTORIES.replace("@LAND", land).replace("@SHORT", str(short)).replace("@LONG", str(long_))
         self.files[f"{here}/mod/{self.prefix}_victories.lua"] = text
+        self.files[f"{here}/mod/{self.prefix}_corruption.lua"] = CORRUPTION
+        self.files[f"script/frontend/mod/{self.prefix}_menu.lua"] = MENU
         if self.letters:
             lines = ",\n".join(f'\t["{faction}"] = "{key}"' for faction, key in self.letters.items())
             self.files[f"{here}/mod/{self.prefix}_letters.lua"] = LETTERS.replace("@LETTERS", lines)
@@ -682,12 +694,9 @@ class Campaign:
         return {**names, **parts, "towns": towns, "seas": self.seas, "said": self.said}
 
 
-# the texts of a lord's card: the column in the kit, and its name in the words of the game
-LEADER_WORDS = {
-    "localised_description": "localised_description",
-    "localised_action_points": "localised_action_points",
-    "loading_screen_text": "loading_screen_text",
-}
+STARTS = {"easy": "An easy start.", "hard": "A hard start."}
+# the texts of a lord's card, as the kit and the words of the game call them
+LEADER_WORDS = ("frontend_description", "localised_description", "localised_action_points", "loading_screen_text")
 
 OPENING = """-- The start of this campaign, written by The Cartographer.
 load_script_libraries();
@@ -730,6 +739,55 @@ cm:add_first_tick_callback_new(function()
 	if cm:is_multiplayer() then return; end;
 	local humans = cm:get_human_factions();
 	for i = 1, #humans do give(humans[i]); end;
+end);
+"""
+
+CORRUPTION = """-- The corruption that each people brings to its own land, written by The Cartographer.
+-- The game has this script for its own campaigns: without it, a vampire starts on clean land, and his army withers there.
+package.path = "data/script/campaign/?.lua;" .. package.path;
+local found, why = pcall(require, "wh3_campaign_corruption");
+if not found or not is_function(add_starting_corruption) then
+	out("[CARTOGRAPHER] no starting corruption: " .. tostring(why));
+	return;
+end;
+
+cm:add_first_tick_callback(function() pcall(add_high_corruption_dummy_effect_listeners); end);
+cm:add_first_tick_callback_new(function()
+	local ok, why = pcall(add_starting_corruption);
+	out("[CARTOGRAPHER] starting corruption" .. (ok and ": given" or ": ERROR " .. tostring(why)));
+end);
+"""
+
+MENU = """-- The picture of this campaign in the menu, written by The Cartographer.
+-- The menu of the game has room for its own campaigns: one more hangs over the right edge. This one slides them all to the left.
+local MARGIN, SIDE = 28, 350;		-- free space on the right, and the end of the panel on the left
+local tm = core:get_tm();
+
+local function slide()
+	local root = core:get_ui_root();
+	local holder = find_uicomponent(root, "campaign_select_new", "tab_campaign", "campaign_button_holder");
+	if not holder or not holder:VisibleFromRoot() then return; end;
+	local list = find_uicomponent(holder, "list_parent");
+	if not list then return; end;
+	local left, right = 1e9, 0;
+	for i = 0, list:ChildCount() - 1 do
+		local tile = UIComponent(list:Find(i));
+		if tile:Visible() then
+			local x, _ = tile:Position();
+			local w, _ = tile:Dimensions();
+			left, right = math.min(left, x), math.max(right, x + w);
+		end;
+	end;
+	local wide, _ = core:get_screen_resolution();
+	local over = math.min(right + MARGIN - wide, left - SIDE);
+	if over > 1 then
+		local x, y = holder:Position();
+		holder:MoveTo(x - over, y);
+	end;
+end;
+
+core:add_ui_created_callback(function()
+	tm:repeat_real_callback(function() pcall(slide); end, 400, "the_cartographer_menu");
 end);
 """
 

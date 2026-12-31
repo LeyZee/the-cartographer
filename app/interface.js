@@ -7972,7 +7972,11 @@ async function lesOutils(L) {
     const e = await fetch(`/api/carte/${nom}/play`)
       .then((r) => r.json())
       .catch(() => null);
-    if (!e?.tools) return dit(e?.error || "The map table does not answer", true);
+    if (!e?.tools)
+      return dit(
+        e?.error || "The Cartographer does not answer. Close this window, then open it again: your map is safe",
+        true,
+      );
     L = e.tools;
   }
   venuDe = depuis ? essaiJeu : null;
@@ -7985,7 +7989,11 @@ async function essaiJeu() {
     e = await fetch(`/api/carte/${nom}/play`)
       .then((r) => r.json())
       .catch(() => null);
-  if (!e || e.error) return dit(e?.error || "The map table does not answer", true);
+  if (!e || e.error)
+    return dit(
+      e?.error || "The Cartographer does not answer. Close this window, then open it again: your map is safe",
+      true,
+    );
   const image = await petiteCarte();
   if (n !== essaiN) return;
   const F = faitsDeCarte(),
@@ -7998,7 +8006,7 @@ async function essaiJeu() {
     dela = s.happens.filter((h) => h.level === "stops"),
     rate = (x) => {
       boite.classList.remove("occupe");
-      dit(x.message, true);
+      if (!x.reseau || !coupee()) dit(x.message, true);
     },
     moi = (q) =>
       poste(nom, "play", q)
@@ -8038,10 +8046,13 @@ async function essaiJeu() {
     play: () => part("play"),
     again: () => part("again"),
     mod: () => part("mod"),
-    stop: () =>
+    stop: () => {
+      const h = boite.querySelector(".halte .actes button");
+      if (h) h.disabled = true;
       poste(nom, "play", { stop: true })
-        .then(() => dit("It stops as soon as it safely can", false, 5000))
-        .catch(rate),
+        .then(() => dit("It stops in a few seconds", false, 5000))
+        .catch(rate);
+    },
     look: essaiJeu,
     tools: () => lesOutils(e.tools),
     report: () => rapportJeu(e),
@@ -8135,6 +8146,33 @@ async function essaiJeu() {
   if (boite.open && boite.classList.contains("pagePlay")) boite.replaceChildren(...corps);
   else ouvreBoite(false, ...corps);
   boite.className = "pageJeu pagePlay";
+}
+/** the program behind the window is gone while a map was on its way : the page says it, and stops counting the time */
+function coupee() {
+  const h = boite.open && boite.classList.contains("pagePlay") && boite.querySelector(".enroute ~ .halte");
+  if (!h) return false;
+  const la = boite.querySelector(".haltes .court");
+  if (la) la.className = "mal";
+  boite.querySelector(".onglets em")?.remove();
+  h.className = "halte mal";
+  h.replaceChildren(
+    html(
+      "div",
+      { role: "alert" },
+      html("h3", {}, "The Cartographer closed by itself"),
+      html(
+        "p",
+        {},
+        "Close this window, then open The Cartographer again. Your map is safe, and it takes back what it lent to your game.",
+      ),
+      html(
+        "p",
+        { class: "calme" },
+        "If the game is still open, close it first. If it happens again, look whether your antivirus stopped The Cartographer.",
+      ),
+    ),
+  );
+  return true;
 }
 let petiteFaite = 0; /** the land as it is now, small : taken again when something was drawn */
 async function petiteCarte() {
@@ -8568,7 +8606,7 @@ async function retours() {
   const e = await fetch(`/api/carte/${nom}/points`)
     .then((r) => r.json())
     .catch(() => null);
-  if (!e) return dit("The map table does not answer", true);
+  if (!e) return dit("The Cartographer does not answer. Close this window, then open it again: your map is safe", true);
   const mot = html("p", { class: "mot", "aria-live": "polite" }),
     revient = async (p) => {
       mot.textContent = "Going back\u2026";
@@ -8792,7 +8830,7 @@ async function cartes() {
   if (l) {
     l = [...l].sort((a, z) => !!a.sample - !!z.sample);
   }
-  if (!l) return dit("The map table does not answer", true);
+  if (!l) return dit("The Cartographer does not answer. Close this window, then open it again: your map is safe", true);
   ouvreBoite(
     false,
     html("h2", {}, "Your maps"),
@@ -8883,6 +8921,7 @@ T.quand = {
       return o;
     }),
   etat: (ok) => {
+    if (!ok) setTimeout(() => enLigne || coupee(), 5000);
     if (enLigne && !ok)
       dit(
         "The Cartographer's server is closed. Open The Cartographer again: what you draw meanwhile is kept here.",

@@ -93,7 +93,7 @@ export async function makePack({
     ],
     { campaign, map, prefix, game, extras: siens.map((f) => f.path) },
   );
-  const pris = loose ? [] : vus.problems.filter((p) => !vus.out.includes(p.path));
+  const pris = loose ? [] : vus.problems.filter((p) => !vus.out.includes(p.path) || p.what === "It stands on no shelf");
   if (pris.length)
     throw Error(`${pris[0].path}: ${pris[0].what[0].toLowerCase() + pris[0].what.slice(1)}. ${pris[0].then}`);
   for (const p of vus.out) F.delete(p.toLowerCase());

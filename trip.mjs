@@ -163,6 +163,7 @@ export async function trip(q, M = { lance, connect, computeStart, makePack }) {
   const data = join(q.game, "data"),
     jeuA = [],
     laisse = (f) => {
+      q.lend?.(f);
       jeuA.push(f);
       return f;
     };
@@ -350,6 +351,12 @@ export async function trip(q, M = { lance, connect, computeStart, makePack }) {
         map: C.map,
         tables: C.start,
       });
+      for (const f of [
+        ["campaigns", C.campaign, "startpos.esf"],
+        ["campaign_maps", C.map, "hlp_data.esf"],
+        ["campaign_maps", C.map, "spd_data.esf"],
+      ])
+        q.lend?.(join(data, ...f));
       vide(depart);
       vide(join(depart, "campaigns", C.campaign));
       mkdirSync(join(depart, "campaign_maps", C.map), { recursive: true });

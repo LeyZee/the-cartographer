@@ -376,7 +376,9 @@ export function place(titre, change) {
           (main ? "path=" + encodeURIComponent(champ.value) : "title=" + encodeURIComponent(titre() || "My map")),
       )
         .then((r) => r.json())
-        .catch(() => ({ why: "The map table does not answer" }));
+        .catch(() => ({
+          why: "The Cartographer does not answer. Close this window, then open it again: your map is safe",
+        }));
     if (n !== tour) return;
     bon = !r.why;
     if (!main && r.path) champ.value = r.path;

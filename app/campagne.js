@@ -273,6 +273,9 @@ export function campagne({ written = {}, title = "", regions, towns, armies, fac
       long: V[1],
     },
     montres = lords.filter((l) => l.shown),
+    favori = montres.some((l) => l.page.star)
+      ? null
+      : montres.find((l) => l.first) || [...montres].sort((a, b) => b.holds - a.holds)[0],
     H = [],
     dis = (level, what, then, fix) => H.push({ level, what, then, ...(fix ? { fix } : {}) });
   const s = {
@@ -291,6 +294,7 @@ export function campagne({ written = {}, title = "", regions, towns, armies, fac
       .concat(w.hidden?.length ? ["lords"] : []),
     auto,
   };
+  if (favori) favori.page.star = true; // the menu of the game always opens on somebody
   // ---- what stops the campaign
   const vraies = towns.filter((t) => !t.sans),
     fleuve = vraies.filter((t) => t.port?.fleuve).map((t) => t.en || t.nom);
@@ -324,6 +328,13 @@ export function campagne({ written = {}, title = "", regions, towns, armies, fac
         );
   if (vraies.length && !n)
     dis("know", "No region is drawn", "Each town takes the land nearest on foot.", { tool: "claim" });
+  if (n && tous.length > 1 && (n <= 6 || tous.length === 2))
+    dis(
+      "know",
+      "This campaign will be short",
+      `${n_(n, "region")}, ${n_(tous.length, "faction")}: all can be won in a few turns, and the others play theirs in a blink. More towns and more rivals make it last.`,
+      { tool: "town" },
+    );
   if (O.ruins.length)
     dis(
       "know",

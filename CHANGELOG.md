@@ -34,6 +34,21 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 - **Your maps have a menu**, the three dots on each card: rename, make a copy, show the folder, take off the list. Nothing in it erases a map.
 - **Something is wrong? Tell us**, in *Help*. It writes down what we need to know, you add a sentence, and you send it yourself.
 
+**The way to the game holds on: AXB2035 again, who went the whole way and wrote down everything**
+
+- **The game opens on more computers.** It closed at once on a computer without one small file, `steam_appid.txt`, which we never noticed because ours has it.
+- **Stop stops.** It closes the game that we opened, in a few seconds. Before, it only waited.
+- **No more endless wait.** If Steam is not signed in, if the game only shows a message, if Windows refuses to open it, or if it works for a quarter of an hour without an end, the page says it, and what to do.
+- **If The Cartographer itself closes** in the middle of a trip, the page tells you at once, instead of counting the time for ever.
+- **Your own list of mods is not touched any more.** We used to write in `user.script.txt`, and a trip cut short left our lines there: the game then closed by itself, even from Steam. We now give the game a list of ours, beside it.
+- **What a trip lends to the game always comes back**, even after a power cut: the next start takes our packs and our folders away, those of 0.4.0 too.
+- **In the menu, your campaign is seen whole.** Its picture hung over the right edge of the screen.
+- **The menu opens on your lord**, with his page, his army and the laurel of a good first choice. It showed `dy_race_name` and an empty page. The lord with the star in *Campaign* is the one, or the one you play.
+- **What you write about a lord shows in the menu.** The game reads it in another place than we thought.
+- **Towns bear their names**, on their banners and in the messages of the game.
+- **Vampires, Chaos and Skaven begin on a corrupted land**, as in the campaigns of the game. Their armies no longer wither at home.
+- **Antivirus.** The setup says who made it and what it is, and removes itself without the trick that looks like a virus. And there is a version without an installer, for whoever loses the first one.
+
 **Better**
 
 - **One map can hold all sixteen lands and every people.** After eight or so, the window used to refuse new objects. A picture that two lands share is now kept once, so the map is lighter too.

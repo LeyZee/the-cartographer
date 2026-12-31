@@ -1087,7 +1087,7 @@ const JEU = voyages(
   },
   DOUBLE?.M,
 );
-if (JEU.reveil()) console.log("The list of mods of the game was still ours: it is back as it was.");
+JEU.reveil().then((l) => l && console.log("A trip was cut short: the folder of the game is clean again."));
 async function exporte(k) {
   await ecris(k);
   const d = join(CARTES, k.nom, "export");
@@ -1643,7 +1643,7 @@ async function traite(q, r) {
   if (p[0] !== "api") return fichier(q, r, join(ICI, "app"), u.pathname === "/" ? "index.html" : u.pathname.slice(1));
   if (p[1] === "arret" && q.method === "POST") return json(r, await arret());
   if (p[1] === "version") {
-    if (q.method !== "POST") return json(r, VERSIONS.etat());
+    if (q.method !== "POST") return json(r, { ...VERSIONS.etat(), trouble: dernierEnnui() });
     const b = JSON.parse(await corps(q));
     if (b.look) return json(r, await VERSIONS.regarde());
     if (b.restart) {
@@ -2613,11 +2613,36 @@ if (autre) {
   await new Promise((r) => setTimeout(r, 300));
   process.exit(0);
 }
+const ENNUIS = join(CARTES, ".trouble.txt");
+/** an error that nobody caught : it is written down, and the map table lives on. The page "Tell us" adds the last one to what it sends */
+function ennui(e) {
+  console.error("Unexpected:", e);
+  try {
+    writeFileSync(
+      ENNUIS,
+      `${new Date().toISOString()} ${String(e?.stack || e)
+        .split("\n")
+        .slice(0, 4)
+        .map((l) => l.trim().replace(/\(?file:.*[\\/]/, "("))
+        .join(" | ")
+        .slice(0, 600)}\n`,
+    );
+  } catch {}
+}
+function dernierEnnui() {
+  try {
+    const t = readFileSync(ENNUIS, "utf8").trim();
+    return Date.now() - Date.parse(t.slice(0, 24)) < 3 * 864e5 ? t : null;
+  } catch {
+    return null;
+  }
+}
 const ecoute = () => S.listen(PORT, "127.0.0.1");
 S.once("listening", () => {
   mkdirSync(CARTES, { recursive: true });
   writeFileSync(CLE, JSON.stringify({ port: PORT, pid: process.pid }));
   process.off("uncaughtException", panne);
+  process.on("uncaughtException", (e) => ennui(e));
   setTimeout(balaie, 1500);
   VERSIONS.veille();
   if (!process.env.CARTOGRAPHE_WITHOUT_LOOK)
@@ -2649,7 +2674,7 @@ const fin = async () => {
   process.exit(0);
 };
 for (const s of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"]) process.on(s, fin);
-process.on("unhandledRejection", (e) => console.error("Unhandled:", e));
+process.on("unhandledRejection", (e) => ennui(e));
 process.on("exit", () => {
   fermeOeil();
   try {

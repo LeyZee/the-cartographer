@@ -153,6 +153,20 @@ try {
   const kept = JSON.parse(await readFile(join(D, "maps", "example", "play", "made.json"), "utf8"));
   ok("the pack stays beside the map", (await readdir(join(D, "maps", "example", "play"))).includes(kept.file));
   ok("no error in the page", !N.erreurs.length, N.erreurs.join(" | "));
+
+  await change({ op: "campaign", text: "A last sentence." });
+  await press(`document.querySelector("#boite .ferme")`);
+  await press(`document.querySelector("#actions .maitre")`);
+  await press(button("Make a mod"));
+  await press(box(".gros"));
+  await see("one more trip is on its way", `!!${box(".haltes .court")}`);
+  server.kill("SIGKILL");
+  await see(
+    "the program behind the window goes away: the page says it, and what to do",
+    `/closed by itself/.test(${box(".halte.mal h3")}?.textContent||"")&&!${box(".haltes .court")}&&!${button("Stop")}`,
+    20,
+  );
+  await picture("gone");
 } catch (e) {
   bad++;
   console.log("FAILED ", e.message);

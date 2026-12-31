@@ -291,13 +291,13 @@ with tempfile.TemporaryDirectory() as f:
     face = tables["frontend_faction_leaders"][0]
     ok(
         "his card is a copy under our name",
-        (face["key"], face["difficulty"]) == ("vale_wh_main_brt_bretonnia_leader", "hard"),
+        (face["key"], face["difficulty"]) == ("vale_wh_main_brt_bretonnia_leader", "easy"),
         face,
     )
     ok("and the menu finds it", start["start_pos_starting_general_options"][0]["frontend_faction_leader"] == face["key"])
     ok(
         "a new line is written as the game does",
-        words[f"frontend_faction_leaders_localised_description_{face['key']}"] == r"First line\nsecond",
+        words[f"frontend_faction_leaders_frontend_description_{face['key']}"] == r"First line\nsecond\nA hard start.",
     )
     letters = next(v for k, v in made.files.items() if k.endswith("letters.lua"))
     ok("the first message is his alone", f'["{BRT}"] = "vale_letter_wh_main_brt_bretonnia"' in letters, letters[:200])
@@ -306,7 +306,22 @@ with tempfile.TemporaryDirectory() as f:
 
     plain = {**SHEET, "lords": [{"key": BRT, "shown": True, "page": {"yours": [], "text": "Ours", "level": "easy"}}]}
     quiet = make(f, sheet=plain)
-    ok("a lord nobody wrote about keeps his own card", "frontend_faction_leaders" not in quiet.tables)
+    banners = {
+        f"start_pos_settlements_onscreen_name_{q['settlement_id']}{q['region']}" for q in quiet.start["start_pos_settlements"]
+    }
+    ok("each town bears its name on its banner", len(banners) == 4 and banners <= set(quiet.words), banners)
+    first = quiet.tables["frontend_faction_leaders"]
+    ok(
+        "the menu opens on one lord, with his laurel",
+        [(q["difficulty"], q["localised_description"]) for q in first]
+        == [("easy", "{{tr:frontend_faction_leaders_localised_description_king}}")],
+    )
+    scripts = {k.rsplit("/", 1)[1] for k in quiet.files if k.endswith(".lua")}
+    ok(
+        "each people starts with its corruption, and the menu makes room",
+        {"vale_corruption.lua", "vale_menu.lua"} <= scripts,
+        scripts,
+    )
     ok("and nobody gets a message", not any(k.endswith("letters.lua") for k in quiet.files))
     BST = "wh_dlc03_bst_beastmen"
     wild = make(f, {**TOWNS, "Birchwood": ((44, 14), "Beastmen", BST)}, armies=[])

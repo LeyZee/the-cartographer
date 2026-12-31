@@ -4,6 +4,8 @@
 
 Download **The-Cartographer-Setup.exe** below and double-click it. Windows 10 or 11, no administrator, no other program, and the game is not needed to draw. To play your map, you need the game, its free Assembly Kit, and CAIME: the page **Play my map** says what is missing, and where to find it. The other files are for the updates: you can leave them.
 
+**Your antivirus takes it away?** It happens to young programs that few people have and that nobody signed yet, and it happened to a player with version 0.4.0. Take **The-Cartographer-{version}-without-installer.zip** instead: no program of ours in it, only Node.js and Python, signed by their makers. Extract it, open *The Cartographer* in the folder. It finds the maps you already drew. Please [tell us](https://github.com/LeyZee/the-cartographer/issues) the name of the threat that Windows shows (Windows Security, Protection history): we send it to Microsoft. Never turn your antivirus off for us.
+
 **Windows will show a warning**, such as *Windows protected your PC*, because the file is not signed yet. If you took it from this page, click **More info**, then **Run anyway**. If you would rather not, the README explains how to run The Cartographer from its source.
 
 ### Good to know

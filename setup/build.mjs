@@ -58,10 +58,24 @@ const ico = readFileSync(join(ROOT, "app", "logo", "cartographer.ico")),
   logo = pictures.filter((p) => p.data.readUInt32BE(0) === 0x89504e47).sort((a, b) => b.side - a.side)[0];
 if (!logo) stop("The icon holds no PNG");
 writeFileSync(join(T, "logo.png"), logo.data);
-writeFileSync(
-  join(T, "Version.cs"),
-  `[assembly: System.Reflection.AssemblyVersion("${version}.0")]\n[assembly: System.Reflection.AssemblyFileVersion("${version}.0")]\n[assembly: System.Reflection.AssemblyInformationalVersion("${version}")]\n`,
-);
+// what Windows shows in the properties of each program, and what an antivirus reads first: who made it, and what it is
+const says = (title, words) =>
+  writeFileSync(
+    join(T, "Version.cs"),
+    Object.entries({
+      Title: title,
+      Description: words,
+      Company: "LeyZee",
+      Product: NAME,
+      Copyright: "LeyZee and contributors, GPL-3.0. github.com/LeyZee/the-cartographer",
+      Version: version + ".0",
+      FileVersion: version + ".0",
+      InformationalVersion: version,
+    })
+      .map(([k, v]) => `[assembly: System.Reflection.Assembly${k}("${v}")]\n`)
+      .join(""),
+  );
+says(NAME, "The Cartographer, a map editor for Total War: WARHAMMER III");
 const compile = (exe, luggage) =>
   run(join(NET, "csc.exe"), [
     "/nologo",
@@ -108,6 +122,7 @@ for (const n of readdirSync(ROOT))
 mkdirSync(join(APP, "setup"));
 copy(join(HERE, "news.json"), join(APP, "setup", "news.json"));
 copy(launcher, join(APP, "setup", `${NAME}.exe`));
+copy(join(HERE, "start.cmd"), join(APP, `Start ${NAME}.cmd`));
 
 // ---- Node.js and Python, as their authors publish them
 const node = after("--node") || process.execPath,
@@ -153,10 +168,33 @@ const label = {
 };
 writeFileSync(join(T, "luggage.json"), JSON.stringify(label));
 const exe = join(OUT, "The-Cartographer-Setup.exe");
+says(`${NAME} Setup`, "Installs The Cartographer, a map editor for Total War: WARHAMMER III");
 said = compile(exe, ["luggage.json", "app.zip", "runtime.zip"].map((n) => join(T, n)));
 if (said) console.log(said);
 copy(join(T, "app.zip"), join(OUT, `app-${version}.zip`));
 copy(join(T, "runtime.zip"), join(OUT, `runtime-${runtime}.zip`));
+// ---- the same tool without any program of ours, for whoever has an antivirus that takes the setup away: one extracts it, and opens it
+const BARE = join(T, "bare", NAME);
+copy(APP, join(BARE, "app"), (f) => !f.endsWith(".exe"));
+copy(RT, join(BARE, "runtime"));
+writeFileSync(join(BARE, "app", "portable.json"), "{}\n");
+writeFileSync(join(BARE, `${NAME}.cmd`), `@echo off\r\ncall "%~dp0app\\Start ${NAME}.cmd"\r\n`);
+writeFileSync(
+  join(BARE, "READ ME FIRST.txt"),
+  [
+    `${NAME} ${version}, without an installer`,
+    "",
+    "1. If you read this inside the ZIP: close it, right-click the ZIP, choose Extract All, and open the new folder.",
+    `2. Double-click "${NAME}" (the file with two small wheels). A black window goes down to the taskbar: leave it there.`,
+    "",
+    "It finds the maps you drew with the installed version, if you had one. It does not update itself: take the new ZIP when there is one.",
+    "Nothing here needs an administrator. To remove it, delete this folder.",
+    "",
+    "Questions: https://github.com/LeyZee/the-cartographer/issues",
+    "",
+  ].join("\r\n"),
+);
+zip(join(T, "bare"), join(OUT, `The-Cartographer-${version}-without-installer.zip`));
 writeFileSync(join(OUT, "update.json"), JSON.stringify({ ...label, app_file: `app-${version}.zip`, runtime_file: `runtime-${runtime}.zip` }, null, 2) + "\n");
 const made = readdirSync(OUT).filter((n) => n !== "making");
 writeFileSync(join(OUT, "SHA256SUMS.txt"), made.map((n) => `${sum(join(OUT, n))}  ${n}`).join("\n") + "\n");

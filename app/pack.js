@@ -69,6 +69,7 @@ export const SHELVES = [
   ["db/", "The tables", "One subject, one file, with the same name in every table."],
   ["text/db/", "The words", "Names, descriptions, messages."],
   ["script/campaign/{c}/", "The scripts", "Victories, and what happens turn after turn."],
+  ["script/frontend/mod/", "The place in the menu", "Slides the campaigns of the menu, so that yours is seen whole."],
   ["ui/frontend ui/campaign_images/", "The pictures of the menu", "What players see before they choose your map."],
   ["rigidmodels/campaign/", "Models of your own", "Only when your map has some."],
   ["sea/", "The sea and the rivers", "Where water shines, and which way it flows."],
@@ -107,7 +108,7 @@ export function inspect(files, k) {
           ? "You chose it. Other mods that touch it will not get along with yours."
           : "We never do that: it would break other mods. Tell us, it is our mistake.",
       );
-    if (!r && !a) dire("It stands on no shelf", "Left out of the pack.");
+    if (!r && !a) dire("It stands on no shelf", "Left out of the pack. Tell us, it is our mistake.");
     if (poubelle.test(q)) dire("A working file, which the game does not read", "Left out of the pack.");
     if (r && !a && k.prefix && !r[0].includes("{") && !q.split("/").pop().startsWith(k.prefix.toLowerCase()))
       dire(

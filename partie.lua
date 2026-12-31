@@ -11,7 +11,7 @@ local ROAD = {
 	{"campaign_select_new", "CcoCampaignMapPlayableAreaRecord" .. AREA, "button_campaign_entry"}
 };
 local DONE = "sbool_the_cartographer_opened";
-local step, tries, chosen, opened, tick = 0, 0, false, false, nil;
+local step, tries, chosen, opened, empty, tick = 0, 0, false, false, 0, nil;
 
 local function note(text)
 	pcall(function()
@@ -72,7 +72,10 @@ local function look()
 		end;
 	elseif not chosen then
 		local peoples = races(root);
-		if #peoples > 1 and #found == 0 and not opened then
+		if #found == 0 then empty = empty + 1; end;
+		if #peoples > 1 and #found == 0 and empty < 5 then		-- the menu opens on the people of the lord with a laurel, a moment later
+			opened = false;
+		elseif #peoples > 1 and #found == 0 and not opened then
 			press(peoples[1]); opened = true;
 		elseif #found == 1 and ALONE then
 			found[1]:SimulateLClick(); chosen = true;

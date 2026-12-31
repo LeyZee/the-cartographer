@@ -18,12 +18,20 @@ mkdirSync(join(U, "scripts"), { recursive: true });
 writeFileSync(join(G, "data", "a.pack"), "a");
 writeFileSync(join(G, "data", "b.pack"), "b");
 /** a game that lives for a few looks, and does what is asked while it is open */
-const jeu = ({ steam = true, starts = true, makes = 3, crash = false } = {}) => {
+const jeu = ({ steam = true, starts = true, makes = 3, crash = false, stays = 3, mb = 4000 } = {}) => {
   let vie = 0,
     t = 0,
-    lu = null;
+    lu = null,
+    tue = 0;
   return {
     lu: () => lu,
+    liste: null,
+    tue: () => tue,
+    weight: async () => mb,
+    kill: async () => {
+      tue++;
+      vie = 0;
+    },
     user: () => U,
     now: () => t,
     wait: async (ms) => {
@@ -31,10 +39,11 @@ const jeu = ({ steam = true, starts = true, makes = 3, crash = false } = {}) => 
       if (vie > 0) vie--;
     },
     open: async (n) => (n === "steam.exe" ? steam : vie > 0),
-    run: async (g) => {
+    run: async (g, mots) => {
       if (!starts) return;
-      vie = 3;
-      lu = readFileSync(L, "utf8");
+      vie = stays;
+      lu = mots;
+      jeu.liste = existsSync(L);
       const c = join(g, "data", "campaigns", "x_campaign"),
         m = join(g, "data", "campaign_maps", "x_map");
       [
@@ -43,7 +52,10 @@ const jeu = ({ steam = true, starts = true, makes = 3, crash = false } = {}) => 
         [m, "spd_data.esf"],
       ]
         .slice(0, makes)
-        .forEach(([d, n]) => writeFileSync(join(d, n), "new " + n));
+        .forEach(([d, n]) => {
+          mkdirSync(d, { recursive: true });
+          writeFileSync(join(d, n), "new " + n);
+        });
       if (crash) {
         mkdirSync(join(U, "crash_report"), { recursive: true });
         writeFileSync(join(U, "crash_report", "r"), "");
@@ -70,8 +82,9 @@ ok(
 );
 ok(
   "the game is asked for this campaign, with both packs, then to leave",
-  J.lu() ===
-    "mod a.pack;\nmod b.pack;\nprocess_campaign_startpos x_campaign;\nprocess_campaign_ai_map_data;\nquit_after_campaign_processing;\n",
+  !jeu.liste &&
+    J.lu() ===
+      "mod a.pack;\nmod b.pack;\nprocess_campaign_startpos x_campaign;\nprocess_campaign_ai_map_data;\nquit_after_campaign_processing;\n",
   J.lu(),
 );
 ok("the list of mods is back, letter for letter", readFileSync(L, "utf8") === MES);
@@ -102,6 +115,94 @@ ok(
   "stopped by the person",
   (await refus({ stop: () => true }, jeu())) === "You stopped it" && readFileSync(L, "utf8") === MES,
 );
+{
+  const s = jeu({ stays: 1e6 });
+  let n = 0;
+  ok(
+    "Stop closes the game that we opened",
+    (await refus({ stop: () => ++n > 6 }, s)) === "You stopped it" && s.tue() === 1 && s.now() < 30000,
+    s.now(),
+  );
+  const m = jeu({ stays: 1e6, mb: 60 });
+  ok(
+    "a game that only shows a message, without Steam: said within a minute, and closed",
+    /does not find Steam/.test(await refus({}, m)) && m.tue() === 1 && m.now() < 90000,
+    m.now(),
+  );
+  const l = jeu({ stays: 1e6 });
+  ok(
+    "a game that never ends is closed after a quarter of an hour",
+    /quarter of an hour/.test(await refus({}, l)) && l.tue() === 1 && readFileSync(L, "utf8") === MES,
+  );
+  const x = {
+    ...jeu(),
+    run: async () => {
+      throw Error("Windows did not let us open the game.");
+    },
+  };
+  ok(
+    "Windows refuses to open it: said, and the list is back",
+    /did not let us/.test(await refus({}, x)) && readFileSync(L, "utf8") === MES,
+  );
+  let k = 0;
+  const y = jeu({ stays: 1e6 }),
+    o = y.open;
+  y.open = async (n) => (n === "steam.exe" || k++ < 2 ? o(n) : null);
+  ok("Windows no longer answers: we do not wait for ever", /no longer says/.test(await refus({}, y)));
+  const g = { ...jeu(), signed: async () => false };
+  ok(
+    "nobody is signed in to Steam: said before the game opens",
+    /Nobody is signed in/.test(await refus({}, g)) && !g.lu(),
+  );
+  ok(
+    "the folder of the game is clean after each of them",
+    readdirSync(join(G, "data")).sort().join() === "a.pack,b.pack,campaign_maps,campaigns" &&
+      !readdirSync(join(G, "data", "campaigns")).length,
+    readdirSync(join(G, "data")),
+  );
+}
+{
+  const { leftovers } = await import("../leftovers.mjs"),
+    H = join(D, "maps"),
+    d = join(G, "data");
+  mkdirSync(join(H, "vale", "export"), { recursive: true });
+  writeFileSync(
+    join(H, "vale", "export", "campaign.json"),
+    JSON.stringify({ campaign: "vale_campaign", map: "vale_map", prefix: "vale" }),
+  );
+  const R = leftovers(H, () => G),
+    met = (...p) => {
+      mkdirSync(join(d, ...p.slice(0, -1)), { recursive: true });
+      writeFileSync(join(d, ...p), "x");
+      return join(d, ...p);
+    };
+  met("vale_names.pack");
+  met("vale_first_turn.pack");
+  met("vale_start.pack");
+  met("vale.pack");
+  met("other_start.pack");
+  met("campaigns", "mine", "startpos.esf");
+  mkdirSync(join(d, "campaigns", "vale_campaign"), { recursive: true });
+  R.lend(met("campaign_maps", "gone_map", "hlp_data.esf"));
+  writeFileSync(join(G, "the_cartographer_run.txt"), "x");
+  const parti = R.sweep();
+  ok(
+    "a trip cut short leaves nothing in the game",
+    !["vale_names.pack", "vale_first_turn.pack", "vale_start.pack"].some((f) => existsSync(join(d, f))) &&
+      !existsSync(join(d, "campaign_maps", "gone_map")) &&
+      !existsSync(join(d, "campaigns", "vale_campaign")) &&
+      !existsSync(join(G, "the_cartographer_run.txt")) &&
+      parti.length === 5,
+    parti,
+  );
+  ok(
+    "the mod of the person and the files of others stay",
+    ["vale.pack", "other_start.pack"].every((f) => existsSync(join(d, f))) &&
+      existsSync(join(d, "campaigns", "mine", "startpos.esf")),
+  );
+  ok("asked twice, nothing more goes", !R.sweep().length);
+  for (const f of ["vale.pack", "other_start.pack", "campaigns"]) rmSync(join(d, f), { recursive: true });
+}
 const noir = {
   ...jeu(),
   run: async () => {
@@ -122,10 +223,10 @@ ok("asked twice, nothing more happens", !back(noir) && readFileSync(L, "utf8") =
     la = "";
   const M = { ...jeu(), plain: () => P },
     court = M.run;
-  M.run = async (g) => {
-    lu = readFileSync(L, "utf8");
+  M.run = async (g, mots) => {
+    lu = mots;
     la = readdirSync(join(P, "The Cartographer")).join();
-    await court(g);
+    await court(g, mots);
     writeFileSync(join(g, "the_cartographer.txt"), "campaign opened");
   };
   let dit = "";

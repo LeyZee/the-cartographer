@@ -689,11 +689,18 @@ namespace Cartographer
             tell(1);
         }
 
-        /// <summary>A program cannot remove its own file while it runs: Windows does it, two seconds after it has left. Only this file, then its folder if it is empty.</summary>
+        /// <summary>A program cannot erase its own file while it runs, but Windows lets it move away: it goes to the folder of temporary files, which Windows empties. Then its own folder goes, if nothing is left in it.</summary>
         public void RemoveSelf()
         {
             if (!string.Equals(Assembly.GetExecutingAssembly().Location, Exe, StringComparison.OrdinalIgnoreCase)) return;
-            Process.Start(new ProcessStartInfo("cmd.exe", "/d /c ping 127.0.0.1 -n 3 >nul & del /f \"" + Exe + "\" & rmdir \"" + Dir + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() });
+            try
+            {
+                Directory.SetCurrentDirectory(Path.GetTempPath());
+                File.Move(Exe, Path.Combine(Path.GetTempPath(), "The-Cartographer-removed-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".tmp"));
+                if (!Directory.EnumerateFileSystemEntries(Dir).Any()) Directory.Delete(Dir);
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
 
         // ------------------------------------------------------------ the game, only to say it

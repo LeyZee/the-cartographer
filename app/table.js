@@ -9,7 +9,10 @@ export const poste = (nom, a, b, type) =>
     body: type ? b : JSON.stringify(b || {}),
   })
     .catch(() => {
-      throw Object.assign(Error("The map table does not answer"), { reseau: true });
+      throw Object.assign(
+        Error("The Cartographer does not answer. Close this window, then open it again: your map is safe"),
+        { reseau: true },
+      );
     })
     .then(async (r) => {
       if (!r.ok) throw Object.assign(Error((await r.json()).error), { code: r.status });

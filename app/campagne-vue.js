@@ -265,7 +265,12 @@ export function campaignSheet(o) {
         dur = html("div", { class: "durete", role: "radiogroup", "aria-label": "How hard is it to play them?" }),
         etoile = html(
           "button",
-          { class: "etoile", role: "switch", onclick: () => page(l0, { star: !l().page.star }) },
+          {
+            class: "etoile",
+            role: "switch",
+            title: "The menu of the game opens on them, with a laurel beside their name. One lord at a time.",
+            onclick: () => page(l0, { star: !l().page.star }),
+          },
           html("i", { "aria-hidden": "true" }, "\u2605"),
           html("span", {}, "A good first choice"),
         );

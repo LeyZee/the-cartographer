@@ -83,6 +83,11 @@ One file installs everything. You need **Windows 10 or 11**, and no administrato
 **Why this warning?** Windows shows it for a program that it does not know yet and that has no signature, a kind of seal that says who made it. We do not have one yet. The warning does not mean
 that something bad was found, and it does not prove that the file is safe either: take it from this page only. The code is all here, and you can [run it from the source](#from-the-source) instead.
 
+**Your antivirus says it is a virus, or the file disappears?** It happened to a player with version 0.4.0. An antivirus is wary of a young program that few people have and that nobody signed. We looked for the threat with Microsoft's own scanner: it finds none, but Windows also asks its servers,
+and their answer changes from one day to the next. **Do not turn your antivirus off for us.** Take the version **without an installer** instead: on [the page of the last version](https://github.com/LeyZee/the-cartographer/releases/latest), the file that ends in `without-installer.zip`. Extract it, then
+open *The Cartographer* in the folder. No program of ours runs in it, only Node.js and Python, each signed by its makers, and it finds the maps that you already drew. It does not update itself.
+And [tell us](https://github.com/LeyZee/the-cartographer/issues/new/choose) the name of the threat that Windows shows, in *Windows Security*, then *Protection history*: we send it to Microsoft.
+
 > [!WARNING]
 > **This is a trial version.** We have tried this setup on our own computer, and on a new Windows machine of GitHub. It has not yet run on many different computers. If it stops, it says why, and your computer stays as it was.
 > [Tell us](https://github.com/LeyZee/the-cartographer/issues/new/choose) what it said: a beginner's question is a good question.
@@ -101,7 +106,8 @@ like, and open The Cartographer again to come back to it.
 - **Biome.** One brush paints a whole land: its ground, its woods, its rocks, its mountains, its snow. Sixteen lands, each measured on the game's own map.
 - **Seals.** Nine small steps, from bare land to the game. You always see where you are, and *Show me* takes the right tool out.
 - **Scenes.** Thirty-two small places to set down in one click. Compose your own, keep them, share them.
-- **Nothing hidden.** Your version and the next one, where your tools are, how much time is left. Thanks to AXB2035, who told us where he had to guess.
+- **A surer way to the game.** The game opens on more computers, *Stop* stops, the menu opens on your lord, towns bear their names, vampires begin on corrupted land.
+- **Nothing hidden.** Your version and the next one, where your tools are, how much time is left. Thanks to AXB2035, who went the whole way and told us where he had to guess.
 
 <p align="center"><img src="images/lands.jpg" alt="Six photographs of the game, each a land painted with one brush: Bretonnia, the Empire, the dwarf mountains, Lustria, Grand Cathay and the Chaos Wastes" width="100%"></p>
 <p align="center"><sub>Six lands painted with <i>Biome</i>, then played: these pictures come from WARHAMMER III.</sub></p>
