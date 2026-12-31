@@ -689,18 +689,47 @@ namespace Cartographer
             tell(1);
         }
 
-        /// <summary>A program cannot erase its own file while it runs, but Windows lets it move away: it goes to the folder of temporary files, which Windows empties. Then its own folder goes, if nothing is left in it.</summary>
+        /// <summary>A program cannot erase its own file while it runs, but Windows lets it move away: it goes to the folder of temporary files, which Windows empties. Then its own folder goes, if nothing is left in it. On another disk it cannot move: a copy of it, in the same folder of temporary files, erases it once it has closed.</summary>
         public void RemoveSelf()
         {
             if (!string.Equals(Assembly.GetExecutingAssembly().Location, Exe, StringComparison.OrdinalIgnoreCase)) return;
+            string temp = Path.GetTempPath(), away = Path.Combine(temp, "The-Cartographer-removed-" + DateTime.Now.ToString("yyyyMMddHHmmss"));
             try
             {
-                Directory.SetCurrentDirectory(Path.GetTempPath());
-                File.Move(Exe, Path.Combine(Path.GetTempPath(), "The-Cartographer-removed-" + DateTime.Now.ToString("yyyyMMddHHmmss") + ".tmp"));
-                if (!Directory.EnumerateFileSystemEntries(Dir).Any()) Directory.Delete(Dir);
+                Directory.SetCurrentDirectory(temp);
+                if (string.Equals(Path.GetPathRoot(Path.GetFullPath(temp)), Path.GetPathRoot(Exe), StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Move(Exe, away + ".tmp");
+                    if (!Directory.EnumerateFileSystemEntries(Dir).Any()) Directory.Delete(Dir);
+                    return;
+                }
+                File.Copy(Exe, away + ".exe");
+                Process.Start(new ProcessStartInfo(away + ".exe", "/gone=\"" + Exe + "\"") { UseShellExecute = false, WorkingDirectory = temp });
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
+        }
+
+        /// <summary>The copy that waits: it erases the program it was copied from, and nothing else.</summary>
+        public static int Gone(string exe)
+        {
+            var me = new FileInfo(Assembly.GetExecutingAssembly().Location);
+            string dir = Path.GetDirectoryName(Path.GetFullPath(exe));
+            if (Path.GetFileName(exe) != Name + ".exe" || File.Exists(Path.Combine(dir, "installed.json"))) return 1;
+            for (int i = 0; i < 100; i++)
+            {
+                try
+                {
+                    var it = new FileInfo(exe);
+                    if (it.Exists) { if (it.Length != me.Length) return 1; it.Delete(); }
+                    if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+                    return 0;
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                Thread.Sleep(100);
+            }
+            return 1;
         }
 
         // ------------------------------------------------------------ the game, only to say it

@@ -46,6 +46,7 @@ namespace Cartographer
                 }
                 else words.Add(a);
             if (Flags.ContainsKey("lang")) Words.Language = Flags["lang"] == "fr" ? "fr" : "en";
+            if (Flags.ContainsKey("gone")) return Place.Gone(Flags["gone"]);
             bool setup = Place.HasLuggage;
             if (Flags.ContainsKey("outlines")) return Panel.Outlines(Flags["outlines"]);
             if (Flags.ContainsKey("pictures")) return Panel.Pictures(Flags["pictures"], Flags.ContainsKey("scale") ? double.Parse(Flags["scale"], System.Globalization.CultureInfo.InvariantCulture) : 1);
