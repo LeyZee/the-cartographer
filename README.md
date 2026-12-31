@@ -4,7 +4,7 @@
 
 <p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.4.0, one file, 65 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
 
-<p align="center"><img src="images/window.jpg" alt="The window of The Cartographer on its example map: mountains, a lake, a river, a castle, and the tools around them" width="900"></p>
+<p align="center"><img src="images/window.jpg" alt="The window of The Cartographer on its example map: mountains, a lake, a river, a castle. The Biome brush is in hand, with its lands on a shelf below, and the seals on the right say what comes next" width="900"></p>
 
 <p align="center"><b>See it in 90 seconds</b><br><sub>The long take in the middle is real, uncut and at normal speed. It was filmed with version 0.3.0. Since then, one red button takes a map to the game.</sub></p>
 

@@ -27,10 +27,6 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Path = System.IO.Path;
 
-[assembly: AssemblyTitle("The Cartographer")]
-[assembly: AssemblyProduct("The Cartographer")]
-[assembly: AssemblyCompany("LeyZee")]
-[assembly: AssemblyCopyright("GPL-3.0, LeyZee and contributors")]
 
 namespace Cartographer
 {
