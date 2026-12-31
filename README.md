@@ -13,7 +13,7 @@ https://github.com/user-attachments/assets/95314e1b-cdd5-4dee-8190-e7c027ef25a6
 <p align="center"><b>Free and open source</b> · <b>Windows</b> · <b>The game is not needed to draw</b> · <b>English and French</b></p>
 
 > [!IMPORTANT]
-> **Early version.** You draw a map, you press **Play my map**, and it becomes a campaign of the game. That last part is brand new, and it has only run on our own computer:
+> **Early version.** You draw a map, you press **Play my map**, and it becomes a campaign of the game. That last part is young, and few people have tried it:
 > [what works, what does not](#what-works-what-does-not) tells you exactly where we are.
 
 <!-- reread: 0.5.0 -->

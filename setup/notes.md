@@ -1,4 +1,4 @@
-**An early version, to try and to tell us what goes wrong.** You can draw a whole campaign map for WARHAMMER III with your mouse. Then press **Play my map**: it becomes a campaign of the game. That part is brand new, and it has only run on our own computer.
+**An early version, to try and to tell us what goes wrong.** You can draw a whole campaign map for WARHAMMER III with your mouse. Then press **Play my map**: it becomes a campaign of the game. That part is young. A dozen very different maps have made the trip on our computer, and few people have tried it on theirs.
 
 ### Install
 

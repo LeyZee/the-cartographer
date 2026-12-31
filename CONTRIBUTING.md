@@ -6,7 +6,7 @@ Thank you for coming to the table. English is the common language here, and simp
 
 - **Report a bug** with the bug form. The three things that help most: what you did, what you expected, what happened.
 - **Ask for a feature** with the request form. Describe the moment when you missed it, not only the button you imagine.
-- **Play your map, and tell us.** The red button has only run on our own computer. *It worked* is news too. If it stopped, press **Read the report** and copy what it says.
+- **Play your map, and tell us.** Few people have pressed the red button so far. *It worked* is news too. If it stopped, press **Read the report** and copy what it says.
 - **Test in the game.** Times of march, sizes of towns, widths of passes: a number measured in WARHAMMER III beats our guess.
 
 ## With code
