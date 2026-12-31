@@ -1,6 +1,6 @@
 // climats.test.mjs - the climates of the game: a desert painted on the ground is a desert for the armies, and a jungle chosen by hand slows them.
 import assert from "node:assert/strict";
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, terrainDeMarche } from "../app/noyau.js";
 import { CLIMATS, PRIX, TERRE, climatsDe, climatsPeints } from "../app/climats.js";
 import { lieuP } from "../app/regions.js";

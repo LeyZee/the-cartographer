@@ -1,5 +1,5 @@
 // node tests/rules.test.mjs : snow, corruption, climate, losses and battlefields, painted over what the land says
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, controles } from "../app/noyau.js";
 import { caseP, classeP, lieuP } from "../app/regions.js";
 import {

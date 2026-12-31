@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { cp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, charge, exemple } from "../charger.mjs";
+import { ICI, charge, exemple } from "../server/charger.mjs";
 import { Carte, controles } from "../app/noyau.js";
 import { dedans, voyage } from "../app/land.js";
 import { caseP, lieuP } from "../app/regions.js";
@@ -81,7 +81,7 @@ const refuse = (c, nom, o, mot) => {
 };
 try {
   // ---- an island on the open sea, with a harbour, a town, a wood, a range and a road
-  const r = spawnSync(process.execPath, [join(ICI, "nouvelle.mjs"), "isle", "140", "110", "island"], {
+  const r = spawnSync(process.execPath, [join(ICI, "server/nouvelle.mjs"), "isle", "140", "110", "island"], {
     env: { ...process.env, CARTOGRAPHE_CARTES: D },
     encoding: "utf8",
   });

@@ -5,11 +5,11 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { ICI, charge, exemple } from "../charger.mjs";
+import { ICI, charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 import { dessine } from "../app/minicarte.js";
-import { ecris, png, taille } from "../minicarte.mjs";
-import { calque, change, lisPng, mets, pose } from "../retouches.mjs";
+import { ecris, png, taille } from "../server/minicarte.mjs";
+import { calque, change, lisPng, mets, pose } from "../server/retouches.mjs";
 import { debout } from "./navigateur.mjs";
 const D = await mkdtemp(join(tmpdir(), "cartographe-copie-")),
   PORT = 4546,

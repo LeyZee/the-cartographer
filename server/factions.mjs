@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { jeuDuKit } from "./reglages.mjs";
-import { PEUPLES, peupleDeCle } from "./app/peuples.js";
+import { PEUPLES, peupleDeCle } from "../app/peuples.js";
 const EMPIRES = "wh3_main_combi",
   BALISES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 /** the rows of a table of the kit, with only the columns asked for */

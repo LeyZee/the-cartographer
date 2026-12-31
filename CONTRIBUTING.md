@@ -18,22 +18,34 @@ Thank you for coming to the table. English is the common language here, and simp
 
 ## Where things are
 
+| Folder | What is in it |
+|---|---|
+| `app/` | The window: what you see and what you click |
+| `server/` | The program behind the window: the maps, the AI, the trip to the game |
+| `engine/` | Python: from a map to the files of the game, and from the game to the window |
+| `setup/` | Makes the setup, one file |
+| `tests/` | Over eighty of them |
+| `tools/` | Writes the documentation and draws the shields |
+| `docs/`, `images/` | Every tool and every gesture, page by page, and the pictures of the README |
+
+Two small files stay at the root, `serveur.mjs` and `mcp.mjs`. They are doors: the installed program and the AI assistants look for them there.
+
 | File | Role |
 |---|---|
-| `serveur.mjs` | Keeps the maps and their history, runs the checks, serves the window |
-| `mcp.mjs` | The same gestures, for an AI |
+| `server/serveur.mjs` | Keeps the maps and their history, runs the checks, serves the window |
+| `server/mcp.mjs` | The same gestures, for an AI |
 | `app/noyau.js` | Every gesture and most checks. **The same code runs in the window and in the server.** |
 | `app/rendu.js`, `app/parchemin.js` | The 3D view and the parchment map |
 | `app/interface.js`, `app/style.css`, `app/icones.js` | The window, its look, its icons |
 | `engine/export.py`, `engine/map_folder.py` | From a map to an export folder, and the format of that folder |
 | `engine/extract.py`, `engine/models.py`, `engine/game.py` | From an export folder and your own game to a map with real models |
-| `voyage.mjs`, `trip.mjs`, `play.mjs`, `needs.mjs` | **Play my map**: the trip as the page follows it, its steps with CAIME, AtlasWH3 and RPFM, what the page shows, what is missing |
-| `start.mjs`, `partie.lua` | The game: it computes the first turn, then opens on the map. The list of mods comes back as it was |
-| `pack-make.mjs`, `rpfm.mjs`, `app/pack.js` | One clean pack: its shelves, its names, what must never be in it |
+| `server/voyage.mjs`, `server/trip.mjs`, `server/play.mjs`, `server/needs.mjs` | **Play my map**: the trip as the page follows it, its steps with CAIME, AtlasWH3 and RPFM, what the page shows, what is missing |
+| `server/start.mjs`, `server/partie.lua` | The game: it computes the first turn, then opens on the map. The list of mods comes back as it was |
+| `server/pack-make.mjs`, `server/rpfm.mjs`, `app/pack.js` | One clean pack: its shelves, its names, what must never be in it |
 | `engine/play.py`, `hexes.py`, `campaign.py`, `terry.py`, `finish.py` | The hexes, the tables, the land and the last files of that pack |
 | `engine/prepare_render.py`, `engine/render.py` | The *Fine render*, made by Blender |
-| `reglages.mjs` | Where the other programs are |
-| `exemple.mjs`, `shields.mjs` | Draw the example map and the shields |
+| `server/reglages.mjs` | Where the other programs are |
+| `server/exemple.mjs`, `tools/shields.mjs` | Draw the example map and the shields |
 
 Many names are in French, because the project was born there. `noyau` is the core, `rendu` the rendering, `parchemin` the parchment, `serveur` the server,
 `reglages` the settings, `exemple` the example. In a map, `relief` holds the heights, `sols` the grounds, `arbres` the trees and `eau` the water. New

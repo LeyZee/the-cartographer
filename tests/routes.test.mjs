@@ -1,5 +1,5 @@
 // node tests/routes.test.mjs [map] : a road found again under the hand, led another way, wiped off ; undone, the map is the same to the bit.
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, routeEn, chemin, devient, courbe } from "../app/noyau.js";
 import { createHash } from "node:crypto";
 await exemple();

@@ -1,5 +1,5 @@
 // traits.test.mjs - a stroke painted live and the same stroke played again from its list must give the same map, to the last pixel ; and one undo takes it all back.
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, bandes, bassin, coursDe, lacEn, liens, place, veille } from "../app/noyau.js";
 await exemple();
 const nom = process.argv[2] || "example",

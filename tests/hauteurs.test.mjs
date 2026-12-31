@@ -4,9 +4,9 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, charge, exemple } from "../charger.mjs";
+import { ICI, charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
-import { litGeoTif, litPng, pose } from "../hauteurs.mjs";
+import { litGeoTif, litPng, pose } from "../server/hauteurs.mjs";
 let rates = 0;
 const ok = (n, v, d = "") => {
     if (!v) rates++;
@@ -207,7 +207,7 @@ try {
   await writeFile(g, png);
   await writeFile(join(D, "bad.tif"), "nothing");
   const fait = (n, ...a) =>
-    spawnSync(process.execPath, [join(ICI, "nouvelle.mjs"), n, "120", "80", "heights", "example", "", ...a], {
+    spawnSync(process.execPath, [join(ICI, "server/nouvelle.mjs"), n, "120", "80", "heights", "example", "", ...a], {
       env: { ...process.env, CARTOGRAPHE_CARTES: D },
       encoding: "utf8",
     });

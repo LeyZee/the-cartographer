@@ -1,7 +1,7 @@
 // navigateur.mjs - a hidden Edge with a real mouse and keyboard, for the tests. ferme() always closes what was opened.
 import { spawn } from "node:child_process";
-import { fermeProfil } from "../fermer.mjs";
-import { manque, programme } from "../reglages.mjs";
+import { fermeProfil } from "../server/fermer.mjs";
+import { manque, programme } from "../server/reglages.mjs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

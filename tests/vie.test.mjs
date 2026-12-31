@@ -1,5 +1,5 @@
 // the fires, smokes, mists, lights and sounds that are placed like objects : node tests/vie.test.mjs
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 import { cherche, fiche, GENRES } from "../app/objets.js";
 import { COMPTES, VIE, pourLeJeu, semblant, vie } from "../app/vie.js";

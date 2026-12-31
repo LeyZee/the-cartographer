@@ -1,5 +1,5 @@
 // jeu.test.mjs - what the map hands to the game is what it shows : the ground under the roads, the thread of a road, bare walls, towns in ruins.     node tests/jeu.test.mjs
-import { charge } from "../charger.mjs";
+import { charge } from "../server/charger.mjs";
 import { Carte, filDeRoute, solDuJeu } from "../app/noyau.js";
 import { enRuine } from "../app/regions.js";
 let rates = 0;

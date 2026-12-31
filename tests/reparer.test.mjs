@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
 import { attend, debout, navigateur } from "./navigateur.mjs";
 const D = await mkdtemp(join(tmpdir(), "cartographe-reparer-")),
   PORT = 4554,

@@ -4,10 +4,10 @@ import { createServer } from "node:net";
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
 import { Carte, centreDe, hexDe } from "../app/noyau.js";
-import { charge } from "../charger.mjs";
-import { GUIDE, REMEDES } from "../guide.mjs";
+import { charge } from "../server/charger.mjs";
+import { GUIDE, REMEDES } from "../server/guide.mjs";
 const D = await mkdtemp(join(tmpdir(), "cartographe-copie-")),
   PORT = await new Promise((r) => {
     const s = createServer().listen(0, "127.0.0.1", () => {
@@ -166,7 +166,7 @@ try {
   r = await dit("undo", { count: 1 });
   ok("undo by code", /Taken back/.test(r.j.text), r.j.text);
   // ---- what a new AI stumbled on, on the 24th of December : the map in use, names made in the same list, every refusal at once, a whole region in one go, a clean stop
-  const { RECETTE } = await import("../guide.mjs"),
+  const { RECETTE } = await import("../server/guide.mjs"),
     m = "my-map",
     gestures = RECETTE.gestures.map(([tool, args]) => ({ tool, args }));
   r = await cmd(["new_map", "-"], JSON.stringify(RECETTE.map));

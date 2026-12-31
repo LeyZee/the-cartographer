@@ -738,7 +738,7 @@ namespace Cartographer
             kit = false;
             try
             {
-                var i = new ProcessStartInfo(Node, "--input-type=module -e \"import { machine } from './reglages.mjs'; const m = machine(); console.log((m.game.path ? 1 : 0) + ' ' + (m.kit.path ? 1 : 0))\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, WorkingDirectory = App };
+                var i = new ProcessStartInfo(Node, "--input-type=module -e \"import { machine } from './server/reglages.mjs'; const m = machine(); console.log((m.game.path ? 1 : 0) + ' ' + (m.kit.path ? 1 : 0))\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, WorkingDirectory = App };
                 using (var p = Process.Start(i))
                 {
                     string s = p.StandardOutput.ReadToEnd().Trim();

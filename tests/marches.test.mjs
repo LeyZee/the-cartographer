@@ -1,5 +1,5 @@
 // marches.test.mjs - march times that move under the hand.     node tests/marches.test.mjs [map, for the time it takes]
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, trajet } from "../app/noyau.js";
 import { ecarts, entre, temps } from "../app/marches.js";
 let rates = 0;

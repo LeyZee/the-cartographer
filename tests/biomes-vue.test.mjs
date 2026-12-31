@@ -3,9 +3,9 @@ import { spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
 import { attend, debout, jusqua, navigateur } from "./navigateur.mjs";
-import { balaie } from "../fermer.mjs";
+import { balaie } from "../server/fermer.mjs";
 const IM = process.argv[2] === "-" ? "" : process.argv[2],
   PORT = 4561,
   U = `http://127.0.0.1:${PORT}`;

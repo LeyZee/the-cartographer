@@ -2,7 +2,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, bilanRase, devantLame, sousRase } from "../app/noyau.js";
 const D = await mkdtemp(join(tmpdir(), "cartographe-rase-"));
 let faux = 0;

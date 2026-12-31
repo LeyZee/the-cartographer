@@ -1,5 +1,5 @@
 // regions.test.mjs - the land shared among the towns, borders painted by hand, provinces, and what the checks say of a bad division.   node tests/regions.test.mjs [map]
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, controles } from "../app/noyau.js";
 import {
   alertesRegions,

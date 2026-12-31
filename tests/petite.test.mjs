@@ -3,9 +3,9 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { charge, ICI } from "../charger.mjs";
+import { charge, ICI } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
-import { RECETTE } from "../guide.mjs";
+import { RECETTE } from "../server/guide.mjs";
 let rates = 0;
 const ok = (n, v, d = "") => {
     if (!v) rates++;
@@ -51,7 +51,7 @@ globalThis.OffscreenCanvas = class {
 const { colis } = await import("../app/petite.js"),
   err = console.error;
 try {
-  const r = spawnSync(process.execPath, [join(ICI, "nouvelle.mjs"), "small", "60", "50"], {
+  const r = spawnSync(process.execPath, [join(ICI, "server/nouvelle.mjs"), "small", "60", "50"], {
     env: { ...process.env, CARTOGRAPHE_CARTES: D },
     encoding: "utf8",
   });

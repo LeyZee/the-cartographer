@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { POSE } from "./reglages.mjs";
-const ICI = dirname(fileURLToPath(import.meta.url)),
+const ICI = dirname(dirname(fileURLToPath(import.meta.url))),
   SITE = "https://github.com/LeyZee/the-cartographer",
   FLUX = /^http:\/\/127\.0\.0\.1:/.test(process.env.CARTOGRAPHER_FEED || "")
     ? process.env.CARTOGRAPHER_FEED

@@ -248,7 +248,7 @@ export async function copie(cartes, nom, r = racine()) {
     await va(de, a, true);
     await renomme(cartes, n, titre);
     const im = join(a, "images", "card.jpg"),
-      ex = join(import.meta.dirname, "app", "example-card.jpg");
+      ex = join(join(import.meta.dirname, ".."), "app", "example-card.jpg");
     if (nom === "example" && !existsSync(im) && existsSync(ex)) {
       await mkdir(join(a, "images"), { recursive: true });
       await copyFile(ex, im);

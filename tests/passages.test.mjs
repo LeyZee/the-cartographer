@@ -1,5 +1,5 @@
 // passages.test.mjs - who crosses a river : wading takes 86 % of a turn, a bridge almost nothing, a closed river nobody ; and what a river cuts off is said.
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import {
   Carte,
   controles,

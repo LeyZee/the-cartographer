@@ -3,9 +3,9 @@ import { spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
 import { attend, debout, navigateur } from "./navigateur.mjs";
-import { balaie } from "../fermer.mjs";
+import { balaie } from "../server/fermer.mjs";
 let rates = 0;
 const ok = (n, v, d = "") => {
     if (!v) rates++;

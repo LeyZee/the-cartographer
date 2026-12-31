@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { charge, ICI } from "../charger.mjs";
+import { charge, ICI } from "../server/charger.mjs";
 import { Carte, RIVAGE, bandes, nappe } from "../app/noyau.js";
 import { PLAGE, plageDuQuai } from "../app/cotes.js";
 import { autour } from "../app/regions.js";
@@ -14,7 +14,7 @@ const ok = (n, v, d = "") => {
   },
   D = mkdtempSync(join(tmpdir(), "cartographe-nappe-"));
 try {
-  const r = spawnSync(process.execPath, [join(ICI, "nouvelle.mjs"), "isle", "120", "90", "island"], {
+  const r = spawnSync(process.execPath, [join(ICI, "server/nouvelle.mjs"), "isle", "120", "90", "island"], {
     env: { ...process.env, CARTOGRAPHE_CARTES: D },
     encoding: "utf8",
   });

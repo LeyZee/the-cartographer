@@ -1,5 +1,5 @@
 // node tests/noyau.test.mjs : every gesture on the example map, undone and redone, must give back the same map to the bit.
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, controles, trajet } from "../app/noyau.js";
 import { createHash } from "node:crypto";
 await exemple();

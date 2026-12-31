@@ -1,6 +1,6 @@
 // factions.test.mjs - who can hold a region: the list read in the tables of a kit, and what the region keeps of the choice.   node tests/factions.test.mjs
-import { factions, factionsDe, lignes } from "../factions.mjs";
-import { charge, exemple } from "../charger.mjs";
+import { factions, factionsDe, lignes } from "../server/factions.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 let rates = 0;
 const ok = (n, v, d = "") => {

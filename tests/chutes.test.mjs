@@ -3,8 +3,8 @@ import { spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
-import { balaie } from "../fermer.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
+import { balaie } from "../server/fermer.mjs";
 import { attend, navigateur } from "./navigateur.mjs";
 const D = await mkdtemp(join(tmpdir(), "cartographe-chutes-")),
   PORT = 4541,

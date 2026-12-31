@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
 import { attend, navigateur } from "./navigateur.mjs";
 const IM = process.argv[2],
   D = await mkdtemp(join(tmpdir(), "cartographe-copie-")),

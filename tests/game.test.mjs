@@ -2,7 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { programme } from "../reglages.mjs";
+import { programme } from "../server/reglages.mjs";
 
 let bad = 0;
 for (const name of ["hexes", "terry", "kit", "library", "sea", "battles", "campaign", "words"]) {

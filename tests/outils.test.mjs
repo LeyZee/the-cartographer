@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
 const D = await mkdtemp(join(tmpdir(), "cartographe-copie-")),
   PORT = await new Promise((r) => {
     const s = createServer().listen(0, "127.0.0.1", () => {

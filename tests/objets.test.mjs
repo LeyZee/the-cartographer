@@ -1,9 +1,9 @@
 // how an object is held : its three rotations, its sizes, its height, what it leans on. And the names and the search of the library
 import { rejoue } from "../app/calque.js";
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, couchee, dressee } from "../app/noyau.js";
 import { cherche, feuxDe, fiche } from "../app/objets.js";
-import { pose } from "../projet.mjs";
+import { pose } from "../server/projet.mjs";
 let rates = 0;
 const ok = (n, v, d = "") => {
     v || rates++;

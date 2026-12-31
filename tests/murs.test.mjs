@@ -1,5 +1,5 @@
 // murs.test.mjs - can a wall be walked round ? A made-up wall across a made-up pass, whose cliffs are moved away, lowered, or cut by a ledge.   node tests/murs.test.mjs
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 import { mesureMurs } from "../app/murs.js";
 await exemple();

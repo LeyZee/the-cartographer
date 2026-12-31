@@ -1,5 +1,5 @@
 // play.test.mjs - what "Play my map" says and offers, for a computer that has nothing, one that has everything, and a road that stops. No game, no browser.
-import { assez, caime, helpers, memory, needsOf, WANTED } from "../needs.mjs";
+import { assez, caime, helpers, memory, needsOf, WANTED } from "../server/needs.mjs";
 import { join } from "node:path";
 let mal = 0;
 const ok = (n, v, d = "") => {
@@ -192,7 +192,7 @@ ok(
 p = page({ needs: { ...pret, helpers: { state: "missing", size: 1, error: "GitHub does not answer." } } });
 ok("a fetch that failed says why", /GitHub does not answer/.test(p.mots) && p.bouton("Try again"));
 // what the map table keeps, and where a trip stands
-const { choose, choices, halteDe, runOf } = await import("../play.mjs"),
+const { choose, choices, halteDe, runOf } = await import("../server/play.mjs"),
   { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } = await import("node:fs"),
   { tmpdir } = await import("node:os"),
   D = mkdtempSync(join(tmpdir(), "Élodie's Łódź ")),
@@ -278,7 +278,7 @@ r = runOf({
 });
 ok("a place is shown on the map", r.stopped.at?.join() === "12,34" && r.stopped.show, r);
 // the two helpers : the seal of each file, a file that lies, and what is there already is left alone
-const { fetchHelpers } = await import("../needs.mjs"),
+const { fetchHelpers } = await import("../server/needs.mjs"),
   { createHash } = await import("node:crypto"),
   { spawnSync } = await import("node:child_process"),
   z = join(D, "a.zip");
@@ -330,7 +330,7 @@ if (process.platform !== "win32" && spawnSync("zip", ["-v"]).status === 0) {
 }
 {
   const { part, left } = await import("../app/play-view.js"),
-    { shown } = await import("../needs.mjs"),
+    { shown } = await import("../server/needs.mjs"),
     P = { stops: ["read", "hexes", "land"], expect: { read: 40, hexes: 20, land: 30 }, spent: { read: 20 } },
     dit = (k, d, M) => {
       try {

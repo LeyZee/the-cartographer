@@ -116,7 +116,7 @@ if (A.includes("--look")) {
 }
 
 // ---- the tool : what one draws with, without its tests nor its workshop
-const LEFT = new Set([".git", ".github", "maps", "settings.json", "tests", "images", "setup", "node_modules", "requirements.txt", `${NAME}.cmd`, ".gitignore", "docs.mjs", "shields.mjs", "FIRST-TASKS.md", "CONTRIBUTING.md"]);
+const LEFT = new Set([".git", ".github", "maps", "settings.json", "tests", "images", "setup", "node_modules", "requirements.txt", `${NAME}.cmd`, ".gitignore", "tools", "FIRST-TASKS.md", "CONTRIBUTING.md"]);
 for (const n of readdirSync(ROOT))
   if (!LEFT.has(n)) copy(join(ROOT, n), join(APP, n), (f) => !/__pycache__/.test(f));
 mkdirSync(join(APP, "setup"));

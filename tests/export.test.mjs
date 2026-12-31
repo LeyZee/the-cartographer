@@ -4,9 +4,9 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm, stat } from "node:fs/promise
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, charge, exemple } from "../charger.mjs";
+import { ICI, charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
-import { jeuDuKit, programme } from "../reglages.mjs";
+import { jeuDuKit, programme } from "../server/reglages.mjs";
 import { attend, debout } from "./navigateur.mjs";
 
 const D = await mkdtemp(join(tmpdir(), "cartographe-copie-"));

@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
 import { attend, debout, navigateur } from "./navigateur.mjs";
 const IM = process.argv[2],
   D = await mkdtemp(join(tmpdir(), "cartographe-copie-")),

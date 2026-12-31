@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Carte } from "../app/noyau.js";
-import { ICI, charge } from "../charger.mjs";
+import { ICI, charge } from "../server/charger.mjs";
 import { APPORTE, BIOMES, GROUPES, modelesDuBiome, paysEn, vieDe } from "../app/biomes.js";
 import { BOIS } from "../app/bois.js";
 import { SCENES, piece } from "../app/scenes.js";

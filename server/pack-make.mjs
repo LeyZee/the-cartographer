@@ -16,7 +16,7 @@ import {
   statSync,
 } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { inspect } from "./app/pack.js";
+import { inspect } from "../app/pack.js";
 /** which subject a table belongs to : the end of the name of its file */
 const SUJETS = [
   ["start", /^start_pos_/],

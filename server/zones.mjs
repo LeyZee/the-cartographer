@@ -2,7 +2,7 @@
 // Kinds : see GENRES in app\zones.js. "keep" is ground nobody may change, "care" only warns.
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { GENRES } from "./app/zones.js";
+import { GENRES } from "../app/zones.js";
 const lus = new Map();
 /** read again only when the file has changed ; null when there is none */
 async function lit(f) {

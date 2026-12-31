@@ -5,8 +5,8 @@ import { createServer } from "node:net";
 import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
-import { tableOuverte } from "../reglages.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
+import { tableOuverte } from "../server/reglages.mjs";
 let rates = 0;
 const ok = (n, v, d = "") => {
     if (!v) rates++;

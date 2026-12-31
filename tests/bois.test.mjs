@@ -3,9 +3,9 @@ import { spawn } from "node:child_process";
 import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI } from "../charger.mjs";
+import { ICI } from "../server/charger.mjs";
 import { BOIS } from "../app/bois.js";
-import { jeuDuKit } from "../reglages.mjs";
+import { jeuDuKit } from "../server/reglages.mjs";
 import { debout } from "./navigateur.mjs";
 if (!jeuDuKit()) {
   console.log("skipped: the game is not on this computer");

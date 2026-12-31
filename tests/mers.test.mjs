@@ -1,5 +1,5 @@
 // mers.test.mjs - the open sea shared into named regions, its brush, its checks, and the capital of a province.     node tests/mers.test.mjs [map]
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, controles } from "../app/noyau.js";
 import { autour, caseP, capitaleDe, enSuites, lieuP, mesureRegions, regionEn } from "../app/regions.js";
 import { AISE, large, mesureMers } from "../app/mers.js";

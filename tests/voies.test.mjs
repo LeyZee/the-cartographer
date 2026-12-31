@@ -1,5 +1,5 @@
 // voies.test.mjs - roads in the line of the game's own : a zigzag put right, its ends and its bridges kept, and what the warnings say.     node tests/voies.test.mjs [map]
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, centreDe, courbe, hexDe } from "../app/noyau.js";
 import { fil, grille } from "../app/fils.js";
 import { cases, cap, defauts, doux, etat, redresse, tronconEn, troncons, virage } from "../app/voies.js";

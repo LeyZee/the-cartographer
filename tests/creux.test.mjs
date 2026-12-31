@@ -1,5 +1,5 @@
 // creux.test.mjs - a town beside a hollow : the game would stand it at the bottom.     node tests/creux.test.mjs
-import { charge } from "../charger.mjs";
+import { charge } from "../server/charger.mjs";
 import { Carte, controles, creux } from "../app/noyau.js";
 let rates = 0;
 const ok = (n, v, d = "") => {

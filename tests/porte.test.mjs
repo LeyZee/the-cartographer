@@ -42,8 +42,8 @@ ok(
 ok("both lines of a road", decale({ op: "reroute", points: [[0, 0]], old: [[1, 1]] }, 1, 2).old[0].join() === "2,3");
 {
   const m = {
-    charge: (await import("../charger.mjs")).charge,
-    ex: (await import("../charger.mjs")).exemple,
+    charge: (await import("../server/charger.mjs")).charge,
+    ex: (await import("../server/charger.mjs")).exemple,
     C: (await import("../app/noyau.js")).Carte,
   };
   await m.ex();

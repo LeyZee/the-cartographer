@@ -4,8 +4,8 @@ import { cp, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
-import { balaie } from "../fermer.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
+import { balaie } from "../server/fermer.mjs";
 import { attend, debout, navigateur } from "./navigateur.mjs";
 await exemple();
 const IM = process.argv[2],

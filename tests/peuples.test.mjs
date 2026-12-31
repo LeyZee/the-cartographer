@@ -9,7 +9,7 @@ import {
   rangDuModele,
   villesDe,
 } from "../app/peuples.js";
-import { peupleDe } from "../factions.mjs";
+import { peupleDe } from "../server/factions.mjs";
 assert.equal(new Set(VILLES_DU_JEU).size, VILLES_DU_JEU.length, "a town is listed twice");
 const noms = Object.values(PEUPLES).map((p) => p.people);
 assert.equal(new Set(noms).size, noms.length, "two peoples share a name");

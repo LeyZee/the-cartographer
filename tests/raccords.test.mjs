@@ -1,5 +1,5 @@
 // raccords.test.mjs - the road of the land meets the gate of a town made by hand : same place, same height, same line.   node tests/raccords.test.mjs
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, controles } from "../app/noyau.js";
 import { joints, mesureRaccords } from "../app/raccords.js";
 await exemple();

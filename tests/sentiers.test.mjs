@@ -2,7 +2,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 import { mesureRaccords, sansChemin } from "../app/raccords.js";
 import { surSentier } from "../app/sentiers.js";

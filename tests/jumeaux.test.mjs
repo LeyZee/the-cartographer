@@ -1,5 +1,5 @@
 // node tests/jumeaux.test.mjs : linked copies. What one becomes, the others become ; a whole copy goes alone ; one undo takes it all back.
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 import { copies, lienDe } from "../app/jumeaux.js";
 await exemple();

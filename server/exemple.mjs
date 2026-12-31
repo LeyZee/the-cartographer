@@ -1,11 +1,11 @@
 // exemple.mjs - the example map : a small Bretonnian vale, drawn from nothing. No file of the game is read, everything here is made by this script :
 // the ground textures, the mountains, the trees, the castle. Then the vale itself is composed with the application's own gestures, as anyone would with the mouse.
-//   node exemple.mjs [folder]      (default : cartes\example\base ; about ten seconds)
+//   node server/exemple.mjs [folder]      (default : cartes\example\base ; about ten seconds)
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { Carte, controles, bruit, hasard, lisse, borne } from "./app/noyau.js";
-import { tacheter } from "./app/sols.js";
+import { Carte, controles, bruit, hasard, lisse, borne } from "../app/noyau.js";
+import { tacheter } from "../app/sols.js";
 const T = 512,
   melange = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t),
   TAU = Math.PI * 2;
@@ -1538,7 +1538,7 @@ V.forEach((v, i) => {
   sommets.writeUInt8(v[8], o + 19);
 });
 const octets = (a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength),
-  dossier = process.argv[2] || join(dirname(fileURLToPath(import.meta.url)), "maps", "example", "base");
+  dossier = process.argv[2] || join(dirname(dirname(fileURLToPath(import.meta.url))), "maps", "example", "base");
 await mkdir(dossier, { recursive: true });
 for (const m of Object.keys(sc.modeles)) if (m.startsWith("life:")) delete sc.modeles[m]; // fires and lights are added when a map opens, never written in it
 for (const [f, d] of Object.entries({

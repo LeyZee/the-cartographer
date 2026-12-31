@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { back, computeStart, openGame } from "../start.mjs";
+import { back, computeStart, openGame } from "../server/start.mjs";
 let bad = 0;
 const ok = (n, v, m = "") => {
     if (!v) bad++;
@@ -162,7 +162,7 @@ ok(
   );
 }
 {
-  const { leftovers } = await import("../leftovers.mjs"),
+  const { leftovers } = await import("../server/leftovers.mjs"),
     H = join(D, "maps"),
     d = join(G, "data");
   mkdirSync(join(H, "vale", "export"), { recursive: true });
@@ -243,7 +243,7 @@ ok("asked twice, nothing more happens", !back(noir) && readFileSync(L, "utf8") =
 }
 rmSync(D, { recursive: true, force: true });
 {
-  const { ready } = await import("../start.mjs"),
+  const { ready } = await import("../server/start.mjs"),
     pc = (o, n = 0) => {
       const T = new Set(o),
         dits = [];

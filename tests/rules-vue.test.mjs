@@ -4,11 +4,11 @@ import { cp, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { ICI, charge, exemple } from "../charger.mjs";
+import { ICI, charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 import { peinture } from "../app/painted.js";
 import { attend, debout, navigateur } from "./navigateur.mjs";
-import { balaie } from "../fermer.mjs";
+import { balaie } from "../server/fermer.mjs";
 const IM = process.argv[2] === "-" ? "" : process.argv[2],
   FR = process.argv[3] === "fr",
   PORT = FR ? 4557 : 4556,

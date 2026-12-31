@@ -1,13 +1,13 @@
 // docs.mjs - the documentation follows the program : what the code knows is written from the code, and the page is refused when it says something else.
-// node docs.mjs            writes docs/REFERENCE.md, and the values between <!-- auto:name --> and <!-- /auto --> in README.md
-// node docs.mjs --check    writes nothing ; says every line that no longer matches the program, and ends with 1
+// node tools/docs.mjs            writes docs/REFERENCE.md, and the values between <!-- auto:name --> and <!-- /auto --> in README.md
+// node tools/docs.mjs --check    writes nothing ; says every line that no longer matches the program, and ends with 1
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
+const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = async (f) => (await readFile(join(HERE, f), "utf8")).replaceAll("\r\n", "\n");
 const WORDS = [
   "zero",
@@ -96,7 +96,7 @@ export function reference(f) {
   const out = [
     "# Reference",
     "",
-    "<!-- Written by docs.mjs from the program itself. Do not edit: your change would be lost at the next version. -->",
+    "<!-- Written by tools/docs.mjs from the program itself. Do not edit: your change would be lost at the next version. -->",
     "",
     `Version ${f.version}. This page is written from the program, so it always says what this version does.`,
     "",
@@ -132,6 +132,10 @@ const MARK = /<!-- auto:(\w+) -->([^]*?)<!-- \/auto -->/g;
 export const fill = (page, v) =>
   page.replace(MARK, (all, k) => (k in v ? `<!-- auto:${k} -->${v[k]}<!-- /auto -->` : all));
 
+/** the number of the version on the big button and in the example of a report : at 0.5.0, the button still said 0.4.0 */
+export const numbered = (s, version) => s.replace(/((?:[Tt]rial version|placeholder: The Cartographer) )\d+\.\d+\.\d+/g, `$1${version}`);
+export const NUMBERED = ["README.md", "images/download.svg", ".github/ISSUE_TEMPLATE/bug.yml"];
+
 /** what a page says that the program does not */
 export function wrong(page, f, changes, ref) {
   const v = values(f);
@@ -140,7 +144,7 @@ export function wrong(page, f, changes, ref) {
   const at = (i) => `README.md:${i + 1}: `;
   for (const [, k] of page.matchAll(MARK))
     if (!(k in v)) L.push(`README.md: the mark auto:${k} is unknown. Known: ${Object.keys(v).join(", ")}`);
-  if (fill(page, v) !== page) L.push("README.md: a value between two marks is old. Run: node docs.mjs");
+  if (fill(page, v) !== page) L.push("README.md: a value between two marks is old. Run: node tools/docs.mjs");
   const said = new Map();
   lines.forEach((l, i) => {
     const m = l.match(/images\/tools\/.*\*\*(.+?)\*\* <kbd>(.+?)<\/kbd>/);
@@ -169,7 +173,7 @@ export function wrong(page, f, changes, ref) {
     );
   if (!changes.split("\n").some((l) => l.startsWith(`## ${f.version}`)))
     L.push(`CHANGELOG.md: nothing is written for version ${f.version}`);
-  if (ref !== reference(f)) L.push("docs/REFERENCE.md: old. Run: node docs.mjs");
+  if (ref !== reference(f)) L.push("docs/REFERENCE.md: old. Run: node tools/docs.mjs");
   return L;
 }
 
@@ -181,9 +185,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const page = await read("README.md");
     const next = fill(page, values(f));
     if (next !== page) await writeFile(join(HERE, "README.md"), next);
+    for (const p of NUMBERED) {
+      const s = await readFile(join(HERE, p), "utf8");
+      if (numbered(s, f.version) !== s) await writeFile(join(HERE, p), numbered(s, f.version));
+    }
   }
   const old = await read("docs/REFERENCE.md").catch(() => "");
   const L = wrong(await read("README.md"), f, await read("CHANGELOG.md").catch(() => ""), old);
+  for (const p of NUMBERED)
+    if (numbered(await read(p), f.version) !== (await read(p))) L.push(`${p}: the version written there is old. Run: node tools/docs.mjs`);
   console.log(L.length ? L.join("\n") : `The documentation says what version ${f.version} does`);
   process.exit(L.length ? 1 : 0);
 }

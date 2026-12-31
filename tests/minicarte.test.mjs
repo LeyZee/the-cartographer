@@ -2,12 +2,12 @@
 import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 import { lieuP, regionEn } from "../app/regions.js";
 import { jouable } from "../app/jouable.js";
 import { confondus, couleursDe, dessine, sansSecret } from "../app/minicarte.js";
-import { ecris, taille } from "../minicarte.mjs";
+import { ecris, taille } from "../server/minicarte.mjs";
 const D = await mkdtemp(join(tmpdir(), "cartographe-copie-"));
 let rates = 0;
 const ok = (n, v, d = "") => {
@@ -197,7 +197,7 @@ try {
 }
 {
   const { Carte } = await import("../app/noyau.js"),
-    { charge, exemple } = await import("../charger.mjs"),
+    { charge, exemple } = await import("../server/charger.mjs"),
     { cp, mkdir, mkdtemp } = await import("node:fs/promises"),
     { tmpdir } = await import("node:os"),
     { join } = await import("node:path"),

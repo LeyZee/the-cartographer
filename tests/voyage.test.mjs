@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { voyages } from "../voyage.mjs";
+import { voyages } from "../server/voyage.mjs";
 let bad = 0;
 const ok = (n, v, m = "") => {
     if (!v) bad++;
@@ -144,7 +144,7 @@ ok(
 ok("the last good one stays", !!p.played);
 casse = null;
 {
-  const { copyFolder } = await import("../pack-make.mjs"),
+  const { copyFolder } = await import("../server/pack-make.mjs"),
     a = join(D, "Pâtés"),
     b = join(D, "ça", "là");
   mkdirSync(join(a, "é", "vide"), { recursive: true });
@@ -162,7 +162,7 @@ casse = null;
   ok("nothing we run copies with cpSync, which kills the program on such a folder", !pris.length, pris);
 }
 {
-  const { main } = await import("../trip.mjs"),
+  const { main } = await import("../server/trip.mjs"),
     { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs"),
     { tmpdir } = await import("node:os"),
     { join } = await import("node:path"),
@@ -178,7 +178,7 @@ casse = null;
   ok("changed by hand, it is kept", main(P).touche("hexes", d));
 }
 {
-  const { NOUS, fauteNous } = await import("../trip.mjs"),
+  const { NOUS, fauteNous } = await import("../server/trip.mjs"),
     dit = fauteNous(
       "Traceback (most recent call last):\r\n  File \"C:\\Users\\someone\\engine\\play.py\", line 56, in <module>\r\n    made()\r\n    ^^^^^^\r\nKeyError: 'brt'\r\n",
     );

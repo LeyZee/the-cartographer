@@ -1,5 +1,5 @@
 // node tests/adapte.test.mjs : the ground moves over a river. The water never climbs, never hangs in the air, never lies buried ; undo and replay give the same map to the bit.
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 import { createHash } from "node:crypto";
 await exemple();

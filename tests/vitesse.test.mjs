@@ -5,8 +5,8 @@ import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
-import { balaie } from "../fermer.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
+import { balaie } from "../server/fermer.mjs";
 import { attend, navigateur } from "./navigateur.mjs";
 const A = process.argv.slice(2),
   j = A.indexOf("--json"),

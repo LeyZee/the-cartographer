@@ -4,9 +4,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { ICI } from "../charger.mjs";
+import { ICI } from "../server/charger.mjs";
 const { adopte, installe, juge, maison, nomDeDossier, perdues, pointDe, points, propose, racine, reviens } =
-  await import("../dossier-carte.mjs");
+  await import("../server/dossier-carte.mjs");
 let rates = 0;
 const ok = (n, v, d = "") => {
     if (!v) rates++;

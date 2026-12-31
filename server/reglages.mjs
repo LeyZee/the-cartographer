@@ -9,13 +9,13 @@ import { dossierDuJeu, trouve } from "./trouve-jeu.mjs";
 export const POSE = (() => {
   try {
     return JSON.parse(
-      readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "installed.json"), "utf8").replace(
+      readFileSync(join(dirname(dirname(fileURLToPath(import.meta.url))), "..", "installed.json"), "utf8").replace(
         /^\ufeff/,
         "",
       ),
     );
   } catch {}
-  const la = join(dirname(fileURLToPath(import.meta.url)), ".."),
+  const la = join(dirname(dirname(fileURLToPath(import.meta.url))), ".."),
     chez = join(process.env.LOCALAPPDATA || la, "The Cartographer");
   return existsSync(join(la, "app", "portable.json"))
     ? {
@@ -30,7 +30,7 @@ if (POSE) {
   process.env.CARTOGRAPHE_CARTES ||= POSE.maps;
   process.env.CARTOGRAPHE_SETTINGS ||= POSE.settings;
 }
-const F = process.env.CARTOGRAPHE_SETTINGS || join(dirname(fileURLToPath(import.meta.url)), "settings.json"),
+const F = process.env.CARTOGRAPHE_SETTINGS || join(dirname(dirname(fileURLToPath(import.meta.url))), "settings.json"),
   VIDE = { browser: "", python: "", blender: "", game: "", places: "" },
   E = process.env;
 if (!existsSync(F))

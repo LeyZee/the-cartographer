@@ -5,8 +5,8 @@ import { createInterface } from "node:readline";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
-import { balaie } from "../fermer.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
+import { balaie } from "../server/fermer.mjs";
 const IM = process.argv[2],
   D = await mkdtemp(join(tmpdir(), "cartographe-copie-")),
   PORT = await new Promise((r) => {

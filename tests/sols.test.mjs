@@ -1,5 +1,5 @@
 // sols.test.mjs - natural ground, soft borders, soft brush, and the warning of a hard border.     node tests/sols.test.mjs
-import { charge } from "../charger.mjs";
+import { charge } from "../server/charger.mjs";
 import { Carte, controles } from "../app/noyau.js";
 import { limites } from "../app/sols.js";
 let rates = 0;

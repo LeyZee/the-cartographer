@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { ICI } from "../charger.mjs";
+import { ICI } from "../server/charger.mjs";
 import { attend, debout, jusqua, navigateur } from "./navigateur.mjs";
 const IM = process.argv[2],
   W = +process.argv[3] || 1366,

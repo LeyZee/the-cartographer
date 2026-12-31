@@ -1,5 +1,5 @@
 // node tests/attaches.test.mjs [map] : a line tied to what is already there. The confluence is real, the crossroads counts, and what is tied comes along.
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, trajet } from "../app/noyau.js";
 import { accroches, lies } from "../app/attaches.js";
 import { prise } from "../app/adapte.js";

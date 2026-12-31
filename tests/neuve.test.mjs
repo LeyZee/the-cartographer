@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { charge, ICI } from "../charger.mjs";
+import { charge, ICI } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 import { pointes } from "../app/cotes.js";
 import { sansPointes, terreDe } from "../app/depart.js";
@@ -22,7 +22,7 @@ try {
     ["nine", 60, 120, "land-se"],
     ["orr", 200, 160, "island"],
   ]) {
-    const r = spawnSync(process.execPath, [join(ICI, "nouvelle.mjs"), nom, String(w), String(h), depart], {
+    const r = spawnSync(process.execPath, [join(ICI, "server/nouvelle.mjs"), nom, String(w), String(h), depart], {
       env: { ...process.env, CARTOGRAPHE_CARTES: D },
       encoding: "utf8",
     });

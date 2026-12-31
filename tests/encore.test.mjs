@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { charge, ICI } from "../charger.mjs";
+import { charge, ICI } from "../server/charger.mjs";
 import { CROQUIS, Carte } from "../app/noyau.js";
 import { Table } from "../app/table.js";
 let rates = 0;
@@ -25,7 +25,7 @@ globalThis.localStorage ??= {
   },
 };
 try {
-  const r = spawnSync(process.execPath, [join(ICI, "nouvelle.mjs"), "isle", "60", "50", "land"], {
+  const r = spawnSync(process.execPath, [join(ICI, "server/nouvelle.mjs"), "isle", "60", "50", "land"], {
     env: { ...process.env, CARTOGRAPHE_CARTES: D },
     encoding: "utf8",
   });

@@ -2,7 +2,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { plusNeuf, versions } from "../versions.mjs";
+import { plusNeuf, versions } from "../server/versions.mjs";
 import { said } from "../app/version-vue.js";
 let bad = 0;
 const ok = (n, v, m = "") => {

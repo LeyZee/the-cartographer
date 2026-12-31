@@ -2,7 +2,7 @@
 
 <p align="center"><b>The Cartographer is a free 3D campaign map editor for modding Total War: WARHAMMER III (Warhammer 3).</b><br><i>Draw with your mouse. For modders, and for anyone who has never made a mod. Draw a line, and a mountain range rises. No code, no painting hex by hex.</i></p>
 
-<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.4.0, one file, 65 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
+<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.5.0, one file, 65 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
 
 <p align="center"><img src="images/window.jpg" alt="The window of The Cartographer on its example map: mountains, a lake, a river, a castle. The Biome brush is in hand, with its lands on a shelf below, and the seals on the right say what comes next" width="900"></p>
 
@@ -718,7 +718,7 @@ and why you and an AI can draw on one map without writing over each other.
 |---|---|---|
 | **The window** (`app/`) | Plain JavaScript and WebGL 2 | Shows the map and takes your gestures. The 3D view is our own |
 | **The core** (`app/noyau.js`) | Plain JavaScript | Every gesture and most of the rules. The same file runs in the window and in the server, so both reach the same result |
-| **The server** (`serveur.mjs`) | Node.js | Keeps the maps, puts the gestures in order, checks the rules, and tells every open window what changed |
+| **The server** (`server/`) | Node.js | Keeps the maps, puts the gestures in order, checks the rules, and tells every open window what changed |
 | **The bridge for AIs** (`mcp.mjs`) | Node.js | Offers the same gestures through MCP, or from a terminal |
 | **The engine** (`engine/`) | Python: numpy, pillow, zstandard | Writes the export, reads the models of your own game, and makes the hexes, the tables and the last files of a pack |
 

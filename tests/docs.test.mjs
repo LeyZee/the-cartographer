@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { facts, fill, reference, values, wrong } from "../docs.mjs";
+import { NUMBERED, facts, fill, numbered, reference, values, wrong } from "../tools/docs.mjs";
 
 let bad = 0;
 const ok = (n, v, d = "") => {
@@ -50,6 +50,11 @@ ok(
 );
 ok("a new version without its news", /nothing is written/.test(says(page, "# Changes")));
 ok("an old reference", /REFERENCE\.md: old/.test(says(page, news, "old")));
+// the big button said 0.4.0 on the day of 0.5.0 : a picture is a page too
+for (const p of NUMBERED) {
+  const t = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", p), "utf8");
+  ok(p + ": it says this version", t.includes(f.version) && numbered(t, f.version) === t);
+}
 // every picture and every file a page points to is there, and every link inside the README finds its title
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 for (const p of ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "FIRST-TASKS.md", "docs/REFERENCE.md"]) {

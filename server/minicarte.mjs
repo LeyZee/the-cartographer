@@ -1,4 +1,4 @@
-// minicarte.mjs - the minimap of a map, written as pictures : bare for the game, which lays the colours of the owners by itself, and coloured for its menu.     node minicarte.mjs <map> [folder for the game] [folder of the maps]
+// minicarte.mjs - the minimap of a map, written as pictures : bare for the game, which lays the colours of the owners by itself, and coloured for its menu.     node server/minicarte.mjs <map> [folder for the game] [folder of the maps]
 import { existsSync, readFileSync } from "node:fs";
 import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import { charge } from "./charger.mjs";
 import { factions } from "./factions.mjs";
-import { Carte } from "./app/noyau.js";
-import { cadreDe, couleursDe, dessine, forcesDe } from "./app/minicarte.js";
+import { Carte } from "../app/noyau.js";
+import { cadreDe, couleursDe, dessine, forcesDe } from "../app/minicarte.js";
 import { USES, calque, change, lisPng, mets, pose, troue } from "./retouches.mjs";
 const bloc = (t, d) => {
   const o = Buffer.alloc(12 + d.length);
@@ -146,7 +146,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     qc = trie.indexOf("--layers"),
     quel = qc < 0 ? null : trie.splice(qc, 2)[1],
     [nom, jeu, table] = trie,
-    C = table || process.env.CARTOGRAPHE_CARTES || join(fileURLToPath(new URL("..", import.meta.url)), "cartes"),
+    C = table || process.env.CARTOGRAPHE_CARTES || join(fileURLToPath(new URL("..", import.meta.url)), "maps"),
     { sc, b } = await charge(nom, C),
     c = new Carte(sc, b),
     f = join(C, nom, "journal.json"),

@@ -4,8 +4,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync } from
 import { cp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple } from "../charger.mjs";
-import { balaie } from "../fermer.mjs";
+import { ICI, exemple } from "../server/charger.mjs";
+import { balaie } from "../server/fermer.mjs";
 import { attend, debout, navigateur } from "./navigateur.mjs";
 let rates = 0;
 const ok = (n, v, d = "") => {

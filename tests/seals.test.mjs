@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Carte } from "../app/noyau.js";
 import { SEALS, faits, relies, vieDesRegions } from "../app/seals.js";
-import { ICI, charge, exemple } from "../charger.mjs";
+import { ICI, charge, exemple } from "../server/charger.mjs";
 import { attend, debout, jusqua, navigateur } from "./navigateur.mjs";
-import { balaie } from "../fermer.mjs";
+import { balaie } from "../server/fermer.mjs";
 let rates = 0;
 const ok = (n, v, d = "") => {
     if (!v) rates++;

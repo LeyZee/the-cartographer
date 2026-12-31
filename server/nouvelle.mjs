@@ -1,17 +1,17 @@
 // nouvelle.mjs - an empty map, ready to be drawn on : bare land, an island or the open sea. The grounds, mountains, trees and houses are borrowed from a map that is already there.
-//   node nouvelle.mjs <name> <hexes wide> <hexes high> <land|land-w|island|sea|heights> [the map whose grounds and models are used, "example" by default] [title] [picture of heights] [height of its summit] [sea, % of the picture]
+//   node server/nouvelle.mjs <name> <hexes wide> <hexes high> <land|land-w|island|sea|heights> [the map whose grounds and models are used, "example" by default] [title] [picture of heights] [height of its summit] [sea, % of the picture]
 // "land-sw" : land, with the sea to the south and to the west. Any of n, e, s and w.
 // "heights" : the relief comes from a picture, the real Earth or a drawing. What is under the sea of the picture is sea ; steep land is bare rock and closed to armies.
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { exemple } from "./charger.mjs";
-import { bruit, lisse } from "./app/noyau.js";
+import { bruit, lisse } from "../app/noyau.js";
 import { ICI } from "./charger.mjs";
-import { tacheter } from "./app/sols.js";
-import { refus } from "./app/taille.js";
+import { tacheter } from "../app/sols.js";
+import { refus } from "../app/taille.js";
 import { litHauteurs, pose } from "./hauteurs.mjs";
-import { UX, UZ, coteDe, hasardDe } from "./app/depart.js";
+import { UX, UZ, coteDe, hasardDe } from "../app/depart.js";
 const [nom, L_, H_, depart_ = "land", modele = "example", titre = "", image = "", sommet_ = "6", mer_ = "0"] =
     process.argv.slice(2),
   CARTES = process.env.CARTOGRAPHE_CARTES || join(ICI, "maps"),

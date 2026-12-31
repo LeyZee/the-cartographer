@@ -1,5 +1,5 @@
 // ponts.test.mjs - a bridge carries on its road : whatever the angle of the road and of the river, the deck lies on the hexes of the road.   node tests/ponts.test.mjs [map]
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte, controles } from "../app/noyau.js";
 import { PONT, alertesPonts, estPont, mesurePonts } from "../app/ponts.js";
 import { cases } from "../app/voies.js";

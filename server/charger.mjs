@@ -1,21 +1,21 @@
 // charger.mjs - reads maps/<name>/base for the server and the tests
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { regionsDe } from "./app/regions.js";
-import { dessus } from "./app/detours.js";
-import { lisPeinture } from "./app/painted.js";
+import { regionsDe } from "../app/regions.js";
+import { dessus } from "../app/detours.js";
+import { lisPeinture } from "../app/painted.js";
 import { inflateSync } from "node:zlib";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-export const ICI = dirname(fileURLToPath(import.meta.url)),
+export const ICI = dirname(dirname(fileURLToPath(import.meta.url))),
   PREMIERE = "example"; // the map that opens when nobody names one
 /** the folder of the example map, drawn on the first call */
 export async function exemple(racine = join(ICI, "maps")) {
   const d = join(racine, "example", "base");
   if (!existsSync(join(d, "scene.json"))) {
     console.log("Drawing the example map, a few seconds...");
-    const r = spawnSync(process.execPath, [join(ICI, "exemple.mjs"), d], { stdio: "inherit" });
+    const r = spawnSync(process.execPath, [join(ICI, "server/exemple.mjs"), d], { stdio: "inherit" });
     if (r.status) throw Error("The example map could not be drawn");
   }
   return d;
@@ -27,7 +27,7 @@ export async function dessine(racine) {
   console.log("Drawing the example map, a few seconds...");
   await mkdir(d, { recursive: true });
   const c = await new Promise((bon, non) =>
-    spawn(process.execPath, [join(ICI, "exemple.mjs"), d], { stdio: "inherit", windowsHide: true })
+    spawn(process.execPath, [join(ICI, "server/exemple.mjs"), d], { stdio: "inherit", windowsHide: true })
       .on("exit", bon)
       .on("error", non),
   );

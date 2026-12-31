@@ -1,14 +1,14 @@
 // ouvrir.mjs - opens a project made with CAIME (map.hex) or Terry (.terry, .layer, .tif) as a map of this tool. The project is only read : what is drawn here never goes back into it.
-//   node ouvrir.mjs --see <file or folder>                       what the project holds, as JSON, with a small picture
-//   node ouvrir.mjs <name> <look> <column,row,width,height | all> <file or folder> [second file or folder]
+//   node server/ouvrir.mjs --see <file or folder>                       what the project holds, as JSON, with a small picture
+//   node server/ouvrir.mjs <name> <look> <column,row,width,height | all> <file or folder> [second file or folder]
 // Its hexes and its ground are often in two places : give both. "look" is the map whose grounds, trees and houses are borrowed.
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { exemple, ICI } from "./charger.mjs";
-import { bruit, hasard, lisse } from "./app/noyau.js";
-import { tacheter } from "./app/sols.js";
-import { COTE, HAUT, MINI } from "./app/taille.js";
+import { bruit, hasard, lisse } from "../app/noyau.js";
+import { tacheter } from "../app/sols.js";
+import { COTE, HAUT, MINI } from "../app/taille.js";
 import { litBois, litHex, litTerry, trouve } from "./projet.mjs";
 const UX = 0.666325,
   UZ = (UX * 2) / Math.sqrt(3),
@@ -20,7 +20,7 @@ const UX = 0.666325,
   A = process.argv.slice(2),
   voir = A[0] === "--see";
 if (A.length < (voir ? 2 : 4))
-  dit("node ouvrir.mjs <name> <look> <column,row,width,height | all> <file or folder> [second file or folder]");
+  dit("node server/ouvrir.mjs <name> <look> <column,row,width,height | all> <file or folder> [second file or folder]");
 const F = {};
 try {
   for (const c of A.slice(voir ? 1 : 3)) {

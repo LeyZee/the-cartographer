@@ -2,7 +2,7 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { withoutNotes } from "../pack-make.mjs";
+import { withoutNotes } from "../server/pack-make.mjs";
 import { SHELVES, checkName, inspect, slug } from "../app/pack.js";
 let mal = 0;
 const ok = (n, v, d = "") => {

@@ -1,6 +1,6 @@
 // retouches.mjs - the pictures an author draws for the game : read a PNG, keep only what was drawn over ours, cut our drawing into layers. No canvas : the window, an AI and the preparation get the same picture.
 import { inflateSync } from "node:zlib";
-export { mets } from "./app/minicarte.js";
+export { mets } from "../app/minicarte.js";
 export const USES = { minimap: { big: false, title: "minimap" }, zoomed: { big: true, title: "zoomed-out map" } };
 const mal = (m) => Object.assign(Error(m), { code: 400 });
 /** a PNG as plain pixels : { w, h, a } with four values a pixel. Eight bits a channel, or a palette, not interlaced : what every painting program writes by default */

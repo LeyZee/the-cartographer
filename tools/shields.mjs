@@ -1,4 +1,4 @@
-// shields.mjs - draws the fourteen shields of app/shields. Run it again after a change: node shields.mjs
+// shields.mjs - draws the fourteen shields of app/shields. Run it again after a change: node tools/shields.mjs
 // They were drawn for this tool, with simple charges that recall each dukedom. They are not the arms printed in any book.
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -99,7 +99,7 @@ const SHIELDS = {
   mousillon: top(SABLE, SABLE) + at(32, 36, 1.15, `<g transform="rotate(180)">${lily("#8b8a86")}</g>`),
 };
 
-const folder = new URL("app/shields/", import.meta.url);
+const folder = new URL("../app/shields/", import.meta.url);
 await mkdir(folder, { recursive: true });
 for (const [name, drawing] of Object.entries(SHIELDS)) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 74" width="64" height="74">

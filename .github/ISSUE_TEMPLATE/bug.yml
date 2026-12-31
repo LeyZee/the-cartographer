@@ -31,4 +31,4 @@ body:
     id: computer
     attributes:
       label: Your computer
-      placeholder: The Cartographer 0.4.0, Windows 11, Edge, graphics card
+      placeholder: The Cartographer 0.5.0, Windows 11, Edge, graphics card

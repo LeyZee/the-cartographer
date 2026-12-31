@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { charge, ICI } from "../charger.mjs";
+import { charge, ICI } from "../server/charger.mjs";
 import { Carte, marqueNeuve } from "../app/noyau.js";
 import { traitDoux } from "../app/cotes.js";
 let rates = 0;
@@ -63,7 +63,7 @@ try {
   }
   ok("a slanted staircase becomes a straight line", pire < 0.3, pire.toFixed(2) + " cell at most");
   ok("the sea is on one side, the land on the other", d(5, 25) < 0 && d(50, 25) > 0);
-  const r = spawnSync(process.execPath, [join(ICI, "nouvelle.mjs"), "isle", "120", "90", "island"], {
+  const r = spawnSync(process.execPath, [join(ICI, "server/nouvelle.mjs"), "isle", "120", "90", "island"], {
     env: { ...process.env, CARTOGRAPHE_CARTES: D },
     encoding: "utf8",
   });

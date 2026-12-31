@@ -1,7 +1,7 @@
 // play.mjs - what "Play my map" keeps with a map, and the state of its page : what this computer has, where the trip is, the last time it was played, the mod. The trip itself is run by the server.
 import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { checkName, slug } from "./app/pack.js";
+import { checkName, slug } from "../app/pack.js";
 import { needsOf } from "./needs.mjs";
 /** what a person may choose, and what is accepted. An empty value gives the choice back to the map */
 const CHOIX = {

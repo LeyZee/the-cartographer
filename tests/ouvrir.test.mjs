@@ -4,9 +4,9 @@ import { createHash } from "node:crypto";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, charge, exemple } from "../charger.mjs";
+import { ICI, charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
-import { litHex, litTif, pose } from "../projet.mjs";
+import { litHex, litTif, pose } from "../server/projet.mjs";
 import { attend, debout, navigateur } from "./navigateur.mjs";
 const IM = process.argv[2],
   D = await mkdtemp(join(tmpdir(), "cartographe-copie-")),
@@ -291,7 +291,7 @@ for (const [n, b] of [
     ]),
     Q = await mkdtemp(join(tmpdir(), "cartographe-projet-"));
   await writeFile(join(Q, "map.hex"), big);
-  const o = spawnSync(process.execPath, [join(ICI, "ouvrir.mjs"), "--see", Q], { encoding: "utf8" });
+  const o = spawnSync(process.execPath, [join(ICI, "server/ouvrir.mjs"), "--see", Q], { encoding: "utf8" });
   let v = {};
   try {
     v = JSON.parse(o.stdout);
@@ -471,7 +471,7 @@ try {
   await I("projet-4");
   ok("no error in the page", !N.erreurs.length, N.erreurs.join("\n"));
   ok("the project has not changed by one byte", (await empreinte()) === avant);
-  const h = spawnSync(process.execPath, [join(ICI, "ouvrir.mjs"), "--see", KT], { env, encoding: "utf8" });
+  const h = spawnSync(process.execPath, [join(ICI, "server/ouvrir.mjs"), "--see", KT], { env, encoding: "utf8" });
   ok("from the command line too", h.status === 0 && JSON.parse(h.stdout).towns === 2);
 } catch (e) {
   rates++;

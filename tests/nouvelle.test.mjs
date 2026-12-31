@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ICI, exemple, charge } from "../charger.mjs";
+import { ICI, exemple, charge } from "../server/charger.mjs";
 import { Carte, Cases, bandes } from "../app/noyau.js";
 import { attend, debout, navigateur } from "./navigateur.mjs";
 const IM = process.argv[2],

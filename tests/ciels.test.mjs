@@ -1,7 +1,7 @@
 // node tests/ciels.test.mjs [maps] : the light of each land, what the window shows and what the game would read
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { charge, exemple } from "../charger.mjs";
+import { charge, exemple } from "../server/charger.mjs";
 import { Carte } from "../app/noyau.js";
 import {
   CIELS,

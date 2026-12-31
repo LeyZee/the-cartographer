@@ -1,5 +1,5 @@
 // detours.test.mjs - the four faults of a real compilation, each made on purpose on the example, then taken back.     node tests/detours.test.mjs
-import { charge } from "../charger.mjs";
+import { charge } from "../server/charger.mjs";
 import { Carte, controles, centreDe } from "../app/noyau.js";
 import { achemine, arbresRaides, jonctionsQuiMontent, picsSurRoute, pontsLongs, sansFin } from "../app/detours.js";
 import { cases } from "../app/voies.js";

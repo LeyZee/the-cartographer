@@ -1,6 +1,6 @@
 // trouve-jeu.test.mjs - the search for the game and its kit, on computers made up for the trial.     node tests/trouve-jeu.test.mjs
 import { join, normalize } from "node:path";
-import { JEU, KIT, NOM, bibliotheques, dossierDuJeu, trouve } from "../trouve-jeu.mjs";
+import { JEU, KIT, NOM, bibliotheques, dossierDuJeu, trouve } from "../server/trouve-jeu.mjs";
 let rates = 0;
 const ok = (n, v, d = "") => {
   if (!v) rates++;

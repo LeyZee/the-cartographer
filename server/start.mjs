@@ -310,7 +310,7 @@ export async function openGame(
     pannes = () => dedans(join(M.user(), "crash_report")).length,
     avant = pannes(),
     t0 = M.now(),
-    lua = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "partie.lua"), "utf8")
+    lua = readFileSync(join(import.meta.dirname, "partie.lua"), "utf8")
       .replace("--[[CAMPAIGN]]", campaign)
       .replace("--[[AREA]]", area)
       .replace("--[[JOURNAL]]", JOURNAL)
