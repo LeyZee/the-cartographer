@@ -451,6 +451,7 @@ export function voyages(H, M = { trip, openGame, back, ready, old: vieux, open: 
       if (!k.voyage?.running) throw faute("Nothing is on its way", 409);
       k.voyage.stop.asked = true;
       k.voyage.stop.cut?.();
+      H.tell(k);
       return { ok: true };
     }
     if (b.go) {

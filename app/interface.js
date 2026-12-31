@@ -8085,7 +8085,10 @@ async function dessineJeu() {
     mod: () => part("mod"),
     stop: () => {
       const h = boite.querySelector(".halte .actes button");
-      if (h) h.disabled = true;
+      if (h) {
+        h.disabled = true;
+        h.querySelector("span:last-child")?.replaceWith(html("span", {}, "Stopping\u2026"));
+      }
       poste(nom, "play", { stop: true })
         .then(() => dit("It stops in a few seconds", false, 5000))
         .catch(rate);
