@@ -91,6 +91,7 @@ try {
     JSON.stringify((await etat()).campaign),
   );
   e = n;
+  await attend(1200);
   await au(bouton("Save the layers"));
   for (let i = 0; i < 100 && !(await ev(`!!${q(".chemin")}`)); i++) await attend(200);
   ok(

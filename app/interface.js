@@ -5350,7 +5350,7 @@ function reglages(leger) {
   if (neuf) S.scrollTop = 0;
   $("#panneau").classList.toggle(
     "large",
-    o.id === "place" || o.id === "scene" || o.id === "rules" || !!S.querySelector(".lum"),
+    o.id === "place" || (o.id === "scene" && innerHeight < 900) || o.id === "rules" || !!S.querySelector(".lum"),
   );
   if (o.id === "place") ETAL.remet();
   pointeur();
