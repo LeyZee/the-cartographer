@@ -66,10 +66,17 @@ try {
   const box = (what) => `document.querySelector("#boite ${what}")`;
   const button = (text) =>
     `[...document.querySelectorAll("#boite button")].find(e=>e.textContent.trim().startsWith(${JSON.stringify(text)}))`;
-  const press = async (what) => {
-    const at = await ev(
+  const place = (what) =>
+    ev(
       `(e=>{if(!e)return null;e.scrollIntoView({block:"nearest"});const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})(${what})`,
     );
+  const press = async (what) => {
+    let at = await place(what); // a page that slides in is pressed once it stands still, as a hand would
+    for (let i = 0, was = ""; at && i < 40 && String(at) !== was; i++) {
+      was = String(at);
+      await attend(120);
+      at = await place(what);
+    }
     if (!at)
       throw Error(
         `not on the screen: ${what} | ${await ev(`document.querySelector("#boite").innerText.slice(0,300)`)}`,
