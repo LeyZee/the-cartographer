@@ -2,7 +2,7 @@
 
 <!-- Written by tools/docs.mjs from the program itself. Do not edit: your change would be lost at the next version. -->
 
-Version 0.5.0. This page is written from the program, so it always says what this version does.
+Version 0.5.1. This page is written from the program, so it always says what this version does.
 
 ## Tools
 

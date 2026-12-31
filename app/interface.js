@@ -6223,19 +6223,20 @@ function sortOutil(id, mots) {
   if (mots) dit(mots, false, 7000);
 }
 /** the last seal : the trip to the game has gone to its end once */
-const relisJeu = () => {
-  if (garde("played-" + nom)) return;
-  fetch(`/api/carte/${nom}/play`)
-    .then((r) => r.json())
-    .then((e) => {
-      if (e?.playing || e?.played || (e?.mod?.made && e.expert?.until === "game")) {
-        garde("played-" + nom, 1);
-        relisSceaux();
-        if (onglet === "sceaux") page();
-      }
-    })
-    .catch(() => 0);
-};
+const jeuLu = (e) => {
+    if (!garde("played-" + nom) && (e?.playing || e?.played || (e?.mod?.made && e.expert?.until === "game"))) {
+      garde("played-" + nom, 1);
+      relisSceaux();
+      if (onglet === "sceaux") page();
+    }
+  },
+  relisJeu = () => {
+    if (!garde("played-" + nom))
+      fetch(`/api/carte/${nom}/play`)
+        .then((r) => r.json())
+        .then(jeuLu)
+        .catch(() => 0);
+  };
 const montreSceau = (s) => {
     if (s.k === "play") return T.jeu ? essaiJeu() : dit(PASJEU, true);
     if (s.k === "life") {
@@ -7982,7 +7983,7 @@ async function lesOutils(L) {
   venuDe = depuis ? essaiJeu : null;
   feuilleOutils({ ouvre: ouvreBoite, barre }, L, (q) => poste(nom, "play", q));
 }
-/** a trip draws its page again every second : while a finger is down on it, that waits, or the button would go away before the click (31.12.2026 : a Stop out of ten was lost) */
+/** a trip draws its page again every second : while a finger is down on it, that waits, or the button would go away before the click (31.12.2026 : a Stop could be lost) */
 let appui = null,
   remet = null;
 $("#boite").addEventListener(
@@ -8002,13 +8003,29 @@ $("#boite").addEventListener(
   },
   true,
 );
-async function essaiJeu() {
+/** one question at a time : a trip speaks several times a second, and six pages asked at once were drawn only after the last answer, so Stop came ten seconds late (31.12.2026). What was said meanwhile is asked once more, at the end */
+let enLecture = null,
+  relire = false;
+function essaiJeu() {
+  if (enLecture) {
+    relire = true;
+    return enLecture;
+  }
+  return (enLecture = dessineJeu().finally(() => {
+    enLecture = null;
+    if (relire) {
+      relire = false;
+      if (boite.open && boite.classList.contains("pagePlay")) essaiJeu();
+    }
+  }));
+}
+async function dessineJeu() {
   chargeFactions();
-  relisJeu();
   const n = ++essaiN,
     e = await fetch(`/api/carte/${nom}/play`)
       .then((r) => r.json())
       .catch(() => null);
+  jeuLu(e);
   if (!e || e.error)
     return dit(
       e?.error || "The Cartographer does not answer. Close this window, then open it again: your map is safe",

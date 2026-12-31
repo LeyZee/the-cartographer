@@ -2,7 +2,7 @@
 
 <p align="center"><b>The Cartographer is a free 3D campaign map editor for modding Total War: WARHAMMER III (Warhammer 3).</b><br><i>Draw with your mouse. For modders, and for anyone who has never made a mod. Draw a line, and a mountain range rises. No code, no painting hex by hex.</i></p>
 
-<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.5.0, one file, 65 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
+<p align="center"><a href="https://github.com/LeyZee/the-cartographer/releases/latest/download/The-Cartographer-Setup.exe"><img src="images/download.svg" alt="Download The Cartographer for Windows: trial version 0.5.1, one file, 65 MB, free" width="400"></a><br><sub>Windows 10 or 11. Windows will show a warning: <a href="#install">here is why, and what to click</a>.</sub></p>
 
 <p align="center"><img src="images/window.jpg" alt="The window of The Cartographer on its example map: mountains, a lake, a river, a castle. The Biome brush is in hand, with its lands on a shelf below, and the seals on the right say what comes next" width="900"></p>
 
@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/95314e1b-cdd5-4dee-8190-e7c027ef25a6
 > **Early version.** You draw a map, you press **Play my map**, and it becomes a campaign of the game. That last part is young, and few people have tried it:
 > [what works, what does not](#what-works-what-does-not) tells you exactly where we are.
 
-<!-- reread: 0.5.0 -->
+<!-- reread: 0.5.1 -->
 
 **New here?** [Install](#install), draw [your first map in ten minutes](#first-steps), then [play it](#play-your-map). There is also a [page on bretonia.dev](https://bretonia.dev/cartographer/).
 
@@ -101,13 +101,14 @@ And [tell us](https://github.com/LeyZee/the-cartographer/issues/new/choose), wit
 The home page opens in Microsoft Edge, which Windows already has, or in Google Chrome. If it is not in English, press the flag at the top. Your work is saved as you go: close the window when you
 like, and open The Cartographer again to come back to it.
 
-**New in 0.5.0**
+**New in 0.5**
 
 - **Biome.** One brush paints a whole land: its ground, its woods, its rocks, its mountains, its snow. Sixteen lands, each measured on the game's own map.
 - **Seals.** Nine small steps, from bare land to the game. You always see where you are, and *Show me* takes the right tool out.
 - **Scenes.** Thirty-two small places to set down in one click. Compose your own, keep them, share them.
 - **A surer way to the game.** The game opens on more computers, *Stop* stops, the menu opens on your lord, towns bear their names, vampires begin on corrupted land.
 - **Nothing hidden.** Your version and the next one, where your tools are, how much time is left. Thanks to AXB2035, who went the whole way and told us where he had to guess.
+- **0.5.1 is a small repair.** During a trip to the game, a click could be lost, even on *Stop*. Not any more, and *Stop* answers at once.
 
 <p align="center"><img src="images/lands.jpg" alt="Six photographs of the game, each a land painted with one brush: Bretonnia, the Empire, the dwarf mountains, Lustria, Grand Cathay and the Chaos Wastes" width="100%"></p>
 <p align="center"><sub>Six lands painted with <i>Biome</i>, then played: these pictures come from WARHAMMER III.</sub></p>

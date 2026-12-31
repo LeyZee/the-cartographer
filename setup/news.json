@@ -58,5 +58,15 @@
       "Tes propres scènes : compose-les, garde-les, partage-les",
       "Le trajet vers le jeu tient bon : plus d'attente sans fin, et Arrêter arrête"
     ]
+  },
+  "0.5.1": {
+    "en": [
+      "A click on Play my map is never lost any more, even in the middle of a trip",
+      "Stop answers at once, also while your map is being read"
+    ],
+    "fr": [
+      "Un clic sur Jouer ma carte ne se perd plus, même au milieu d'un trajet",
+      "Arrêter répond tout de suite, même pendant la lecture de ta carte"
+    ]
   }
 }

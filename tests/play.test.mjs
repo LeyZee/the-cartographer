@@ -1,5 +1,5 @@
 // play.test.mjs - what "Play my map" says and offers, for a computer that has nothing, one that has everything, and a road that stops. No game, no browser.
-import { assez, caime, helpers, memory, needsOf, WANTED } from "../server/needs.mjs";
+import { assez, caime, helpers, memory, needsOf, together, WANTED } from "../server/needs.mjs";
 import { join } from "node:path";
 let mal = 0;
 const ok = (n, v, d = "") => {
@@ -41,6 +41,37 @@ ok(
   helpers("H", M).state === "ready" && helpers("H", M).rpfm.includes("5.4.0"),
   helpers("H", M),
 );
+{
+  let n = 0,
+    t = 0;
+  const f = together(
+      () => ++n,
+      3000,
+      () => t,
+    ),
+    a = [f(), f()];
+  t = 2900;
+  a.push(f());
+  t = 3100;
+  a.push(f());
+  ok("a slow question is asked once for all who ask at the same moment", a.join() === "1,1,1,2", a.join());
+  let lu = 0;
+  const q = memory(
+    {
+      libre: () => 1e9,
+      taches: () => {
+        lu++;
+        return "";
+      },
+    },
+    true,
+  );
+  ok(
+    "on the way to the game, the programs of the computer are not listed again and again",
+    lu === 0 && q.free === 1e9 && !q.top.length,
+    lu,
+  );
+}
 const m = memory(M);
 ok(
   "the programs that take the most, added up by name, whatever the thousands look like",

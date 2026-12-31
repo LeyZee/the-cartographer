@@ -4,10 +4,13 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 
 *Not seen in the game yet* means that it works in the window, and that we have not looked at it inside WARHAMMER III.
 
-## Next version
+## 0.5.1
+
+A small repair of 0.5.0.
 
 - **A click on *Play my map* is never lost.** During a trip, the page is drawn again every second. When that fell in the middle of a click, the button went away under your finger, and *Stop*, for one, did nothing.
 - **Stop answers at once.** The button says *Stopping…*, and the reading of your map ends there and then. It used to finish its step first, without a word.
+- **The page of the trip no longer lags behind.** On a computer short of memory, it listed your open programs again and again, and *Stop* could take ten seconds to appear after *Play my map*.
 
 ## 0.5.0
 

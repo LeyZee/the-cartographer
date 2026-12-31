@@ -28,6 +28,18 @@ export const assez = (a, b) => {
   for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
   return x.length > 0;
 };
+/** what Windows answers slowly, asked once for whoever asks at the same moment. The page of a trip is drawn again every second, and each time the list of the programs held everything for a second (31.12.2026) */
+export const together = (f, duree = 3000, now = Date.now) => {
+  let v,
+    fin = -Infinity;
+  return (...a) => {
+    if (now() - fin > duree) {
+      v = f(...a);
+      fin = now();
+    }
+    return v;
+  };
+};
 const VRAI = {
   existe: existsSync,
   liste: (d) => {
@@ -46,11 +58,12 @@ const VRAI = {
   },
   env: process.env,
   libre: freemem,
-  taches: () =>
+  taches: together(() =>
     process.platform === "win32"
       ? spawnSync("tasklist", ["/fo", "csv", "/nh"], { encoding: "utf8", windowsHide: true, timeout: 8000 }).stdout ||
         ""
       : "",
+  ),
   jeu: trouve,
   version: (f) =>
     process.platform === "win32"
@@ -146,11 +159,11 @@ const NOMS = {
     blender: "Blender",
   },
   NOUS = /^(node|system|registry|svchost|dwm|explorer|msmpeng|memory compression|secure system|warhammer3)$/;
-/** the free memory, and the three programs that hold the most, added up by name. Windows itself is left out : nobody can close it */
-export function memory(M = VRAI) {
+/** the free memory, and the three programs that hold the most, added up by name. Windows itself is left out : nobody can close it. On the way to the game, only the number : the page does not name them then */
+export function memory(M = VRAI, enRoute = false) {
   const free = M.libre(),
     P = {};
-  if (free < WANTED.memory)
+  if (free < WANTED.memory && !enRoute)
     for (const l of M.taches().split(/\r?\n/)) {
       const q = l.match(/^"([^"]+)","\d+","[^"]*","\d+","([^"]+)"/);
       if (!q) continue;
@@ -170,14 +183,14 @@ export function memory(M = VRAI) {
       .slice(0, 3),
   };
 }
-export const needsOf = (o = {}, M = VRAI) => {
+export const needsOf = (o = {}, M = VRAI, enRoute = false) => {
   const j = M.jeu(o.game || "");
   return {
     game: j.game,
     kit: j.kit,
     caime: caime(o.caime, M, o.helpers || ""),
     helpers: helpers(o.helpers || "", M, o),
-    memory: memory(M),
+    memory: memory(M, enRoute),
   };
 };
 /** where the two helpers come from : the page of their own authors, and the seal that each file must bear. Both are MIT */

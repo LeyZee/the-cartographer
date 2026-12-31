@@ -16,6 +16,8 @@ const belle = (p) => {
   }
 };
 /** what the real computer answers ; a trial gives its own */
+let steam_ = null,
+  steamA = 0; // Windows is asked where Steam is once a minute at most : the answer does not move, and each question holds the program
 const VRAI = {
   existe: existsSync,
   lit: (f) => {
@@ -28,6 +30,7 @@ const VRAI = {
   env: process.env,
   steam: () => {
     if (process.platform !== "win32") return null;
+    if (steam_ && Date.now() - steamA < 60000) return steam_;
     try {
       const r = spawnSync("reg", ["query", "HKCU\\Software\\Valve\\Steam", "/v", "SteamPath"], {
         encoding: "utf8",
@@ -35,7 +38,8 @@ const VRAI = {
         timeout: 4000,
       });
       const p = r.stdout?.match(/SteamPath\s+REG_SZ\s+(.+)/)?.[1].trim();
-      return p ? belle(normalize(p)) : null;
+      steamA = Date.now();
+      return (steam_ = p ? belle(normalize(p)) : null);
     } catch {
       return null;
     }

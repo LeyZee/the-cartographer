@@ -170,7 +170,7 @@ export function playState(o, M) {
     },
     nom = o.nom;
   return {
-    needs: needsOf(o.tools || {}, M),
+    needs: needsOf(o.tools || {}, M, !!e.play?.running),
     run: runOf(e),
     busy: e.play?.running || e.running ? null : e.busy || null,
     playing: !!e.play?.playing,
