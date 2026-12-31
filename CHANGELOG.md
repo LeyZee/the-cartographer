@@ -47,7 +47,8 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 - **What you write about a lord shows in the menu.** The game reads it in another place than we thought.
 - **Towns bear their names**, on their banners and in the messages of the game.
 - **Vampires, Chaos and Skaven begin on a corrupted land**, as in the campaigns of the game. Their armies no longer wither at home.
-- **Antivirus.** The setup says who made it and what it is, and removes itself without the trick that looks like a virus. And there is a version without an installer, for whoever loses the first one.
+- **Antivirus.** Windows took the starter of 0.4.0 for `Trojan:Win32/Wacatac.B!ml`, a wrong guess by machine learning. The new one says who made it and what it is, and no longer removes itself in the way that viruses do. There is also a version without an installer. If 0.4.0 is gone from your computer,
+  install 0.5.0: your maps are still there.
 
 **Better**
 
