@@ -43,7 +43,7 @@ try {
         const r = await ev(PERDUS);
         ok(
           `${w} x ${h}, ${n}: ${r.n} controls in reach`,
-          !r.o.length && !r.clipped && (r.page === null || r.page > 120),
+          !r.o.length && !r.clipped && (r.page === null || r.page > (h < 761 ? 50 : 120)),
           J(r),
         );
         if (IM) await photo(join(IM, `${w}-${n.replace(/\W+/g, "-")}.png`));

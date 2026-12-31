@@ -270,8 +270,9 @@ try {
   // town and objects
   await outil("9");
   await clic(400, 800);
-  await attend(100);
-  ok("a town needs a name", (await derniere()).op === "pass");
+  await der("a town nobody named takes a name", "town", (o) => [o.name]);
+  await touche("z", "KeyZ", 2);
+  ok("and one undo takes it back", await jusque(async () => (await derniere()).op === "pass"));
   await ev(
     `(()=>{const i=document.querySelector("#reglages input[type=text]");i.value="Testville";i.dispatchEvent(new Event("input"))})()`,
   );

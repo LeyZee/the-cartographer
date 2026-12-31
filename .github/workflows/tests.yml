@@ -1,0 +1,48 @@
+# Every test, on a new Windows of GitHub, without the game: before a version reaches main, this says what broke.
+# That Windows has no graphics card, so a test that measures time may fail there and pass on yours: a failure is read, it stops nothing.
+name: Tests
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python modules
+        run: python -m pip install -r requirements.txt
+      - name: Tests
+        shell: pwsh
+        run: |
+          $all = Get-ChildItem tests -Filter *.test.mjs | Where-Object Name -ne "vitesse.test.mjs" | Sort-Object Name
+          $bad = @()
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\logs" | Out-Null
+          for ($i = ${{ matrix.part }}; $i -lt $all.Count; $i += 6) {
+            $name = $all[$i].Name -replace "\.test\.mjs$", ""
+            $log = "$env:RUNNER_TEMP\logs\$name.txt"
+            node "tests/$name.test.mjs" *> $log
+            if ($LASTEXITCODE) { $bad += $name; Write-Output "FAILED $name"; Get-Content $log | Select-String "FAILED|Error|BAD" | Select-Object -First 12 } else { Write-Output "ok     $name" }
+          }
+          if ($bad) { throw "Failed: $($bad -join ', ')" }
+          exit 0
+      - name: What each test said
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ matrix.part }}
+          path: ${{ runner.temp }}\logs\*
