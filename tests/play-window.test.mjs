@@ -167,6 +167,12 @@ try {
   await press(button("Make a mod"));
   await press(box(".gros"));
   await see("one more trip is on its way", `!!${box(".haltes .court")}`);
+  // the page is drawn again every second of a trip: a slow finger must not find another button under it
+  await N.glisse([await place(button("Stop")), await place(button("Stop")), ...Array(7).fill(await place(button("Stop")))]);
+  await see("Stop held for more than a second is still a Stop", `!${box(".haltes .court")}&&!${button("Stop")}`, 8);
+  await see("and the page draws itself again after it", `!!${box(".gros")}&&!${box(".gros")}.disabled`);
+  await press(box(".gros"));
+  await see("the trip leaves again", `!!${box(".haltes .court")}`);
   server.kill("SIGKILL");
   await see(
     "the program behind the window goes away: the page says it, and what to do",

@@ -243,6 +243,30 @@ ok("somebody who stops at the pack: the game is not opened", demande.choices.unt
 ok("and a pack without its first turn is not made a mod", !V.page(k).played);
 await V.act(k, { set: { until: "" } }).catch(() => {});
 {
+  await V.act(k, { set: { until: "game" } });
+  dessin = 40;
+  const avant = H.export;
+  let coupe = 0;
+  H.export = (k, step, stop) =>
+    new Promise((_, non) => {
+      stop.cut = () => {
+        coupe++;
+        non(Error("You stopped it"));
+      };
+    });
+  await V.act(k, { go: "play" });
+  await new Promise((r) => setTimeout(r, 60));
+  const t = Date.now();
+  await V.act(k, { stop: true });
+  p = await fin();
+  ok(
+    "Stop ends the reading of the map at once, instead of waiting for its end",
+    coupe === 1 && Date.now() - t < 1500 && !p.run,
+    [coupe, p.run],
+  );
+  H.export = avant;
+}
+{
   let pret = 0;
   M.ready = async () => {
     pret++;

@@ -7982,6 +7982,26 @@ async function lesOutils(L) {
   venuDe = depuis ? essaiJeu : null;
   feuilleOutils({ ouvre: ouvreBoite, barre }, L, (q) => poste(nom, "play", q));
 }
+/** a trip draws its page again every second : while a finger is down on it, that waits, or the button would go away before the click (31.12.2026 : a Stop out of ten was lost) */
+let appui = null,
+  remet = null;
+$("#boite").addEventListener(
+  "pointerdown",
+  () => {
+    appui = new Promise((ok) => {
+      const fin = (e) => {
+        if (e.type === "blur" && e.target !== window) return;
+        for (const t of ["pointerup", "pointercancel", "blur"]) removeEventListener(t, fin, true);
+        setTimeout(() => {
+          appui = null;
+          ok();
+        }, 40);
+      };
+      for (const t of ["pointerup", "pointercancel", "blur"]) addEventListener(t, fin, true);
+    });
+  },
+  true,
+);
 async function essaiJeu() {
   chargeFactions();
   relisJeu();
@@ -8143,8 +8163,16 @@ async function essaiJeu() {
     ),
     html("button", { class: "ferme", "aria-label": "Close", onclick: () => boite.close() }, sceau("menace", "rouge")),
   ];
-  if (boite.open && boite.classList.contains("pagePlay")) boite.replaceChildren(...corps);
-  else ouvreBoite(false, ...corps);
+  if (boite.open && boite.classList.contains("pagePlay")) {
+    if (appui) {
+      remet ||= appui.then(() => {
+        remet = null;
+        if (boite.open && boite.classList.contains("pagePlay")) essaiJeu();
+      });
+      return;
+    }
+    boite.replaceChildren(...corps);
+  } else ouvreBoite(false, ...corps);
   boite.className = "pageJeu pagePlay";
 }
 /** the program behind the window is gone while a map was on its way : the page says it, and stops counting the time */

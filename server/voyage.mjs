@@ -128,6 +128,7 @@ export function voyages(H, M = { trip, openGame, back, ready, old: vieux, open: 
       );
     if (s.run && k.voyage) {
       s.run.goal = k.voyage.goal;
+      s.run.stopping = !!k.voyage.stop?.asked;
       if (!s.run.stopped) {
         const P = prevu(k),
           D = parHalte(k.voyage),
@@ -241,7 +242,7 @@ export function voyages(H, M = { trip, openGame, back, ready, old: vieux, open: 
         reste.sweep();
         await avant(k);
         if (V.stop.asked) throw Error(COUPE);
-        await H.export(k, step);
+        await H.export(k, step, V.stop);
         if (V.stop.asked) throw Error(COUPE);
         mkdirSync(X, { recursive: true });
         writeFileSync(join(X, "sheet.json"), JSON.stringify(H.sheet(k)));

@@ -1006,7 +1006,7 @@ async function image(k, dem) {
 }
 
 // ---- the engine : export, then the picture made by Blender
-const lance = (quoi, a, cwd, max = 6000) =>
+const lance = (quoi, a, cwd, max = 6000, stop = null) =>
   new Promise((bon, non) => {
     const cmd = quoi === "node" ? process.execPath : programme(quoi);
     if (!cmd) return non(erreur(manque(quoi), 503));
@@ -1022,7 +1022,14 @@ const lance = (quoi, a, cwd, max = 6000) =>
     p.stdout.on("data", l);
     p.stderr.on("data", l);
     p.on("error", (e) => non(erreur(e.code === "ENOENT" ? manque(quoi) : e.message, 503)));
-    p.on("close", (c) => (c ? non(sansPython(quoi, s) || erreur(enClair(s) || "failed", 500)) : bon(s)));
+    if (stop) stop.cut = () => p.kill();
+    p.on("close", (c) => {
+      if (stop) {
+        stop.cut = null;
+        if (stop.asked) return non(erreur("You stopped it", 409));
+      }
+      c ? non(sansPython(quoi, s) || erreur(enClair(s) || "failed", 500)) : bon(s);
+    });
   });
 /** Python says in its own way that it is not there (the shortcut of Windows to its store), or that a piece is missing : said here in plain words */
 const enClair = (s) => {
@@ -1068,10 +1075,10 @@ const JEU = voyages(
     game: () => (DOUBLE?.machine.jeu() || machine()).game?.path || null,
     python: () => programme("python") || "python",
     engine: ENGINE,
-    export: async (k, step) => {
-      await exporte(k);
+    export: async (k, step, stop) => {
+      await exporte(k, stop);
       step("The picture of your land");
-      await lance("node", [join(ICI, "server/minicarte.mjs"), k.nom, "", CARTES], ICI);
+      await lance("node", [join(ICI, "server/minicarte.mjs"), k.nom, "", CARTES], ICI, 6000, stop);
     },
     sheet: (k) => {
       const s = feuilleEntiere(k);
@@ -1088,11 +1095,11 @@ const JEU = voyages(
   DOUBLE?.M,
 );
 JEU.reveil().then((l) => l && console.log("A trip was cut short: the folder of the game is clean again."));
-async function exporte(k) {
+async function exporte(k, stop) {
   await ecris(k);
   const d = join(CARTES, k.nom, "export");
   await verse(k, join(d, "raw"));
-  const s = await lance("python", ["-u", join(ENGINE, "export.py"), k.nom], ICI),
+  const s = await lance("python", ["-u", join(ENGINE, "export.py"), k.nom], ICI, 6000, stop),
     lum = fichierJeu(k.c, k.nom),
     fl = join(d, "output", "light.json");
   if (lum) await writeFile(fl, JSON.stringify(lum, null, 1));

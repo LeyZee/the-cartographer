@@ -4,6 +4,11 @@ What changed in The Cartographer, for the people who draw with it. The newest ve
 
 *Not seen in the game yet* means that it works in the window, and that we have not looked at it inside WARHAMMER III.
 
+## Next version
+
+- **A click on *Play my map* is never lost.** During a trip, the page is drawn again every second. When that fell in the middle of a click, the button went away under your finger, and *Stop*, for one, did nothing.
+- **Stop answers at once.** The button says *Stopping…*, and the reading of your map ends there and then. It used to finish its step first, without a word.
+
 ## 0.5.0
 
 **A living world**

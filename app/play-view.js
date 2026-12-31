@@ -285,7 +285,13 @@ export function playPage(o, go) {
                       : "You can go on drawing meanwhile.",
                 ),
               ),
-              html("div", { class: "actes" }, bouton("fin", "annule", "miel", "Stop", "stop")),
+              html(
+                "div",
+                { class: "actes" },
+                R.stopping
+                  ? bouton("fin", "annule", "miel", "Stopping\u2026", "stop", { disabled: true })
+                  : bouton("fin", "annule", "miel", "Stop", "stop"),
+              ),
             ),
       ];
     }
